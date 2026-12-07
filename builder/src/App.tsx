@@ -9,6 +9,13 @@ import {
   remixPublishedSite,
   streamBuilderChat,
 } from "./lib/builderApi";
+import {
+  clearBuilderLocalCache,
+  readLocalMessages,
+  readLocalProjects,
+  writeLocalMessages,
+  writeLocalProjects,
+} from "./lib/localCache";
 import { PREVIEW_BRIDGE_SOURCE } from "./lib/previewBridge";
 import type { StarterTemplate } from "./lib/templates";
 import type {
@@ -35,8 +42,6 @@ import { HomeView } from "./components/HomeView";
 import { ProjectSidebar } from "./components/ProjectSidebar";
 
 const THEME_STORAGE_KEY = "openmi_builder_theme";
-const LOCAL_PROJECTS_KEY = "openmi_builder_local_projects_v1";
-const LOCAL_MESSAGES_PREFIX = "openmi_builder_msgs_v1_";
 const MAX_SAVED_MESSAGES = 100;
 const MAX_AUTO_HEAL_ATTEMPTS = 2;
 
@@ -45,13 +50,7 @@ function loadProjectMessages(project: BuilderProject | null): ChatMessage[] {
   if (Array.isArray(project.messages) && project.messages.length > 0) {
     return project.messages;
   }
-  try {
-    const raw = localStorage.getItem(`${LOCAL_MESSAGES_PREFIX}${project.id}`);
-    const parsed = raw ? (JSON.parse(raw) as ChatMessage[]) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  return readLocalMessages(project.user_id, project.id);
 }
 
 function createLocalEmptyProject(userId: string, title = "Untitled Project"): BuilderProject {
@@ -148,6 +147,9 @@ export function App() {
   const pendingPromptRef = useRef<{ projectId: string; prompt: string } | null>(null);
   const activeProjectIdRef = useRef<string>("");
   activeProjectIdRef.current = activeProjectId;
+  const userIdRef = useRef<string>("");
+  userIdRef.current = session?.user?.id ?? "";
+  const hydratedProjectIdRef = useRef<string>("");
   const projectsRef = useRef<BuilderProject[]>([]);
   projectsRef.current = projects;
   const pendingLogsRef = useRef<PreviewLogEntry[]>([]);
@@ -190,7 +192,27 @@ export function App() {
       setSession(data.session ?? null);
       setAuthReady(true);
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_ev, nextSession) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((ev, nextSession) => {
+      if (ev === "SIGNED_OUT") {
+        abortRef.current?.abort();
+        for (const timer of saveTimersRef.current.values()) {
+          window.clearTimeout(timer);
+        }
+        saveTimersRef.current.clear();
+        hydratedProjectIdRef.current = "";
+        clearBuilderLocalCache();
+        setProjects([]);
+        setPublishedProjectIds(new Set());
+        setActiveProjectId("");
+        setMessages([]);
+        setVersions([]);
+        setPublishedSite(null);
+        setBackend(null);
+        setCredits(null);
+        setHomeFilter("home");
+        setView("home");
+        setSidebarDrawerOpen(false);
+      }
       setSession(nextSession ?? null);
       setAuthReady(true);
     });
@@ -283,13 +305,10 @@ export function App() {
         const list = dbProjects as BuilderProject[];
         const dbIds = new Set(list.map((p) => p.id));
 
-        // Migrate any local-only projects created while DB was unavailable
+        // Migrate any local-only projects created while DB was unavailable (strictly scoped to userId)
         try {
-          const raw = localStorage.getItem(LOCAL_PROJECTS_KEY);
-          const localList = raw ? (JSON.parse(raw) as BuilderProject[]) : [];
-          const unsynced = localList.filter(
-            (p) => p && p.user_id === userId && !dbIds.has(p.id),
-          );
+          const localList = readLocalProjects(userId);
+          const unsynced = localList.filter((p) => !dbIds.has(p.id));
           if (unsynced.length > 0) {
             const rows = unsynced.map((p) => ({
               id: p.id,
@@ -311,6 +330,7 @@ export function App() {
               list.unshift(...unsynced);
             }
           }
+          writeLocalProjects(userId, list);
         } catch {
           // ignore localStorage parse/sync issues
         }
@@ -327,10 +347,9 @@ export function App() {
         return;
       }
 
-      // Local fallback when DB migrations aren't pushed yet (still honest: stays empty if none saved)
+      // Local fallback when DB migrations aren't pushed yet (strictly scoped by user_id)
       try {
-        const raw = localStorage.getItem(LOCAL_PROJECTS_KEY);
-        const parsed = raw ? (JSON.parse(raw) as BuilderProject[]) : [];
+        const parsed = readLocalProjects(userId);
         setProjects(parsed);
         if ((supabaseParam === "connected" || supabaseParam === "error") && parsed.length > 0) {
           setActiveProjectId(parsed[0].id);
@@ -393,7 +412,7 @@ export function App() {
     };
   }, [session?.access_token, activeProject?.id]);
 
-  // Persist local project changes (debounced per projectId) to Supabase & localStorage
+  // Persist local project changes (debounced per projectId) to Supabase & user-scoped localStorage
   const persistProjectFiles = useCallback(
     (projectId: string, nextFiles: ProjectFiles, nextVersionNumber?: number) => {
       setProjects((prev) => {
@@ -407,10 +426,10 @@ export function App() {
               }
             : p,
         );
-        try {
-          localStorage.setItem(LOCAL_PROJECTS_KEY, JSON.stringify(updated));
-        } catch {
-          // ignore
+        const ownerId =
+          updated.find((p) => p.id === projectId)?.user_id || userIdRef.current;
+        if (ownerId) {
+          writeLocalProjects(ownerId, updated);
         }
         return updated;
       });
@@ -435,23 +454,19 @@ export function App() {
     [],
   );
 
-  // Persist chat history per project to Supabase (builder_projects.messages) + localStorage
+  // Persist chat history per project to Supabase (builder_projects.messages) + user-scoped localStorage
   const persistProjectMessages = useCallback(
     (projectId: string, nextMessages: ChatMessage[]) => {
       const trimmed = nextMessages.slice(-MAX_SAVED_MESSAGES);
-      try {
-        localStorage.setItem(`${LOCAL_MESSAGES_PREFIX}${projectId}`, JSON.stringify(trimmed));
-      } catch {
-        // ignore
-      }
       setProjects((prev) => {
         const updated = prev.map((p) =>
           p.id === projectId ? { ...p, messages: trimmed } : p,
         );
-        try {
-          localStorage.setItem(LOCAL_PROJECTS_KEY, JSON.stringify(updated));
-        } catch {
-          // ignore
+        const ownerId =
+          updated.find((p) => p.id === projectId)?.user_id || userIdRef.current;
+        if (ownerId) {
+          writeLocalMessages(ownerId, projectId, trimmed);
+          writeLocalProjects(ownerId, updated);
         }
         return updated;
       });
@@ -467,7 +482,6 @@ export function App() {
   );
 
   // Hydrate saved chat history whenever the active project switches
-  const hydratedProjectIdRef = useRef<string>("");
   useEffect(() => {
     if (!activeProject?.id) return;
     if (hydratedProjectIdRef.current === activeProject.id) return;
@@ -829,13 +843,10 @@ export function App() {
 
     const project = (created as BuilderProject) || createLocalEmptyProject(session.user.id, title);
     hydratedProjectIdRef.current = project.id;
+    const ownerId = session.user.id;
     setProjects((prev) => {
       const next = [project, ...prev];
-      try {
-        localStorage.setItem(LOCAL_PROJECTS_KEY, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
+      writeLocalProjects(ownerId, next);
       return next;
     });
     setActiveProjectId(project.id);
@@ -914,13 +925,10 @@ export function App() {
 
     const project = (created as BuilderProject) || createLocalTemplateProject(session.user.id, tpl);
     hydratedProjectIdRef.current = project.id;
+    const ownerId = session.user.id;
     setProjects((prev) => {
       const next = [project, ...prev];
-      try {
-        localStorage.setItem(LOCAL_PROJECTS_KEY, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
+      writeLocalProjects(ownerId, next);
       return next;
     });
     setActiveProjectId(project.id);
@@ -982,7 +990,13 @@ export function App() {
   }
 
   async function handleSignOut() {
-    await supabase.auth.signOut();
+    abortRef.current?.abort();
+    for (const timer of saveTimersRef.current.values()) {
+      window.clearTimeout(timer);
+    }
+    saveTimersRef.current.clear();
+    hydratedProjectIdRef.current = "";
+    clearBuilderLocalCache();
     setProjects([]);
     setPublishedProjectIds(new Set());
     setActiveProjectId("");
@@ -990,9 +1004,11 @@ export function App() {
     setVersions([]);
     setPublishedSite(null);
     setBackend(null);
+    setCredits(null);
     setHomeFilter("home");
     setView("home");
     setSidebarDrawerOpen(false);
+    await supabase.auth.signOut();
   }
 
   if (!authReady) {
@@ -1243,6 +1259,9 @@ export function App() {
                   inline
                   accessToken={session.access_token}
                   projectId={activeProject.id}
+                  projectTitle={activeProject.title}
+                  projectDescription={activeProject.description}
+                  projectFiles={activeProject.files}
                   onBackendChanged={(b) => {
                     setBackend(b);
                     const targetPid = activeProject.id;
@@ -1251,10 +1270,10 @@ export function App() {
                       const updated = prev.map((p) =>
                         p.id === targetPid ? { ...p, is_fullstack: nextFullstack } : p,
                       );
-                      try {
-                        localStorage.setItem(LOCAL_PROJECTS_KEY, JSON.stringify(updated));
-                      } catch {
-                        // ignore
+                      const ownerId =
+                        updated.find((p) => p.id === targetPid)?.user_id || userIdRef.current;
+                      if (ownerId) {
+                        writeLocalProjects(ownerId, updated);
                       }
                       return updated;
                     });

@@ -3,19 +3,32 @@
 // enforces takedown flags (`is_flagged`), injects the shadow-DOM viral "Remix" badge,
 // increments site view counts, and applies strict security & caching headers.
 
-const SUPABASE_URL =
-  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
-    ?.SUPABASE_URL ?? "https://umjlmqeghfrfpduhkits.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY =
-  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
-    ?.SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_5VfWWlMRio4X-dCfq8IZnw_oYPbh6db";
+const DEFAULT_SUPABASE_URL = "https://umjlmqeghfrfpduhkits.supabase.co";
+const DEFAULT_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5VfWWlMRio4X-dCfq8IZnw_oYPbh6db";
 
 const ROOT_DOMAIN = "openmi.space";
 const RESERVED_HOSTS = new Set(["www", "api", "app", "admin", "auth", "build", "mail", "status"]);
+const STATIC_ASSET_EXT_RE =
+  /\.(?:ico|png|jpe?g|gif|webp|avif|svg|css|js|mjs|map|txt|xml|json|woff2?|ttf|eot|pdf|mp4|webm)$/i;
+const BOT_UA_RE =
+  /bot|crawler|spider|slurp|bingpreview|facebookexternalhit|twitterbot|linkedinbot|whatsapp|telegrambot|discordbot|slackbot|applebot|yandex|duckduckbot|baidu|semrush|ahrefs|mj12bot|dotbot|petalbot|bytespider|gptbot|claudebot|anthropic|headlesschrome|phantomjs|puppeteer|playwright|lighthouse|pingdom|uptimerobot|statuscake|datadog|newrelic|curl|wget|python-requests|go-http-client|httpie|postman|insomnia|axios|node-fetch|undici/i;
 
 export const config = {
   matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };
+
+function getEnv(name: string): string {
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  return (env?.[name] ?? "").trim();
+}
+
+function getSupabaseUrl(): string {
+  return (getEnv("SUPABASE_URL") || DEFAULT_SUPABASE_URL).replace(/\/+$/, "");
+}
+
+function getSupabasePublishableKey(): string {
+  return getEnv("SUPABASE_PUBLISHABLE_KEY") || DEFAULT_SUPABASE_PUBLISHABLE_KEY;
+}
 
 function escapeHtmlText(str: string): string {
   return String(str ?? "")
@@ -23,6 +36,56 @@ function escapeHtmlText(str: string): string {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchWithRetry(
+  url: string,
+  init: RequestInit = {},
+  opts?: { maxAttempts?: number; timeoutMs?: number; retryDelayMs?: number },
+): Promise<Response> {
+  const maxAttempts = Math.max(1, opts?.maxAttempts ?? 2);
+  const timeoutMs = Math.max(200, opts?.timeoutMs ?? 4000);
+  const retryDelayMs = Math.max(0, opts?.retryDelayMs ?? 120);
+
+  let lastError: unknown = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const resp = await fetch(url, {
+        ...init,
+        signal: controller.signal,
+      });
+      const shouldRetryStatus = resp.status >= 500 || resp.status === 429 || resp.status === 408;
+      if (!shouldRetryStatus || attempt === maxAttempts) {
+        return resp;
+      }
+      // Drain body best-effort before retrying
+      try {
+        await resp.body?.cancel();
+      } catch {
+        // ignore
+      }
+    } catch (err) {
+      lastError = err;
+      if (attempt === maxAttempts) {
+        throw err;
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (retryDelayMs > 0) {
+      await sleep(retryDelayMs * attempt);
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error("Upstream fetch failed");
 }
 
 export function extractWildcardSlug(hostHeader: string, url: URL): string | null {
@@ -63,7 +126,7 @@ function buildRemixBadgeSnippet(slug: string, remixEnabled: boolean): string {
 export function injectRemixBadge(html: string, slug: string, remixEnabled: boolean): string {
   const snippet = buildRemixBadgeSnippet(slug, remixEnabled);
   if (/<\/body>/i.test(html)) {
-    return html.replace(/<\/body>/i, `${snippet}\n</body>`);
+    return html.replace(/<\/body>/i, () => `${snippet}\n</body>`);
   }
   return `${html}\n${snippet}`;
 }
@@ -106,47 +169,241 @@ function renderNotFoundPage(slug: string, reason?: string, statusCode = 404): Re
   });
 }
 
-interface RoutingSiteRecord {
+function renderTemporaryErrorPage(slug: string): Response {
+  const safeSlug = escapeHtmlText(slug);
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${safeSlug}.openmi.space — Temporarily Unavailable</title>
+  <style>
+    body{margin:0;min-height:100vh;display:grid;place-items:center;background:#FAF9F5;color:#141417;font-family:Inter,-apple-system,sans-serif;padding:24px}
+    .card{max-width:440px;background:#fff;border:1px solid #e5e5e7;border-radius:20px;padding:32px;text-align:center;box-shadow:0 12px 32px rgba(20,20,23,.06)}
+    .pill{display:inline-block;padding:4px 10px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:12px;font-weight:600;margin-bottom:14px}
+    h1{margin:0 0 10px;font-size:22px;letter-spacing:-.02em}
+    p{margin:0 0 22px;color:#4a4a52;font-size:14px;line-height:1.55}
+    button{display:inline-block;padding:10px 18px;border:none;border-radius:999px;background:#141417;color:#fff;font-size:14px;font-weight:500;cursor:pointer}
+    button:hover{background:#2c2c34}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="pill">${safeSlug}.openmi.space</span>
+    <h1>Temporarily unavailable</h1>
+    <p>We hit a brief upstream hiccup while loading this Openmi app. Please refresh the page in a few seconds.</p>
+    <button type="button" onclick="location.reload()">Refresh page</button>
+  </div>
+</body>
+</html>`;
+  return new Response(html, {
+    status: 503,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Retry-After": "5",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+export interface RoutingSiteRecord {
   slug: string;
-  storage_path: string;
+  storage_path: string | null;
   is_published: boolean;
   is_flagged: boolean;
   remix_enabled: boolean;
 }
 
-async function fetchRoutingSite(slug: string): Promise<RoutingSiteRecord | null> {
-  const rpcResp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_published_site_for_routing`, {
+export type RoutingLookupResult =
+  | { kind: "found"; site: RoutingSiteRecord }
+  | { kind: "not_found" }
+  | { kind: "error"; status?: number; message: string };
+
+export async function fetchRoutingSite(slug: string, retryDelayMs = 120): Promise<RoutingLookupResult> {
+  const supabaseUrl = getSupabaseUrl();
+  const publishableKey = getSupabasePublishableKey();
+  const rpcUrl = `${supabaseUrl}/rest/v1/rpc/get_published_site_for_routing`;
+
+  try {
+    let rpcResp = await fetchWithRetry(
+      rpcUrl,
+      {
+        method: "POST",
+        headers: {
+          apikey: publishableKey,
+          Authorization: `Bearer ${publishableKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ target_slug: slug }),
+      },
+      { maxAttempts: 2, timeoutMs: 4000, retryDelayMs },
+    );
+
+    if (!rpcResp.ok) {
+      return {
+        kind: "error",
+        status: rpcResp.status,
+        message: `Routing RPC failed (HTTP ${rpcResp.status})`,
+      };
+    }
+
+    let rows = (await rpcResp.json().catch(() => null)) as RoutingSiteRecord[] | null;
+    if (!Array.isArray(rows)) {
+      if (retryDelayMs > 0) await sleep(retryDelayMs);
+      rpcResp = await fetchWithRetry(
+        rpcUrl,
+        {
+          method: "POST",
+          headers: {
+            apikey: publishableKey,
+            Authorization: `Bearer ${publishableKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ target_slug: slug }),
+        },
+        { maxAttempts: 1, timeoutMs: 4000, retryDelayMs },
+      );
+      if (!rpcResp.ok) {
+        return {
+          kind: "error",
+          status: rpcResp.status,
+          message: `Routing RPC failed (HTTP ${rpcResp.status})`,
+        };
+      }
+      rows = (await rpcResp.json().catch(() => null)) as RoutingSiteRecord[] | null;
+      if (!Array.isArray(rows)) {
+        return {
+          kind: "error",
+          status: rpcResp.status,
+          message: "Malformed routing RPC response",
+        };
+      }
+    }
+
+    if (rows.length === 0) {
+      return { kind: "not_found" };
+    }
+
+    return { kind: "found", site: rows[0] };
+  } catch (err) {
+    return {
+      kind: "error",
+      message: err instanceof Error ? err.message : "Routing lookup failed",
+    };
+  }
+}
+
+export function isLikelyBotOrPrefetch(request: Request, url: URL): boolean {
+  const purposeHeaders = [
+    request.headers.get("purpose"),
+    request.headers.get("sec-purpose"),
+    request.headers.get("x-purpose"),
+    request.headers.get("x-moz"),
+  ];
+  for (const h of purposeHeaders) {
+    if (h && /prefetch|preview|prerender/i.test(h)) {
+      return true;
+    }
+  }
+
+  const secFetchDest = (request.headers.get("sec-fetch-dest") ?? "").trim().toLowerCase();
+  if (secFetchDest && secFetchDest !== "document") {
+    return true;
+  }
+
+  if (STATIC_ASSET_EXT_RE.test(url.pathname)) {
+    return true;
+  }
+
+  const ua = (request.headers.get("user-agent") ?? "").trim();
+  if (!ua) {
+    return true;
+  }
+  if (BOT_UA_RE.test(ua)) {
+    return true;
+  }
+
+  return false;
+}
+
+function getEdgeClientIp(request: Request): string {
+  const vercelXff = request.headers.get("x-vercel-forwarded-for");
+  if (vercelXff) {
+    const hops = vercelXff.split(",").map((s) => s.trim()).filter(Boolean);
+    if (hops.length > 0) return hops[hops.length - 1];
+  }
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  const xff = request.headers.get("x-forwarded-for");
+  if (xff) {
+    const hops = xff.split(",").map((s) => s.trim()).filter(Boolean);
+    if (hops.length > 0) return hops[hops.length - 1];
+  }
+  return "unknown";
+}
+
+async function shouldCountViewFromIp(slug: string, clientIp: string): Promise<boolean> {
+  const upstashUrl = getEnv("UPSTASH_REDIS_REST_URL").replace(/\/+$/, "");
+  const upstashToken = getEnv("UPSTASH_REDIS_REST_TOKEN");
+  if (!upstashUrl || !upstashToken) {
+    return true;
+  }
+
+  try {
+    const resp = await fetch(upstashUrl, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${upstashToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(["SET", `openmi:view:${slug}:${clientIp}`, "1", "EX", 60, "NX"]),
+    });
+    if (!resp.ok) return true;
+    const json = (await resp.json().catch(() => null)) as { result?: unknown; error?: string } | null;
+    if (!json || json.error) return true;
+    return json.result !== null;
+  } catch {
+    return true;
+  }
+}
+
+async function recordSiteView(slug: string, request: Request): Promise<void> {
+  const serviceRoleKey = getEnv("SUPABASE_SERVICE_ROLE_KEY");
+  const edgeViewSecret = getEnv("OPENMI_EDGE_VIEW_SECRET");
+  if (!serviceRoleKey && !edgeViewSecret) {
+    return;
+  }
+
+  const clientIp = getEdgeClientIp(request);
+  const shouldCount = await shouldCountViewFromIp(slug, clientIp);
+  if (!shouldCount) {
+    return;
+  }
+
+  const supabaseUrl = getSupabaseUrl();
+
+  if (serviceRoleKey) {
+    await fetch(`${supabaseUrl}/rest/v1/rpc/increment_site_views`, {
+      method: "POST",
+      headers: {
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ target_slug: slug }),
+    }).catch(() => null);
+    return;
+  }
+
+  await fetch(`${supabaseUrl}/functions/v1/builder-publish?action=track-view`, {
     method: "POST",
     headers: {
-      apikey: SUPABASE_PUBLISHABLE_KEY,
-      Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
       "Content-Type": "application/json",
+      "x-openmi-view-secret": edgeViewSecret,
     },
-    body: JSON.stringify({ target_slug: slug }),
-  });
-
-  if (rpcResp.ok) {
-    const rows = (await rpcResp.json().catch(() => null)) as RoutingSiteRecord[] | null;
-    return Array.isArray(rows) ? (rows[0] ?? null) : null;
-  }
-
-  // Graceful fallback if the routing RPC migration has not yet been applied
-  if (rpcResp.status === 404) {
-    const fallbackResp = await fetch(
-      `${SUPABASE_URL}/rest/v1/published_sites?slug=eq.${encodeURIComponent(slug)}&select=slug,storage_path,is_published,is_flagged,remix_enabled&limit=1`,
-      {
-        headers: {
-          apikey: SUPABASE_PUBLISHABLE_KEY,
-          Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
-        },
-      },
-    );
-    if (!fallbackResp.ok) return null;
-    const rows = (await fallbackResp.json().catch(() => null)) as RoutingSiteRecord[] | null;
-    return Array.isArray(rows) ? (rows[0] ?? null) : null;
-  }
-
-  return null;
+    body: JSON.stringify({ slug }),
+  }).catch(() => null);
 }
 
 export default async function middleware(
@@ -164,10 +421,15 @@ export default async function middleware(
 
   try {
     // 1. Check routing metadata (including flagged takedowns) without exposing source files
-    const site = await fetchRoutingSite(slug);
-    if (!site) {
+    const lookup = await fetchRoutingSite(slug);
+    if (lookup.kind === "error") {
+      return renderTemporaryErrorPage(slug);
+    }
+    if (lookup.kind === "not_found") {
       return renderNotFoundPage(slug);
     }
+
+    const site = lookup.site;
     if (site.is_flagged) {
       return renderNotFoundPage(
         slug,
@@ -175,32 +437,31 @@ export default async function middleware(
         451,
       );
     }
-    if (!site.is_published) {
+    if (!site.is_published || !site.storage_path) {
       return renderNotFoundPage(slug);
     }
 
     // 2. Fetch pre-bundled HTML from public Storage bucket
-    const storageUrl = `${SUPABASE_URL}/storage/v1/object/public/published-sites/${site.storage_path}`;
-    const bundleResp = await fetch(storageUrl);
+    const storageUrl = `${getSupabaseUrl()}/storage/v1/object/public/published-sites/${site.storage_path}`;
+    const bundleResp = await fetchWithRetry(storageUrl, {}, { maxAttempts: 2, timeoutMs: 4000, retryDelayMs: 120 });
     if (!bundleResp.ok) {
-      return renderNotFoundPage(slug);
+      if (bundleResp.status === 404 || bundleResp.status === 400) {
+        return renderNotFoundPage(slug);
+      }
+      return renderTemporaryErrorPage(slug);
     }
 
     const rawHtml = await bundleResp.text();
     const finalHtml = injectRemixBadge(rawHtml, site.slug, site.remix_enabled !== false);
 
-    // 3. Fire-and-forget view count increment for GET requests
-    if (request.method === "GET") {
-      const viewPromise = fetch(`${SUPABASE_URL}/rest/v1/rpc/increment_site_views`, {
-        method: "POST",
-        headers: {
-          apikey: SUPABASE_PUBLISHABLE_KEY,
-          Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ target_slug: site.slug }),
-      }).catch(() => null);
-      context?.waitUntil?.(viewPromise);
+    // 3. Fire-and-forget view count increment for non-bot document GET requests
+    if (request.method === "GET" && !isLikelyBotOrPrefetch(request, url)) {
+      const viewPromise = recordSiteView(site.slug, request).catch(() => null);
+      if (context?.waitUntil) {
+        context.waitUntil(viewPromise);
+      } else {
+        void viewPromise;
+      }
     }
 
     return new Response(finalHtml, {
@@ -217,6 +478,6 @@ export default async function middleware(
       },
     });
   } catch {
-    return renderNotFoundPage(slug);
+    return renderTemporaryErrorPage(slug);
   }
 }

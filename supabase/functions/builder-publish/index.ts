@@ -7,12 +7,59 @@
 // GET  /functions/v1/builder-publish?action=list (auth required)
 // POST /functions/v1/builder-publish { action: "publish" | "unpublish" | "remix", ... }
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { jsonResponse, optionsResponse } from "../_shared/cors.ts";
 import { getUserTierStatus, verifyAuthenticatedUser } from "../_shared/auth.ts";
 import { checkRateLimit, getClientIp } from "../_shared/rate_limit.ts";
-import { isTurnstileRequired, verifyTurnstileToken } from "../_shared/turnstile.ts";
-import { scanFilesForPublish, validateSlug } from "../_shared/security.ts";
+import { getTurnstileSiteKey, isTurnstileRequired, verifyTurnstileToken } from "../_shared/turnstile.ts";
+import { checkBundledHtmlSize, MAX_BUNDLE_BYTES, scanFilesForPublish, validateSlug } from "../_shared/security.ts";
+
+function timingSafeEqualString(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const aBytes = enc.encode(a);
+  const bBytes = enc.encode(b);
+  if (aBytes.length !== bBytes.length) return false;
+  let diff = 0;
+  for (let i = 0; i < aBytes.length; i += 1) {
+    diff |= aBytes[i] ^ bBytes[i];
+  }
+  return diff === 0;
+}
+
+async function removePublishedStorageBundle(
+  admin: SupabaseClient,
+  storagePath: string,
+  maxAttempts = 3,
+): Promise<{ ok: boolean; error?: string }> {
+  const cleanPath = String(storagePath ?? "").trim().replace(/^\/+/, "");
+  if (!cleanPath) return { ok: true };
+
+  let lastError = "Storage delete failed";
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const { error } = await admin.storage.from("published-sites").remove([cleanPath]);
+      if (!error) {
+        return { ok: true };
+      }
+      const status =
+        (error as { statusCode?: number; status?: number }).statusCode ??
+        (error as { status?: number }).status;
+      if (status === 404 || /not\s*found|no such/i.test(error.message ?? "")) {
+        return { ok: true };
+      }
+      lastError = error.message || "Storage delete failed";
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : "Storage delete failed";
+    }
+
+    if (attempt < maxAttempts) {
+      await new Promise((resolve) => setTimeout(resolve, attempt * 250));
+    }
+  }
+
+  console.error("[builder-publish] storage remove failed:", cleanPath, lastError);
+  return { ok: false, error: lastError };
+}
 
 function escapeHtmlText(str: string): string {
   return String(str ?? "")
@@ -207,7 +254,10 @@ Deno.serve(async (req: Request) => {
 
     if (action === "config") {
       const captchaEnabled = await isTurnstileRequired();
-      return jsonResponse({ captcha_enabled: captchaEnabled });
+      return jsonResponse({
+        captcha_enabled: captchaEnabled,
+        turnstile_site_key: captchaEnabled ? getTurnstileSiteKey() : null,
+      });
     }
 
     if (action === "check-slug") {
@@ -265,6 +315,39 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "method_not_allowed" }, 405);
   }
 
+  // Server-to-server view tracking endpoint called by Vercel Edge Middleware when only OPENMI_EDGE_VIEW_SECRET is set
+  if (url.searchParams.get("action") === "track-view") {
+    const expectedSecret = (Deno.env.get("OPENMI_EDGE_VIEW_SECRET") ?? "").trim();
+    const providedSecret = (req.headers.get("x-openmi-view-secret") ?? "").trim();
+    if (!expectedSecret || !providedSecret || !timingSafeEqualString(providedSecret, expectedSecret)) {
+      return jsonResponse({ error: "forbidden", message: "Forbidden." }, 403);
+    }
+
+    let viewBody: Record<string, unknown>;
+    try {
+      viewBody = (await req.json()) as Record<string, unknown>;
+    } catch {
+      return jsonResponse({ error: "invalid_json" }, 400);
+    }
+
+    const v = validateSlug(String(viewBody.slug ?? ""));
+    if (!v.ok) {
+      return jsonResponse({ error: "invalid_slug", message: v.error }, 400);
+    }
+
+    const rl = await checkRateLimit("site_view_slug", v.slug, 12, 60);
+    if (!rl.allowed) {
+      return jsonResponse({ ok: true, throttled: true });
+    }
+
+    const { error: viewErr } = await admin.rpc("increment_site_views", { target_slug: v.slug });
+    if (viewErr) {
+      console.error("[builder-publish] increment_site_views error:", viewErr.message);
+      return jsonResponse({ error: "db_error", message: viewErr.message }, 500);
+    }
+    return jsonResponse({ ok: true });
+  }
+
   const auth = await verifyAuthenticatedUser(admin, req);
   if (!auth.ok) return jsonResponse({ error: auth.error, message: auth.message }, auth.status);
 
@@ -290,7 +373,15 @@ Deno.serve(async (req: Request) => {
 
     const turnstile = await verifyTurnstileToken(body.turnstile_token as string | undefined, req);
     if (!turnstile.ok) {
-      return jsonResponse({ error: "captcha_failed", message: turnstile.message }, 403);
+      return jsonResponse(
+        {
+          error: "captcha_failed",
+          captcha_required: true,
+          message: turnstile.message,
+          ...(turnstile.errorCodes?.length ? { error_codes: turnstile.errorCodes } : {}),
+        },
+        403,
+      );
     }
 
     const projectId = String(body.project_id ?? "").trim();
@@ -418,7 +509,19 @@ Deno.serve(async (req: Request) => {
     }
 
     const bundledHtml = bundleProjectToHtml(files, title);
-    const bundleBytes = new TextEncoder().encode(bundledHtml).length;
+    const sizeCheck = checkBundledHtmlSize(bundledHtml);
+    if (!sizeCheck.ok) {
+      return jsonResponse(
+        {
+          error: "bundle_too_large",
+          message: sizeCheck.error,
+          bundle_bytes: sizeCheck.bytes,
+          max_bundle_bytes: sizeCheck.maxBytes,
+        },
+        413,
+      );
+    }
+    const bundleBytes = sizeCheck.bytes;
     const storagePath = `${v.slug}/index.html`;
 
     const { error: uploadErr } = await admin.storage
@@ -430,6 +533,23 @@ Deno.serve(async (req: Request) => {
       });
 
     if (uploadErr) {
+      const statusCode =
+        (uploadErr as { statusCode?: number; status?: number }).statusCode ??
+        (uploadErr as { status?: number }).status;
+      if (
+        statusCode === 413 ||
+        /maximum allowed size|payload too large|entity too large/i.test(uploadErr.message ?? "")
+      ) {
+        return jsonResponse(
+          {
+            error: "bundle_too_large",
+            message: `Compiled HTML bundle (${Math.ceil(bundleBytes / 1024)} KB) exceeds the ${Math.round(MAX_BUNDLE_BYTES / 1024 / 1024)} MB storage limit. Reduce or compress embedded assets and try again.`,
+            bundle_bytes: bundleBytes,
+            max_bundle_bytes: MAX_BUNDLE_BYTES,
+          },
+          413,
+        );
+      }
       return jsonResponse(
         { error: "storage_upload_failed", message: `Failed to upload site bundle: ${uploadErr.message}` },
         500,
@@ -461,7 +581,7 @@ Deno.serve(async (req: Request) => {
 
     if (upsertErr) {
       if (storagePath !== existingSite?.storage_path) {
-        await admin.storage.from("published-sites").remove([storagePath]).catch(() => null);
+        await removePublishedStorageBundle(admin, storagePath, 2);
       }
       if (
         upsertErr.code === "23505" ||
@@ -475,16 +595,23 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "db_error", message: upsertErr.message }, 500);
     }
 
+    const warnings: string[] = [...scan.warnings];
+
     // Delete old bundle when project slug is renamed
     if (existingSite?.storage_path && existingSite.storage_path !== storagePath) {
-      await admin.storage.from("published-sites").remove([existingSite.storage_path]).catch(() => null);
+      const oldRm = await removePublishedStorageBundle(admin, existingSite.storage_path, 3);
+      if (!oldRm.ok) {
+        warnings.push(
+          `Published at https://${v.slug}.openmi.space, but removing the previous bundle (${existingSite.storage_path}) failed: ${oldRm.error}.`,
+        );
+      }
     }
 
     return jsonResponse({
       ok: true,
       site,
       url: `https://${v.slug}.openmi.space`,
-      warnings: scan.warnings,
+      warnings,
     });
   }
 
@@ -505,7 +632,17 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "site_flagged", message: "Flagged sites cannot be modified." }, 403);
     }
 
-    await admin.storage.from("published-sites").remove([site.storage_path]);
+    const rm = await removePublishedStorageBundle(admin, site.storage_path, 3);
+    if (!rm.ok) {
+      return jsonResponse(
+        {
+          error: "storage_delete_failed",
+          message: `Failed to remove published bundle from storage (${rm.error}). The site remains marked published so you can retry unpublishing.`,
+        },
+        502,
+      );
+    }
+
     const { error: unpubErr } = await admin
       .from("published_sites")
       .update({ is_published: false, updated_at: new Date().toISOString() })

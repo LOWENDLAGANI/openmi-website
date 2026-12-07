@@ -308,8 +308,14 @@ export function buildPreviewHtml(files: ProjectFiles, includeBridge = true): str
 
   if (!includeBridge) return html;
 
-  if (/<head[^>]*>/i.test(html)) {
-    return html.replace(/<head[^>]*>/i, (m) => `${m}\n${BRIDGE_SCRIPT}`);
+  if (/<head\b[^>]*>/i.test(html)) {
+    return html.replace(/<head\b[^>]*>/i, (m) => `${m}\n${BRIDGE_SCRIPT}`);
+  }
+  if (/<html\b[^>]*>/i.test(html)) {
+    return html.replace(/<html\b[^>]*>/i, (m) => `${m}\n<head>${BRIDGE_SCRIPT}</head>`);
+  }
+  if (/^\uFEFF?\s*<!doctype\b[^>]*>/i.test(html)) {
+    return html.replace(/^\uFEFF?\s*<!doctype\b[^>]*>/i, (m) => `${m}\n${BRIDGE_SCRIPT}`);
   }
   return `${BRIDGE_SCRIPT}\n${html}`;
 }

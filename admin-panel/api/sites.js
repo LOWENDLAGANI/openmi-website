@@ -29,13 +29,29 @@ export default async function handler(req, res) {
         const site = Array.isArray(rows) ? rows[0] : null;
         if (!site) return sendJson(res, 404, { error: "Site not found" });
 
-        // Purge public storage bundle best-effort
-        try {
-          await supabaseFetch(`/storage/v1/object/published-sites/${encodeURIComponent(site.storage_path)}`, {
-            method: "DELETE",
-          });
-        } catch {
-          // ignore if already removed
+        // Purge public storage bundle best-effort (encode each segment, retry once on transient errors)
+        let storageWarning = null;
+        const encodedPath = String(site.storage_path || "")
+          .split("/")
+          .filter(Boolean)
+          .map((seg) => encodeURIComponent(seg))
+          .join("/");
+        if (encodedPath) {
+          for (let attempt = 1; attempt <= 2; attempt += 1) {
+            try {
+              await supabaseFetch(`/storage/v1/object/published-sites/${encodedPath}`, {
+                method: "DELETE",
+              });
+              storageWarning = null;
+              break;
+            } catch (delErr) {
+              if (delErr?.status === 404 || /not\s*found|no such/i.test(delErr?.message || "")) {
+                storageWarning = null;
+                break;
+              }
+              storageWarning = `Failed to delete storage bundle (${site.storage_path}): ${delErr?.message || "unknown error"}`;
+            }
+          }
         }
 
         const updated = await supabaseFetch(
@@ -51,7 +67,10 @@ export default async function handler(req, res) {
             }),
           },
         );
-        return sendJson(res, 200, { site: Array.isArray(updated) ? updated[0] : updated });
+        return sendJson(res, 200, {
+          site: Array.isArray(updated) ? updated[0] : updated,
+          ...(storageWarning ? { storage_warning: storageWarning } : {}),
+        });
       }
 
       if (action === "restore") {

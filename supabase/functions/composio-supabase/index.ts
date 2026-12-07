@@ -652,6 +652,12 @@ Deno.serve(async (req: Request) => {
         400,
       );
     }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(projectId)) {
+      return jsonResponse(
+        { error: "invalid_project_id", message: "Invalid project ID." },
+        400,
+      );
+    }
     if (!/^[a-z0-9-]{3,64}$/i.test(projectRef)) {
       return jsonResponse(
         { error: "invalid_project_ref", message: "Invalid Supabase project reference." },
@@ -669,8 +675,34 @@ Deno.serve(async (req: Request) => {
     if (projErr) {
       return jsonResponse({ error: "db_error", message: projErr.message }, 500);
     }
-    if (!ownedProject || ownedProject.user_id !== auth.userId) {
+    if (ownedProject && ownedProject.user_id !== auth.userId) {
       return jsonResponse({ error: "project_not_found", message: "Project not found." }, 404);
+    }
+    if (!ownedProject && body.sync_local_project !== true) {
+      return jsonResponse({ error: "project_not_found", message: "Project not found." }, 404);
+    }
+
+    let syncFiles: Record<string, string> = {};
+    if (!ownedProject && body.project_files !== undefined) {
+      if (!body.project_files || typeof body.project_files !== "object" || Array.isArray(body.project_files)) {
+        return jsonResponse({ error: "invalid_files", message: "project_files must be an object map." }, 400);
+      }
+      const entries = Object.entries(body.project_files as Record<string, unknown>);
+      if (entries.length > 30) {
+        return jsonResponse({ error: "files_too_large", message: "Project exceeds 30 file limit." }, 413);
+      }
+      let totalChars = 0;
+      for (const [path, val] of entries) {
+        const content = String(val ?? "");
+        totalChars += content.length;
+        if (totalChars > 250_000) {
+          return jsonResponse(
+            { error: "files_too_large", message: "Combined project files exceed 250,000 character limit." },
+            413,
+          );
+        }
+        syncFiles[path] = content;
+      }
     }
 
     const { data: conn } = await admin
@@ -682,6 +714,37 @@ Deno.serve(async (req: Request) => {
 
     if (!conn) {
       return jsonResponse({ error: "not_connected", message: "Connect your Supabase account first." }, 400);
+    }
+
+    if (!ownedProject) {
+      const safeTitle =
+        typeof body.project_title === "string" && body.project_title.trim()
+          ? body.project_title.trim().slice(0, 80)
+          : "Untitled Project";
+      const safeDescription =
+        typeof body.project_description === "string"
+          ? body.project_description.trim().slice(0, 500)
+          : "";
+
+      const { error: syncErr } = await admin.from("builder_projects").insert({
+        id: projectId,
+        user_id: auth.userId,
+        title: safeTitle,
+        description: safeDescription,
+        files: syncFiles,
+        active_version_number: Object.keys(syncFiles).length > 0 ? 1 : 0,
+        is_fullstack: true,
+      });
+
+      if (syncErr) {
+        if (
+          syncErr.code === "23505" ||
+          /duplicate key|unique constraint/i.test(syncErr.message ?? "")
+        ) {
+          return jsonResponse({ error: "project_not_found", message: "Project not found." }, 404);
+        }
+        return jsonResponse({ error: "db_error", message: syncErr.message }, 500);
+      }
     }
 
     let targetUrl = `https://${projectRef}.supabase.co`;

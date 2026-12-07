@@ -1,7 +1,25 @@
-export const TURNSTILE_SITE_KEY =
-  (typeof window !== "undefined" &&
-    (window as unknown as { OPENMI_TURNSTILE_SITE_KEY?: string }).OPENMI_TURNSTILE_SITE_KEY) ||
-  "0x4AAAAAAGYHL3ohFluM7wM3";
+export const DEFAULT_TURNSTILE_SITE_KEY = "0x4AAAAAAGYHL3ohFluM7wM3";
+
+export function resolveTurnstileSiteKey(serverSiteKey?: string | null): string {
+  const fromServer = typeof serverSiteKey === "string" ? serverSiteKey.trim() : "";
+  if (fromServer) return fromServer;
+
+  const fromViteEnv = (
+    (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_TURNSTILE_SITE_KEY ?? ""
+  ).trim();
+  if (fromViteEnv) return fromViteEnv;
+
+  if (typeof window !== "undefined") {
+    const fromGlobal = (
+      (window as unknown as { OPENMI_TURNSTILE_SITE_KEY?: string }).OPENMI_TURNSTILE_SITE_KEY ?? ""
+    ).trim();
+    if (fromGlobal) return fromGlobal;
+  }
+
+  return DEFAULT_TURNSTILE_SITE_KEY;
+}
+
+export const TURNSTILE_SITE_KEY = resolveTurnstileSiteKey();
 
 interface TurnstileApi {
   render: (
@@ -11,7 +29,7 @@ interface TurnstileApi {
       theme?: "light" | "dark" | "auto";
       callback?: (token: string) => void;
       "expired-callback"?: () => void;
-      "error-callback"?: () => void;
+      "error-callback"?: (errorCode?: string | number) => void;
     },
   ) => string;
   reset: (widgetId?: string) => void;
@@ -32,11 +50,21 @@ function loadTurnstileScript(): Promise<TurnstileApi | null> {
   if (scriptLoadPromise) return scriptLoadPromise;
 
   scriptLoadPromise = new Promise((resolve) => {
+    const finish = (api: TurnstileApi | null) => {
+      if (!api) {
+        scriptLoadPromise = null;
+      }
+      resolve(api);
+    };
+
     const existing = document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]');
     if (existing) {
-      existing.addEventListener("load", () => resolve(window.turnstile ?? null), { once: true });
-      existing.addEventListener("error", () => resolve(null), { once: true });
-      if (window.turnstile) resolve(window.turnstile);
+      if (window.turnstile) {
+        finish(window.turnstile);
+        return;
+      }
+      existing.addEventListener("load", () => finish(window.turnstile ?? null), { once: true });
+      existing.addEventListener("error", () => finish(null), { once: true });
       return;
     }
 
@@ -44,8 +72,8 @@ function loadTurnstileScript(): Promise<TurnstileApi | null> {
     script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
     script.async = true;
     script.defer = true;
-    script.onload = () => resolve(window.turnstile ?? null);
-    script.onerror = () => resolve(null);
+    script.onload = () => finish(window.turnstile ?? null);
+    script.onerror = () => finish(null);
     document.head.appendChild(script);
   });
 
@@ -55,23 +83,25 @@ function loadTurnstileScript(): Promise<TurnstileApi | null> {
 export async function renderTurnstileWidget(
   container: HTMLElement,
   opts: {
+    siteKey?: string | null;
     theme?: "light" | "dark" | "auto";
     onToken: (token: string) => void;
     onExpire?: () => void;
-    onError?: () => void;
+    onError?: (errorCode?: string | number) => void;
   },
 ): Promise<string | null> {
-  if (!TURNSTILE_SITE_KEY) return null;
+  const siteKey = resolveTurnstileSiteKey(opts.siteKey);
+  if (!siteKey) return null;
   const ts = await loadTurnstileScript();
   if (!ts) return null;
 
   container.innerHTML = "";
   return ts.render(container, {
-    sitekey: TURNSTILE_SITE_KEY,
+    sitekey: siteKey,
     theme: opts.theme ?? "auto",
     callback: (token) => opts.onToken(token),
     "expired-callback": () => opts.onExpire?.(),
-    "error-callback": () => opts.onError?.(),
+    "error-callback": (code) => opts.onError?.(code),
   });
 }
 

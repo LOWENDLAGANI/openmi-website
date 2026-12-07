@@ -121,6 +121,22 @@ export function scanFilesForPublish(files: Record<string, string>): PublishScanR
   };
 }
 
+export function checkBundledHtmlSize(
+  bundledHtml: string,
+  maxBytes = MAX_BUNDLE_BYTES,
+): { ok: boolean; bytes: number; maxBytes: number; error?: string } {
+  const bytes = new TextEncoder().encode(String(bundledHtml ?? "")).length;
+  if (bytes > maxBytes) {
+    return {
+      ok: false,
+      bytes,
+      maxBytes,
+      error: `Compiled HTML bundle (${Math.ceil(bytes / 1024)} KB) exceeds the ${(maxBytes / (1024 * 1024)).toFixed(0)} MB publish limit after inlining assets. Reduce or compress embedded images/assets and try again.`,
+    };
+  }
+  return { ok: true, bytes, maxBytes };
+}
+
 export interface SqlLintResult {
   ok: boolean;
   blockedReasons: string[];

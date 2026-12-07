@@ -10,6 +10,7 @@ import {
 import type {
   ComposioStatusResponse,
   ProjectBackendBinding,
+  ProjectFiles,
   SupabaseProjectOption,
 } from "../lib/types";
 
@@ -18,6 +19,9 @@ interface DatabaseDrawerProps {
   onClose?: () => void;
   accessToken: string;
   projectId: string;
+  projectTitle?: string;
+  projectDescription?: string;
+  projectFiles?: ProjectFiles;
   onBackendChanged: (backend: ProjectBackendBinding | null) => void;
   inline?: boolean;
 }
@@ -27,6 +31,9 @@ export function DatabaseDrawer({
   onClose,
   accessToken,
   projectId,
+  projectTitle,
+  projectDescription,
+  projectFiles,
   onBackendChanged,
   inline = false,
 }: DatabaseDrawerProps) {
@@ -99,6 +106,10 @@ export function DatabaseDrawer({
         supabase_project_ref: proj.ref,
         supabase_project_name: proj.name,
         supabase_anon_key: proj.anon_key,
+        project_title: projectTitle,
+        project_description: projectDescription,
+        project_files: projectFiles,
+        sync_local_project: true,
       });
       onBackendChanged(res.backend);
       await loadStatus();

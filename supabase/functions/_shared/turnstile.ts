@@ -5,6 +5,12 @@ const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverif
 export interface TurnstileResult {
   ok: boolean;
   message?: string;
+  errorCodes?: string[];
+}
+
+export function getTurnstileSiteKey(): string | null {
+  const siteKey = (Deno.env.get("TURNSTILE_SITE_KEY") ?? "").trim();
+  return siteKey || null;
 }
 
 export async function isCaptchaEnabled(): Promise<boolean> {
@@ -67,9 +73,50 @@ export async function verifyTurnstileToken(
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: body.toString(),
     });
-    const data = (await resp.json().catch(() => ({}))) as { success?: boolean };
+    const data = (await resp.json().catch(() => ({}))) as {
+      success?: boolean;
+      "error-codes"?: unknown;
+      hostname?: string;
+    };
+    const errorCodes = Array.isArray(data["error-codes"]) ? data["error-codes"].map(String) : [];
+
     if (data.success) return { ok: true };
-    return { ok: false, message: "Cloudflare verification failed. Please retry." };
+
+    console.warn("[turnstile] siteverify rejected:", {
+      status: resp.status,
+      errorCodes,
+      hostname: data.hostname,
+    });
+
+    if (errorCodes.includes("invalid-input-secret") || errorCodes.includes("missing-input-secret")) {
+      return {
+        ok: false,
+        errorCodes,
+        message: "Server Cloudflare Turnstile secret key is misconfigured. Please contact support.",
+      };
+    }
+    if (errorCodes.includes("timeout-or-duplicate")) {
+      return {
+        ok: false,
+        errorCodes,
+        message: "Cloudflare verification token expired. Please complete the check again.",
+      };
+    }
+    if (errorCodes.includes("invalid-input-response")) {
+      return {
+        ok: false,
+        errorCodes,
+        message: "Cloudflare verification was rejected (invalid token or site key/secret mismatch). Please retry.",
+      };
+    }
+    if (errorCodes.length > 0) {
+      return {
+        ok: false,
+        errorCodes,
+        message: `Cloudflare verification failed (${errorCodes.join(", ")}). Please retry.`,
+      };
+    }
+    return { ok: false, errorCodes, message: "Cloudflare verification failed. Please retry." };
   } catch {
     return { ok: false, message: "Could not verify Cloudflare challenge. Please retry." };
   }

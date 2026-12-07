@@ -191,15 +191,62 @@ export async function fetchCreditsStatus(accessToken: string): Promise<CreditsSt
   };
 }
 
-export async function fetchPublishConfig(): Promise<{ captcha_enabled: boolean }> {
-  try {
-    const resp = await fetch(`${BUILDER_PUBLISH_ENDPOINT}?action=config`, { cache: "no-store" });
-    if (!resp.ok) return { captcha_enabled: false };
-    const json = await resp.json().catch(() => ({}));
-    return { captcha_enabled: Boolean(json?.captcha_enabled) };
-  } catch {
-    return { captcha_enabled: false };
+export class ApiRequestError extends Error {
+  status: number;
+  code?: string;
+  captchaRequired?: boolean;
+  errorCodes?: string[];
+
+  constructor(
+    message: string,
+    opts: {
+      status: number;
+      code?: string;
+      captchaRequired?: boolean;
+      errorCodes?: string[];
+    },
+  ) {
+    super(message);
+    this.name = "ApiRequestError";
+    this.status = opts.status;
+    this.code = opts.code;
+    this.captchaRequired = opts.captchaRequired;
+    this.errorCodes = opts.errorCodes;
   }
+}
+
+export interface PublishConfig {
+  captcha_enabled: boolean;
+  turnstile_site_key: string | null;
+}
+
+export async function fetchPublishConfig(): Promise<PublishConfig> {
+  let resp: Response;
+  try {
+    resp = await fetch(`${BUILDER_PUBLISH_ENDPOINT}?action=config`, { cache: "no-store" });
+  } catch (err) {
+    throw new ApiRequestError(
+      err instanceof Error ? `Could not load verification settings: ${err.message}` : "Could not load verification settings.",
+      { status: 0, code: "network_error" },
+    );
+  }
+  const json = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!resp.ok) {
+    throw new ApiRequestError(
+      extractApiError(json, `Could not load publish verification settings (HTTP ${resp.status}).`),
+      {
+        status: resp.status,
+        code: typeof json.error === "string" ? json.error : undefined,
+      },
+    );
+  }
+  return {
+    captcha_enabled: Boolean(json?.captcha_enabled),
+    turnstile_site_key:
+      typeof json?.turnstile_site_key === "string" && json.turnstile_site_key.trim()
+        ? json.turnstile_site_key.trim()
+        : null,
+  };
 }
 
 export async function checkSlugAvailability(slug: string, projectId?: string): Promise<{
@@ -237,9 +284,16 @@ export async function publishProjectSite(
     },
     body: JSON.stringify({ action: "publish", ...payload }),
   });
-  const json = await resp.json().catch(() => ({}));
-  if (!resp.ok) throw new Error(extractApiError(json, "Publish failed"));
-  return json;
+  const json = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!resp.ok) {
+    throw new ApiRequestError(extractApiError(json, "Publish failed"), {
+      status: resp.status,
+      code: typeof json.error === "string" ? json.error : undefined,
+      captchaRequired: Boolean(json.captcha_required || json.error === "captcha_failed"),
+      errorCodes: Array.isArray(json.error_codes) ? json.error_codes.map(String) : undefined,
+    });
+  }
+  return json as unknown as { ok: boolean; site: PublishedSite; url: string; warnings?: string[] };
 }
 
 export async function unpublishProjectSite(accessToken: string, projectId: string): Promise<void> {
@@ -324,6 +378,10 @@ export async function bindSupabaseProject(
     supabase_project_ref: string;
     supabase_project_name: string;
     supabase_anon_key?: string;
+    project_title?: string;
+    project_description?: string;
+    project_files?: ProjectFiles;
+    sync_local_project?: boolean;
   },
 ): Promise<{ ok: boolean; backend: ProjectBackendBinding }> {
   const resp = await fetch(COMPOSIO_SUPABASE_ENDPOINT, {

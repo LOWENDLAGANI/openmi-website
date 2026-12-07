@@ -441,41 +441,156 @@ Deno.serve(async (req: Request) => {
     { role: "user", content: userTurnContent },
   ];
 
+  const waitUntilSafe = (promise: Promise<unknown>) => {
+    try {
+      (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } })
+        .EdgeRuntime?.waitUntil?.(promise);
+    } catch {
+      // ignore if EdgeRuntime.waitUntil is unavailable
+    }
+  };
+
+  const upstreamAbort = new AbortController();
+  let clientDisconnected = Boolean(req.signal?.aborted);
+  if (clientDisconnected) {
+    upstreamAbort.abort(new Error("Client disconnected."));
+  }
+  const onReqAbort = () => {
+    clientDisconnected = true;
+    upstreamAbort.abort(new Error("Client disconnected."));
+  };
+  req.signal?.addEventListener("abort", onReqAbort, { once: true });
+
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
+    cancel() {
+      clientDisconnected = true;
+      upstreamAbort.abort(new Error("Stream canceled by client."));
+    },
     async start(controller) {
-      const send = (payload: Record<string, unknown>) => {
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
-      };
-
-      send({
-        type: "status",
-        message: body.auto_fix_error
-          ? "Self-healing preview error…"
-          : wantsFullstack
-            ? "Generating full-stack app + SQL/RLS…"
-            : "Generating live app…",
-      });
-
-      if (filesContext.truncated) {
-        const parts: string[] = [];
-        if (filesContext.truncatedFiles.length > 0) {
-          parts.push(`truncated: ${filesContext.truncatedFiles.join(", ")}`);
-        }
-        if (filesContext.omittedFiles.length > 0) {
-          parts.push(`omitted: ${filesContext.omittedFiles.join(", ")}`);
-        }
-        send({
-          type: "status",
-          message: `Context budget reached (${parts.join("; ")}).`,
-        });
-      }
-
+      let fetchDispatched = false;
+      let upstreamStarted = false;
+      let charged = false;
       let fullText = "";
       let inputTokens = Math.ceil(JSON.stringify(upstreamMessages).length / 4);
       let outputTokens = 0;
 
+      const timeoutId = setTimeout(() => {
+        upstreamAbort.abort(new Error("Upstream model request timed out."));
+      }, UPSTREAM_TIMEOUT_MS);
+
+      const send = (payload: Record<string, unknown>): boolean => {
+        if (clientDisconnected) return false;
+        try {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+          return true;
+        } catch {
+          clientDisconnected = true;
+          upstreamAbort.abort(new Error("Client stream closed."));
+          return false;
+        }
+      };
+
+      const chargeTokenUsageOnce = async (): Promise<{ totalUnits: number; outputTokens: number } | null> => {
+        if (charged) return null;
+        charged = true;
+
+        const billedOutputTokens = outputTokens > 0 ? outputTokens : Math.ceil(fullText.length / 4);
+        const totalUnits = Math.max(1, inputTokens + billedOutputTokens);
+
+        try {
+          const { error: rpcErr } = await admin.rpc("record_token_usage", {
+            p_user_id: auth.userId,
+            p_tokens: totalUnits,
+            p_multiplier: 1.0,
+            p_allow_wallet: true,
+            p_model_id: model,
+            p_paid_only: wantsFullstack,
+          });
+
+          if (rpcErr) {
+            console.error("[builder-chat] record_token_usage RPC error:", rpcErr.message);
+            const { data: creditRow, error: readErr } = await admin
+              .from("user_credits")
+              .select("pass_quota_remaining, quota_wallet, daily_quota_used, total_tokens_used")
+              .eq("user_id", auth.userId)
+              .maybeSingle();
+
+            if (readErr) {
+              console.error("[builder-chat] fallback credit read error:", readErr.message);
+            } else if (creditRow) {
+              let remainingToCharge = totalUnits;
+              let nextPassRem = Math.max(0, Number(creditRow.pass_quota_remaining ?? 0));
+              let nextWallet = Math.max(0, Number(creditRow.quota_wallet ?? 0));
+
+              if (tier.isPaid && nextPassRem > 0) {
+                const fromPass = Math.min(nextPassRem, remainingToCharge);
+                nextPassRem -= fromPass;
+                remainingToCharge -= fromPass;
+              }
+              if (remainingToCharge > 0) {
+                nextWallet = Math.max(0, nextWallet - remainingToCharge);
+              }
+
+              const { error: updErr } = await admin
+                .from("user_credits")
+                .update({
+                  pass_quota_remaining: nextPassRem,
+                  quota_wallet: nextWallet,
+                  daily_quota_used: Number(creditRow.daily_quota_used ?? 0) + totalUnits,
+                  total_tokens_used: Number(creditRow.total_tokens_used ?? 0) + totalUnits,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq("user_id", auth.userId);
+
+              if (updErr) {
+                console.error("[builder-chat] fallback credit update error:", updErr.message);
+              }
+            }
+          }
+        } catch (chargeErr) {
+          console.error(
+            "[builder-chat] token charge error:",
+            chargeErr instanceof Error ? chargeErr.message : String(chargeErr),
+          );
+        }
+
+        return { totalUnits, outputTokens: billedOutputTokens };
+      };
+
       try {
+        if (clientDisconnected) {
+          return;
+        }
+
+        send({
+          type: "status",
+          message: body.auto_fix_error
+            ? "Self-healing preview error…"
+            : wantsFullstack
+              ? "Generating full-stack app + SQL/RLS…"
+              : "Generating live app…",
+        });
+
+        if (filesContext.truncated) {
+          const parts: string[] = [];
+          if (filesContext.truncatedFiles.length > 0) {
+            parts.push(`truncated: ${filesContext.truncatedFiles.join(", ")}`);
+          }
+          if (filesContext.omittedFiles.length > 0) {
+            parts.push(`omitted: ${filesContext.omittedFiles.join(", ")}`);
+          }
+          send({
+            type: "status",
+            message: `Context budget reached (${parts.join("; ")}).`,
+          });
+        }
+
+        if (clientDisconnected) {
+          return;
+        }
+
+        fetchDispatched = true;
         const upstreamResp = await fetch(`${baseUrl}/chat/completions`, {
           method: "POST",
           headers: {
@@ -490,26 +605,28 @@ Deno.serve(async (req: Request) => {
             temperature: body.auto_fix_error ? 0.2 : 0.45,
             messages: upstreamMessages,
           }),
-          signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+          signal: upstreamAbort.signal,
         });
 
         if (!upstreamResp.ok || !upstreamResp.body) {
+          fetchDispatched = false;
           const errText = await upstreamResp.text().catch(() => "");
           send({
             type: "error",
             code: "upstream_error",
             message: `Model request failed (HTTP ${upstreamResp.status}): ${errText.slice(0, 240)}`,
           });
-          controller.close();
           return;
         }
 
+        upstreamStarted = true;
         const reader = upstreamResp.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
 
         try {
           while (true) {
+            if (clientDisconnected) break;
             const { done, value } = await reader.read();
             if (done) break;
             buffer += decoder.decode(value, { stream: true });
@@ -517,6 +634,7 @@ Deno.serve(async (req: Request) => {
             buffer = lines.pop() ?? "";
 
             for (const rawLine of lines) {
+              if (clientDisconnected) break;
               const line = rawLine.trim();
               if (!line.startsWith("data:")) continue;
               const dataStr = line.slice(5).trim();
@@ -526,7 +644,9 @@ Deno.serve(async (req: Request) => {
                 const delta = parsed?.choices?.[0]?.delta?.content;
                 if (typeof delta === "string" && delta.length > 0) {
                   fullText += delta;
-                  send({ type: "text_delta", text: delta });
+                  if (!send({ type: "text_delta", text: delta })) {
+                    break;
+                  }
                 }
                 if (parsed?.usage) {
                   if (typeof parsed.usage.prompt_tokens === "number") {
@@ -540,6 +660,7 @@ Deno.serve(async (req: Request) => {
                 // ignore malformed SSE chunks
               }
             }
+            if (clientDisconnected) break;
           }
         } finally {
           try {
@@ -554,88 +675,52 @@ Deno.serve(async (req: Request) => {
           }
         }
 
-        if (outputTokens === 0) {
-          outputTokens = Math.ceil(fullText.length / 4);
+        if (!clientDisconnected) {
+          const { files, sqlProposals } = parseCompletedBlocks(fullText);
+          for (const proposal of sqlProposals) {
+            if (!send({ type: "sql_proposal", title: proposal.title, sql: proposal.sql })) break;
+          }
+          for (const file of files) {
+            if (!send({ type: "file_update", path: file.path, content: file.content })) break;
+          }
+
+          const billed = await chargeTokenUsageOnce();
+          send({
+            type: "done",
+            usage: {
+              input_tokens: inputTokens,
+              output_tokens: billed?.outputTokens ?? (outputTokens || Math.ceil(fullText.length / 4)),
+              total_tokens: billed?.totalUnits ?? Math.max(1, inputTokens + Math.ceil(fullText.length / 4)),
+            },
+            files_updated: files.length,
+            sql_proposals: sqlProposals.length,
+          });
+        }
+      } catch (err) {
+        if (!clientDisconnected) {
+          send({
+            type: "error",
+            code: "stream_error",
+            message: err instanceof Error ? err.message : "Unexpected generation error.",
+          });
+        }
+      } finally {
+        clearTimeout(timeoutId);
+        req.signal?.removeEventListener("abort", onReqAbort);
+
+        if (!charged && (upstreamStarted || (fetchDispatched && clientDisconnected))) {
+          const chargePromise = chargeTokenUsageOnce();
+          waitUntilSafe(chargePromise);
+          await chargePromise;
         }
 
-        const { files, sqlProposals } = parseCompletedBlocks(fullText);
-        for (const proposal of sqlProposals) {
-          send({ type: "sql_proposal", title: proposal.title, sql: proposal.sql });
-        }
-        for (const file of files) {
-          send({ type: "file_update", path: file.path, content: file.content });
-        }
-
-        // Charge token quota against existing Openmi user_credits table (with fallback update if RPC differs)
-        const totalUnits = Math.max(1, inputTokens + outputTokens);
-        const { error: rpcErr } = await admin.rpc("record_token_usage", {
-          p_user_id: auth.userId,
-          p_tokens: totalUnits,
-          p_multiplier: 1.0,
-          p_allow_wallet: true,
-          p_model_id: model,
-          p_paid_only: wantsFullstack,
-        });
-
-        if (rpcErr) {
-          console.error("[builder-chat] record_token_usage RPC error:", rpcErr.message);
-          const { data: creditRow, error: readErr } = await admin
-            .from("user_credits")
-            .select("pass_quota_remaining, quota_wallet, daily_quota_used, total_tokens_used")
-            .eq("user_id", auth.userId)
-            .maybeSingle();
-
-          if (readErr) {
-            console.error("[builder-chat] fallback credit read error:", readErr.message);
-          } else if (creditRow) {
-            let remainingToCharge = totalUnits;
-            let nextPassRem = Math.max(0, Number(creditRow.pass_quota_remaining ?? 0));
-            let nextWallet = Math.max(0, Number(creditRow.quota_wallet ?? 0));
-
-            if (tier.isPaid && nextPassRem > 0) {
-              const fromPass = Math.min(nextPassRem, remainingToCharge);
-              nextPassRem -= fromPass;
-              remainingToCharge -= fromPass;
-            }
-            if (remainingToCharge > 0) {
-              nextWallet = Math.max(0, nextWallet - remainingToCharge);
-            }
-
-            const { error: updErr } = await admin
-              .from("user_credits")
-              .update({
-                pass_quota_remaining: nextPassRem,
-                quota_wallet: nextWallet,
-                daily_quota_used: Number(creditRow.daily_quota_used ?? 0) + totalUnits,
-                total_tokens_used: Number(creditRow.total_tokens_used ?? 0) + totalUnits,
-                updated_at: new Date().toISOString(),
-              })
-              .eq("user_id", auth.userId);
-
-            if (updErr) {
-              console.error("[builder-chat] fallback credit update error:", updErr.message);
-            }
+        if (!clientDisconnected) {
+          try {
+            controller.close();
+          } catch {
+            // ignore if already closed
           }
         }
-
-        send({
-          type: "done",
-          usage: {
-            input_tokens: inputTokens,
-            output_tokens: outputTokens,
-            total_tokens: totalUnits,
-          },
-          files_updated: files.length,
-          sql_proposals: sqlProposals.length,
-        });
-      } catch (err) {
-        send({
-          type: "error",
-          code: "stream_error",
-          message: err instanceof Error ? err.message : "Unexpected generation error.",
-        });
-      } finally {
-        controller.close();
       }
     },
   });
