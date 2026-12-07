@@ -1,5 +1,5 @@
 {
-  "buildCommand": "cd builder && pnpm install --no-frozen-lockfile && pnpm build",
+  "buildCommand": "cd builder && npm install --no-audit --no-fund && npm run build",
   "outputDirectory": ".",
   "rewrites": [
     { "source": "/build", "destination": "/build/index.html" },
