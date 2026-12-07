@@ -68,6 +68,11 @@ describe("Preview bundler & self-healing bridge", () => {
     expect(html).toContain("console.log('hi');");
     expect(html).toContain(PREVIEW_BRIDGE_SOURCE);
   });
+
+  it("returns empty string when project files are empty (no placeholder HTML)", () => {
+    expect(buildPreviewHtml({}, true)).toBe("");
+    expect(buildPreviewHtml({ "index.html": "   " }, true)).toBe("");
+  });
 });
 
 describe("Wildcard Edge Middleware routing & Remix badge", () => {

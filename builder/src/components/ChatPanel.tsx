@@ -4,13 +4,15 @@ import {
   ArrowUp,
   CheckCircle2,
   Database,
+  FileCode2,
   History,
+  Loader2,
   MessageSquare,
   Play,
   RotateCcw,
-  Sparkles,
   Square,
   Wrench,
+  X,
 } from "lucide-react";
 import { lintSqlMigration } from "../lib/sqlLinter";
 import type { BuilderVersion, ChatMessage, ProjectBackendBinding, SqlProposal } from "../lib/types";
@@ -25,11 +27,16 @@ interface ChatPanelProps {
   autoHealEnabled: boolean;
   onToggleAutoHeal: (v: boolean) => void;
   backend: ProjectBackendBinding | null;
+  showCheckpoints: boolean;
+  onCloseCheckpoints: () => void;
+  onOpenFileInCode: (path: string) => void;
   onSendPrompt: (prompt: string) => void;
   onStopGeneration: () => void;
   onRestoreVersion: (version: BuilderVersion) => void;
   onApplySql: (messageId: string, proposal: SqlProposal) => void;
   onAutoFixSqlError: (sql: string, errorMessage: string) => void;
+  widthPx: number;
+  className?: string;
 }
 
 export function ChatPanel({
@@ -42,21 +49,25 @@ export function ChatPanel({
   autoHealEnabled,
   onToggleAutoHeal,
   backend,
+  showCheckpoints,
+  onCloseCheckpoints,
+  onOpenFileInCode,
   onSendPrompt,
   onStopGeneration,
   onRestoreVersion,
   onApplySql,
   onAutoFixSqlError,
+  widthPx,
+  className = "",
 }: ChatPanelProps) {
-  const [tab, setTab] = useState<"chat" | "history">("chat");
   const [prompt, setPrompt] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (scrollRef.current) {
+    if (scrollRef.current && !showCheckpoints) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [messages, statusText]);
+  }, [messages, statusText, showCheckpoints]);
 
   function handleSubmit() {
     const trimmed = prompt.trim();
@@ -66,158 +77,189 @@ export function ChatPanel({
   }
 
   return (
-    <aside className="chat-rail">
-      <div className="rail-tabs">
-        <button
-          type="button"
-          className={`rail-tab ${tab === "chat" ? "active" : ""}`}
-          onClick={() => setTab("chat")}
-        >
-          <MessageSquare size={14} />
-          Prompt
-        </button>
-        <button
-          type="button"
-          className={`rail-tab ${tab === "history" ? "active" : ""}`}
-          onClick={() => setTab("history")}
-        >
-          <History size={14} />
-          Checkpoints ({versions.length})
-        </button>
-      </div>
-
+    <aside className={`chat-rail ${className}`} style={{ width: widthPx }}>
       {remixedFromSlug && (
         <div className="remix-banner">
-          <span>Remixed from {remixedFromSlug}.openmi.space</span>
+          Remixed from {remixedFromSlug}.openmi.space
         </div>
       )}
 
-      {tab === "chat" ? (
+      {showCheckpoints ? (
+        <>
+          <div className="chat-subbar">
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <History size={14} style={{ color: "var(--pink)" }} />
+              Checkpoints ({versions.length})
+            </span>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={onCloseCheckpoints}
+              aria-label="Back to chat"
+            >
+              <X size={14} />
+            </button>
+          </div>
+
+          <div className="chat-scroll">
+            {versions.length === 0 ? (
+              <div className="empty-state">
+                <div className="empty-state-icon">
+                  <History size={18} />
+                </div>
+                <h3>No checkpoints yet</h3>
+                <p>Checkpoints are empty. A snapshot is saved automatically after each generation.</p>
+              </div>
+            ) : (
+              versions.map((v) => (
+                <div
+                  key={v.id}
+                  style={{
+                    padding: 12,
+                    borderRadius: 12,
+                    border: `1px solid ${v.version_number === activeVersionNumber ? "var(--pink)" : "var(--border)"}`,
+                    background: v.version_number === activeVersionNumber ? "var(--pink-soft)" : "var(--surface)",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                    <strong style={{ fontSize: 13 }}>Checkpoint v{v.version_number}</strong>
+                    <span style={{ fontSize: 11, color: "var(--muted)" }}>
+                      {new Date(v.created_at).toLocaleTimeString()}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 12.5, color: "var(--ink-2)", marginBottom: 8 }}>
+                    {v.summary || v.prompt || "Snapshot"}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => onRestoreVersion(v)}
+                  >
+                    <RotateCcw size={12} />
+                    Restore v{v.version_number}
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </>
+      ) : (
         <>
           <div className="chat-scroll" ref={scrollRef}>
-            {messages.length === 0 && (
-              <div style={{ padding: "18px 6px", textAlign: "center", color: "var(--muted)" }}>
-                <Sparkles size={24} style={{ marginBottom: 8, color: "var(--pink-ink)" }} />
-                <div style={{ fontWeight: 700, color: "var(--ink)", marginBottom: 6 }}>
-                  What should we build today?
+            {messages.length === 0 ? (
+              <div className="empty-state">
+                <div className="empty-state-icon accent">
+                  <MessageSquare size={18} />
                 </div>
-                <p style={{ margin: "0 0 14px", fontSize: 12.5, lineHeight: 1.5 }}>
-                  Describe any app, landing page, or interactive tool. Openmi edits your files live and auto-fixes runtime errors.
+                <h3>Chat is empty</h3>
+                <p>
+                  Describe what you want to build or change below. Generated files will appear live in the preview on the right.
                 </p>
-                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                  {[
-                    "Build a minimalist personal habit tracker with streak calendar",
-                    "Turn this into a dark glassmorphism portfolio with project cards",
-                    backend
-                      ? "Add Supabase Auth login and a private notes table with RLS"
-                      : "Create an interactive Malaysia travel budget planner in MYR",
-                  ].map((suggestion) => (
-                    <button
-                      key={suggestion}
-                      type="button"
-                      className="btn btn-sm"
-                      style={{ justifyContent: "flex-start", textAlign: "left", whiteSpace: "normal" }}
-                      onClick={() => onSendPrompt(suggestion)}
-                    >
-                      {suggestion}
-                    </button>
-                  ))}
-                </div>
               </div>
-            )}
+            ) : (
+              messages.map((m) => (
+                <div
+                  key={m.id}
+                  className={`msg ${m.isAutoFix ? "autofix" : m.role}`}
+                >
+                  {m.isAutoFix && (
+                    <div style={{ display: "flex", alignItems: "center", gap: 5, fontWeight: 700, marginBottom: 4 }}>
+                      <Wrench size={13} />
+                      Self-Healing Loop
+                    </div>
+                  )}
+                  <div>{m.content}</div>
 
-            {messages.map((m) => (
-              <div
-                key={m.id}
-                className={`msg ${m.isAutoFix ? "autofix" : m.role}`}
-              >
-                {m.isAutoFix && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 5, fontWeight: 700, marginBottom: 4 }}>
-                    <Wrench size={13} />
-                    Self-Healing Loop
-                  </div>
-                )}
-                <div>{m.content}</div>
+                  {m.filesUpdated && m.filesUpdated.length > 0 && (
+                    <div className="file-chips">
+                      {m.filesUpdated.map((f) => (
+                        <button
+                          key={f}
+                          type="button"
+                          className="file-chip"
+                          onClick={() => onOpenFileInCode(f)}
+                          title={`Open ${f} in Code`}
+                        >
+                          <FileCode2 size={11} />
+                          {f}
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
-                {m.filesUpdated && m.filesUpdated.length > 0 && (
-                  <div className="file-chips">
-                    {m.filesUpdated.map((f) => (
-                      <span key={f} className="file-chip">
-                        ✓ {f}
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                {m.sqlProposals &&
-                  m.sqlProposals.map((proposal) => {
-                    const lint = lintSqlMigration(proposal.sql);
-                    return (
-                      <div key={proposal.id} className="sql-card">
-                        <div className="sql-card-head">
-                          <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                            <Database size={13} />
-                            {proposal.title}
-                          </span>
-                          {proposal.status === "applied" ? (
-                            <span className="pill-badge live">
-                              <CheckCircle2 size={11} />
-                              Applied
+                  {m.sqlProposals &&
+                    m.sqlProposals.map((proposal) => {
+                      const lint = lintSqlMigration(proposal.sql);
+                      return (
+                        <div key={proposal.id} className="sql-card">
+                          <div className="sql-card-head">
+                            <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                              <Database size={13} />
+                              {proposal.title}
                             </span>
-                          ) : (
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-lime"
-                              disabled={!lint.ok || proposal.status === "applying" || !backend}
-                              onClick={() => onApplySql(m.id, proposal)}
-                            >
-                              <Play size={11} />
-                              {proposal.status === "applying" ? "Running…" : "Apply SQL"}
-                            </button>
-                          )}
-                        </div>
-                        <pre>{proposal.sql}</pre>
-                        <div className="sql-card-foot">
-                          {!backend && (
-                            <div className="sql-warn">
-                              Bind a Supabase project in the Database drawer to run this migration.
-                            </div>
-                          )}
-                          {lint.blockedReasons.map((r) => (
-                            <div key={r} className="sql-err">
-                              <AlertTriangle size={12} style={{ verticalAlign: "middle", marginRight: 4 }} />
-                              {r}
-                            </div>
-                          ))}
-                          {lint.warnings.map((w) => (
-                            <div key={w} className="sql-warn">
-                              <AlertTriangle size={12} style={{ verticalAlign: "middle", marginRight: 4 }} />
-                              {w}
-                            </div>
-                          ))}
-                          {proposal.status === "failed" && proposal.errorMessage && (
-                            <div className="sql-err" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                              <span>{proposal.errorMessage}</span>
+                            {proposal.status === "applied" ? (
+                              <span className="pill-badge live">
+                                <CheckCircle2 size={11} />
+                                Applied
+                              </span>
+                            ) : (
                               <button
                                 type="button"
-                                className="btn btn-sm"
-                                onClick={() => onAutoFixSqlError(proposal.sql, proposal.errorMessage!)}
+                                className="btn btn-sm btn-lime"
+                                disabled={!lint.ok || proposal.status === "applying" || !backend}
+                                onClick={() => onApplySql(m.id, proposal)}
                               >
-                                <Wrench size={11} />
-                                Auto-Fix SQL
+                                <Play size={11} />
+                                {proposal.status === "applying" ? "Running…" : "Apply SQL"}
                               </button>
-                            </div>
-                          )}
+                            )}
+                          </div>
+                          <pre>{proposal.sql}</pre>
+                          <div className="sql-card-foot">
+                            {!backend && (
+                              <div className="sql-warn">
+                                Connect a Supabase project in the Database tab to run this migration.
+                              </div>
+                            )}
+                            {lint.blockedReasons.map((r) => (
+                              <div key={r} className="sql-err">
+                                <AlertTriangle size={12} style={{ verticalAlign: "middle", marginRight: 4 }} />
+                                {r}
+                              </div>
+                            ))}
+                            {lint.warnings.map((w) => (
+                              <div key={w} className="sql-warn">
+                                <AlertTriangle size={12} style={{ verticalAlign: "middle", marginRight: 4 }} />
+                                {w}
+                              </div>
+                            ))}
+                            {proposal.status === "failed" && proposal.errorMessage && (
+                              <div
+                                className="sql-err"
+                                style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}
+                              >
+                                <span>{proposal.errorMessage}</span>
+                                <button
+                                  type="button"
+                                  className="btn btn-sm"
+                                  onClick={() => onAutoFixSqlError(proposal.sql, proposal.errorMessage!)}
+                                >
+                                  <Wrench size={11} />
+                                  Auto-Fix SQL
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
-              </div>
-            ))}
+                      );
+                    })}
+                </div>
+              ))
+            )}
 
             {isGenerating && (
-              <div style={{ fontSize: 12, color: "var(--muted)", display: "flex", alignItems: "center", gap: 6 }}>
-                <Sparkles size={13} />
+              <div className="generating-pill">
+                <Loader2 size={13} className="spin" />
                 {statusText || "Thinking…"}
               </div>
             )}
@@ -236,8 +278,8 @@ export function ChatPanel({
                 }}
                 placeholder={
                   backend
-                    ? `Prompt full-stack app (${backend.supabase_project_name})…`
-                    : "Describe changes or a new app…"
+                    ? `How can Openmi help with ${backend.supabase_project_name}?`
+                    : "How can Openmi help you today?"
                 }
                 disabled={isGenerating}
               />
@@ -248,67 +290,35 @@ export function ChatPanel({
                     checked={autoHealEnabled}
                     onChange={(e) => onToggleAutoHeal(e.target.checked)}
                   />
-                  Auto-Heal errors
+                  Auto-Heal
                 </label>
 
                 {isGenerating ? (
-                  <button type="button" className="btn btn-sm" onClick={onStopGeneration}>
-                    <Square size={12} />
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={onStopGeneration}
+                    title="Stop generation"
+                  >
+                    <Square size={11} />
                     Stop
                   </button>
                 ) : (
                   <button
                     type="button"
-                    className="btn btn-sm btn-primary"
+                    className="send-circle"
                     onClick={handleSubmit}
                     disabled={!prompt.trim()}
+                    title="Send prompt"
+                    aria-label="Send prompt"
                   >
-                    <ArrowUp size={14} />
-                    Build
+                    <ArrowUp size={16} />
                   </button>
                 )}
               </div>
             </div>
           </div>
         </>
-      ) : (
-        <div className="chat-scroll">
-          {versions.length === 0 ? (
-            <p style={{ fontSize: 13, color: "var(--muted)", textAlign: "center", marginTop: 24 }}>
-              Checkpoints are saved automatically after every generation so you can undo anytime.
-            </p>
-          ) : (
-            versions.map((v) => (
-              <div
-                key={v.id}
-                style={{
-                  padding: 12,
-                  borderRadius: 12,
-                  border: `1px solid ${v.version_number === activeVersionNumber ? "var(--pink)" : "var(--border)"}`,
-                  background: v.version_number === activeVersionNumber ? "var(--pink-soft)" : "var(--bg)",
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                  <strong style={{ fontSize: 13 }}>Checkpoint v{v.version_number}</strong>
-                  <span style={{ fontSize: 11, color: "var(--muted)" }}>
-                    {new Date(v.created_at).toLocaleTimeString()}
-                  </span>
-                </div>
-                <div style={{ fontSize: 12.5, color: "var(--ink-2)", marginBottom: 8 }}>
-                  {v.summary || v.prompt || "Snapshot"}
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => onRestoreVersion(v)}
-                >
-                  <RotateCcw size={12} />
-                  Restore v{v.version_number}
-                </button>
-              </div>
-            ))
-          )}
-        </div>
       )}
     </aside>
   );

@@ -15,10 +15,11 @@ import type {
 
 interface DatabaseDrawerProps {
   open: boolean;
-  onClose: () => void;
+  onClose?: () => void;
   accessToken: string;
   projectId: string;
   onBackendChanged: (backend: ProjectBackendBinding | null) => void;
+  inline?: boolean;
 }
 
 export function DatabaseDrawer({
@@ -27,6 +28,7 @@ export function DatabaseDrawer({
   accessToken,
   projectId,
   onBackendChanged,
+  inline = false,
 }: DatabaseDrawerProps) {
   const [status, setStatus] = useState<ComposioStatusResponse | null>(null);
   const [projects, setProjects] = useState<SupabaseProjectOption[]>([]);
@@ -53,12 +55,12 @@ export function DatabaseDrawer({
   }
 
   useEffect(() => {
-    if (open) {
+    if (open || inline) {
       loadStatus();
     }
-  }, [open, projectId]);
+  }, [open, inline, projectId]);
 
-  if (!open) return null;
+  if (!open && !inline) return null;
 
   async function handleConnect() {
     setBusy(true);
@@ -110,18 +112,19 @@ export function DatabaseDrawer({
     }
   }
 
-  return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" style={{ maxWidth: 580 }} onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Database size={20} />
-            <h2>Full-Stack Supabase (BYO DB)</h2>
-          </div>
+  const content = (
+    <>
+      <div className="modal-head">
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Database size={18} style={{ color: "var(--pink)" }} />
+          <h2>Full-Stack Supabase (BYO DB)</h2>
+        </div>
+        {!inline && onClose && (
           <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Close">
             <X size={15} />
           </button>
-        </div>
+        )}
+      </div>
 
         {loading && <p style={{ fontSize: 13.5, color: "var(--muted)" }}>Loading connection status…</p>}
 
@@ -303,6 +306,21 @@ export function DatabaseDrawer({
             )}
           </div>
         )}
+    </>
+  );
+
+  if (inline) {
+    return (
+      <div className="database-stage">
+        <div className="database-stage-inner">{content}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card" style={{ maxWidth: 580 }} onClick={(e) => e.stopPropagation()}>
+        {content}
       </div>
     </div>
   );

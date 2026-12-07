@@ -1,8 +1,13 @@
 import {
+  Code2,
   Database,
+  Eye,
   Globe,
-  LayoutGrid,
+  History,
+  Moon,
+  PanelLeft,
   Sparkles,
+  Sun,
 } from "lucide-react";
 import type {
   BuilderProject,
@@ -12,13 +17,21 @@ import type {
   ThemeMode,
 } from "../lib/types";
 
+export type StageTab = "preview" | "code" | "database";
+
 interface TopBarProps {
   projects: BuilderProject[];
   activeProject: BuilderProject | null;
   onSelectProject: (id: string) => void;
-  onOpenTemplates: () => void;
+  onGoHome: () => void;
+  onToggleSidebar: () => void;
+  stageTab: StageTab;
+  onStageTabChange: (tab: StageTab) => void;
+  fileCount: number;
+  checkpointsOpen: boolean;
+  onToggleCheckpoints: () => void;
+  versionsCount: number;
   onOpenPublish: () => void;
-  onOpenDatabase: () => void;
   theme: ThemeMode;
   onThemeChange: (t: ThemeMode) => void;
   credits: CreditsStatus | null;
@@ -26,12 +39,7 @@ interface TopBarProps {
   backend: ProjectBackendBinding | null;
 }
 
-const THEMES: Array<{ id: ThemeMode; label: string }> = [
-  { id: "light", label: "Light" },
-  { id: "dusk", label: "Dusk" },
-  { id: "dark", label: "Dark" },
-  { id: "oled", label: "OLED" },
-];
+const THEME_ORDER: ThemeMode[] = ["dark", "oled", "dusk", "light"];
 
 function fmtQuota(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
@@ -43,19 +51,37 @@ export function TopBar({
   projects,
   activeProject,
   onSelectProject,
-  onOpenTemplates,
+  onGoHome,
+  onToggleSidebar,
+  stageTab,
+  onStageTabChange,
+  fileCount,
+  checkpointsOpen,
+  onToggleCheckpoints,
+  versionsCount,
   onOpenPublish,
-  onOpenDatabase,
   theme,
   onThemeChange,
   credits,
   publishedSite,
   backend,
 }: TopBarProps) {
+  function cycleTheme() {
+    const idx = THEME_ORDER.indexOf(theme);
+    const next = THEME_ORDER[(idx + 1) % THEME_ORDER.length];
+    onThemeChange(next);
+  }
+
   return (
     <header className="topbar">
       <div className="topbar-left">
-        <a href="/" className="brand-chip" title="Back to Openmi">
+        <button
+          type="button"
+          className="brand-icon-btn"
+          onClick={onGoHome}
+          title="Openmi Builder Home"
+          aria-label="Openmi Builder Home"
+        >
           <svg width="20" height="20" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
             <path
               fillRule="evenodd"
@@ -63,8 +89,17 @@ export function TopBar({
             />
             <rect x="8" y="36.2" width="78" height="13.8" />
           </svg>
-          <span>Openmi</span>
-        </a>
+        </button>
+
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onToggleSidebar}
+          title="Projects sidebar"
+          aria-label="Toggle projects sidebar"
+        >
+          <PanelLeft size={16} />
+        </button>
 
         <select
           className="project-select"
@@ -79,30 +114,60 @@ export function TopBar({
           ))}
         </select>
 
-        <button type="button" className="btn btn-sm" onClick={onOpenTemplates}>
-          <LayoutGrid size={14} />
-          Templates
+        <button
+          type="button"
+          className={`icon-btn ${checkpointsOpen ? "active" : ""}`}
+          onClick={onToggleCheckpoints}
+          title={`Checkpoints (${versionsCount})`}
+          aria-label="Toggle version checkpoints"
+        >
+          <History size={15} />
         </button>
       </div>
 
       <div className="topbar-center">
-        <div className="theme-seg" role="radiogroup" aria-label="Theme mode">
-          {THEMES.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={theme === t.id ? "active" : ""}
-              onClick={() => onThemeChange(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
+        <div className="stage-seg" role="tablist" aria-label="Workspace view">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={stageTab === "preview"}
+            className={stageTab === "preview" ? "active" : ""}
+            onClick={() => onStageTabChange("preview")}
+          >
+            <Eye size={14} />
+            Preview
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={stageTab === "code"}
+            className={stageTab === "code" ? "active" : ""}
+            onClick={() => onStageTabChange("code")}
+          >
+            <Code2 size={14} />
+            Code{fileCount > 0 ? ` (${fileCount})` : ""}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={stageTab === "database"}
+            className={stageTab === "database" ? "active" : ""}
+            onClick={() => onStageTabChange("database")}
+            title="Full-Stack Supabase Database"
+          >
+            <Database size={14} />
+            {backend ? backend.supabase_project_name.slice(0, 12) : "Database"}
+          </button>
         </div>
       </div>
 
       <div className="topbar-right">
         {credits && (
-          <a href="/pay" className={`pill-badge ${credits.is_paid ? "paid" : ""}`} title="Quota & Passes">
+          <a
+            href="/pay"
+            className={`pill-badge hide-mobile ${credits.is_paid ? "paid" : ""}`}
+            title="Quota & Passes"
+          >
             <Sparkles size={11} />
             {credits.tier.toUpperCase()} · {fmtQuota(credits.quota_remaining)}
           </a>
@@ -110,17 +175,17 @@ export function TopBar({
 
         <button
           type="button"
-          className={`btn btn-sm ${backend ? "btn-lime" : ""}`}
-          onClick={onOpenDatabase}
-          title="Full-Stack Supabase via Composio OAuth"
+          className="icon-btn"
+          onClick={cycleTheme}
+          title={`Theme: ${theme.toUpperCase()} (click to switch)`}
+          aria-label="Switch theme"
         >
-          <Database size={14} />
-          {backend ? `DB: ${backend.supabase_project_name.slice(0, 14)}` : "Database"}
+          {theme === "light" ? <Sun size={15} /> : <Moon size={15} />}
         </button>
 
         <button type="button" className="btn btn-sm btn-pink" onClick={onOpenPublish}>
-          <Globe size={14} />
-          {publishedSite?.is_published ? `${publishedSite.slug}.openmi.space` : "Publish"}
+          <Globe size={13} />
+          {publishedSite?.is_published ? "Published" : "Publish"}
         </button>
       </div>
     </header>

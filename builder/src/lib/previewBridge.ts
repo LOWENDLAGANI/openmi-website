@@ -67,11 +67,7 @@ const BRIDGE_SCRIPT = `<script>
 export function buildPreviewHtml(files: ProjectFiles, includeBridge = true): string {
   let html = files["index.html"] ?? "";
   if (!html.trim()) {
-    html = `<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Openmi Preview</title></head>
-<body style="font-family:Inter,sans-serif;padding:32px;color:#333;">Waiting for index.html…</body>
-</html>`;
+    return "";
   }
 
   // Inline local CSS <link rel="stylesheet" href="...">

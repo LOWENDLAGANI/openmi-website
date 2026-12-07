@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Code2, Eye, LogIn, Sparkles } from "lucide-react";
+import { Code2, Database, Eye, LogIn, MessageSquare, Sparkles } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import {
   executeSqlMigration,
@@ -10,7 +10,7 @@ import {
   streamBuilderChat,
 } from "./lib/builderApi";
 import { PREVIEW_BRIDGE_SOURCE } from "./lib/previewBridge";
-import { STARTER_TEMPLATES, type StarterTemplate } from "./lib/templates";
+import type { StarterTemplate } from "./lib/templates";
 import type {
   BuilderProject,
   BuilderVersion,
@@ -24,19 +24,37 @@ import type {
   ThemeMode,
   ViewportMode,
 } from "./lib/types";
-import { TopBar } from "./components/TopBar";
+import { TopBar, type StageTab } from "./components/TopBar";
 import { ChatPanel } from "./components/ChatPanel";
 import { PreviewPane } from "./components/PreviewPane";
 import { CodeWorkspace } from "./components/CodeWorkspace";
 import { TemplateModal } from "./components/TemplateModal";
 import { PublishModal } from "./components/PublishModal";
 import { DatabaseDrawer } from "./components/DatabaseDrawer";
+import { HomeView } from "./components/HomeView";
+import { ProjectSidebar } from "./components/ProjectSidebar";
 
 const THEME_STORAGE_KEY = "openmi_builder_theme";
 const LOCAL_PROJECTS_KEY = "openmi_builder_local_projects_v1";
 const MAX_AUTO_HEAL_ATTEMPTS = 2;
 
-function createLocalFallbackProject(userId: string, tpl: StarterTemplate = STARTER_TEMPLATES[0]): BuilderProject {
+function createLocalEmptyProject(userId: string, title = "Untitled Project"): BuilderProject {
+  const now = new Date().toISOString();
+  return {
+    id: crypto.randomUUID(),
+    user_id: userId,
+    title,
+    description: "",
+    files: {},
+    active_version_number: 0,
+    template_id: null,
+    is_fullstack: false,
+    created_at: now,
+    updated_at: now,
+  };
+}
+
+function createLocalTemplateProject(userId: string, tpl: StarterTemplate): BuilderProject {
   const now = new Date().toISOString();
   return {
     id: crypto.randomUUID(),
@@ -52,6 +70,12 @@ function createLocalFallbackProject(userId: string, tpl: StarterTemplate = START
   };
 }
 
+function deriveProjectTitle(prompt: string): string {
+  const clean = prompt.replace(/^\[[^\]]+\]\s*/, "").replace(/\s+/g, " ").trim();
+  if (!clean) return "Untitled Project";
+  return clean.length > 40 ? `${clean.slice(0, 38)}…` : clean;
+}
+
 function stripProtocolBlocks(text: string): string {
   return text
     .replace(/<<<FILE\s+path="[^"]+">>>[\s\S]*?(?:<<<END_FILE>>>|$)/g, "")
@@ -65,9 +89,10 @@ export function App() {
 
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode | null;
-    return saved && ["light", "dusk", "dark", "oled"].includes(saved) ? saved : "light";
+    return saved && ["light", "dusk", "dark", "oled"].includes(saved) ? saved : "dark";
   });
 
+  const [view, setView] = useState<"home" | "workspace">("home");
   const [projects, setProjects] = useState<BuilderProject[]>([]);
   const [activeProjectId, setActiveProjectId] = useState<string>("");
   const [versions, setVersions] = useState<BuilderVersion[]>([]);
@@ -75,7 +100,9 @@ export function App() {
   const [credits, setCredits] = useState<CreditsStatus | null>(null);
   const [backend, setBackend] = useState<ProjectBackendBinding | null>(null);
 
-  const [stageTab, setStageTab] = useState<"preview" | "code">("preview");
+  const [stageTab, setStageTab] = useState<StageTab>("preview");
+  const [mobilePane, setMobilePane] = useState<"chat" | "stage">("chat");
+  const [selectedCodeFile, setSelectedCodeFile] = useState<string | null>(null);
   const [viewport, setViewport] = useState<ViewportMode>("desktop");
   const [reloadKey, setReloadKey] = useState(0);
   const [logs, setLogs] = useState<PreviewLogEntry[]>([]);
@@ -85,17 +112,22 @@ export function App() {
   const [statusText, setStatusText] = useState("");
   const [autoHealEnabled, setAutoHealEnabled] = useState(true);
 
+  const [chatWidth, setChatWidth] = useState(390);
+  const [isDraggingSplit, setIsDraggingSplit] = useState(false);
+
+  const [sidebarDrawerOpen, setSidebarDrawerOpen] = useState(false);
+  const [checkpointsOpen, setCheckpointsOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
-  const [databaseOpen, setDatabaseOpen] = useState(false);
   const [bannerToast, setBannerToast] = useState("");
 
   const abortRef = useRef<AbortController | null>(null);
   const autoHealCountRef = useRef(0);
   const justGeneratedRef = useRef(false);
   const saveTimerRef = useRef<number | null>(null);
+  const pendingPromptRef = useRef<{ projectId: string; prompt: string } | null>(null);
 
-  const activeProject = projects.find((p) => p.id === activeProjectId) ?? projects[0] ?? null;
+  const activeProject = projects.find((p) => p.id === activeProjectId) ?? null;
 
   // Apply 4-mode theme
   useEffect(() => {
@@ -116,6 +148,24 @@ export function App() {
     return () => sub.subscription.unsubscribe();
   }, []);
 
+  // Resizable split pane drag listener
+  useEffect(() => {
+    if (!isDraggingSplit) return;
+    function onMove(ev: MouseEvent) {
+      const next = Math.min(620, Math.max(300, ev.clientX));
+      setChatWidth(next);
+    }
+    function onUp() {
+      setIsDraggingSplit(false);
+    }
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [isDraggingSplit]);
+
   // Load projects, credits, and handle ?remix=<slug> / ?supabase=connected
   useEffect(() => {
     if (!session?.user) return;
@@ -125,25 +175,23 @@ export function App() {
       const token = session!.access_token;
       const userId = session!.user.id;
 
-      // 1. Load credits
       fetchCreditsStatus(token)
         .then((c) => {
           if (!cancelled) setCredits(c);
         })
         .catch(() => {});
 
-      // 2. Check URL params (?remix=slug or ?supabase=connected)
       const params = new URLSearchParams(window.location.search);
       const remixSlug = (params.get("remix") ?? "").trim().toLowerCase();
       const supabaseParam = (params.get("supabase") ?? "").trim().toLowerCase();
 
       if (supabaseParam === "connected") {
-        setDatabaseOpen(true);
+        setStageTab("database");
+        setView("workspace");
         setBannerToast("Supabase connected via Composio OAuth! Pick a project to bind.");
         window.history.replaceState({}, "", "/build");
       }
 
-      // 3. Handle Remix clone if requested
       let remixedProjectId = "";
       if (remixSlug) {
         try {
@@ -157,7 +205,6 @@ export function App() {
         }
       }
 
-      // 4. Load user's builder_projects from Supabase (or local fallback if table not migrated yet)
       const { data: dbProjects, error: dbErr } = await supabase
         .from("builder_projects")
         .select("*")
@@ -167,49 +214,31 @@ export function App() {
 
       if (cancelled) return;
 
-      if (!dbErr && Array.isArray(dbProjects) && dbProjects.length > 0) {
-        setProjects(dbProjects as BuilderProject[]);
-        setActiveProjectId(remixedProjectId || dbProjects[0].id);
+      if (!dbErr && Array.isArray(dbProjects)) {
+        const list = dbProjects as BuilderProject[];
+        setProjects(list);
+        if (remixedProjectId) {
+          setActiveProjectId(remixedProjectId);
+          setView("workspace");
+        } else if (supabaseParam === "connected" && list.length > 0) {
+          setActiveProjectId(list[0].id);
+          setView("workspace");
+        }
         return;
       }
 
-      if (!dbErr && Array.isArray(dbProjects) && dbProjects.length === 0) {
-        const starter = STARTER_TEMPLATES[0];
-        const { data: created } = await supabase
-          .from("builder_projects")
-          .insert({
-            user_id: userId,
-            title: starter.name,
-            description: starter.description,
-            files: starter.files,
-            active_version_number: 1,
-            template_id: starter.id,
-          })
-          .select("*")
-          .single();
-
-        if (!cancelled && created) {
-          setProjects([created as BuilderProject]);
-          setActiveProjectId(created.id);
-          return;
-        }
-      }
-
-      // Local fallback when DB migrations aren't pushed yet
+      // Local fallback when DB migrations aren't pushed yet (still honest: stays empty if none saved)
       try {
         const raw = localStorage.getItem(LOCAL_PROJECTS_KEY);
         const parsed = raw ? (JSON.parse(raw) as BuilderProject[]) : [];
-        if (parsed.length > 0) {
-          setProjects(parsed);
+        setProjects(parsed);
+        if (supabaseParam === "connected" && parsed.length > 0) {
           setActiveProjectId(parsed[0].id);
-          return;
+          setView("workspace");
         }
       } catch {
-        // ignore
+        setProjects([]);
       }
-      const fallback = createLocalFallbackProject(userId);
-      setProjects([fallback]);
-      setActiveProjectId(fallback.id);
     }
 
     bootstrap();
@@ -443,7 +472,6 @@ export function App() {
           setReloadKey((k) => k + 1);
         }
 
-        // Refresh credits badge after generation
         fetchCreditsStatus(session.access_token)
           .then((c) => setCredits(c))
           .catch(() => {});
@@ -465,7 +493,17 @@ export function App() {
     [session, activeProject, isGenerating, messages, backend, saveCheckpoint],
   );
 
-  // Listen for runtime errors from the sandboxed preview iframe -> trigger self-healing loop!
+  // Trigger queued initial prompt right after creating a project from HomeView
+  useEffect(() => {
+    const pending = pendingPromptRef.current;
+    if (!pending || !activeProject || activeProject.id !== pending.projectId || isGenerating) {
+      return;
+    }
+    pendingPromptRef.current = null;
+    runGeneration(pending.prompt, null);
+  }, [activeProject, isGenerating, runGeneration]);
+
+  // Listen for runtime errors from the sandboxed preview iframe -> trigger self-healing loop
   useEffect(() => {
     function handleMessage(ev: MessageEvent) {
       const data = ev.data;
@@ -503,12 +541,73 @@ export function App() {
     return () => window.removeEventListener("message", handleMessage);
   }, [autoHealEnabled, isGenerating, runGeneration]);
 
-  // Create new project from starter template
+  // Create a genuinely empty project (files: {}) — zero placeholder content
+  async function createEmptyProject(title = "Untitled Project"): Promise<BuilderProject | null> {
+    if (!session?.user) return null;
+    setMessages([]);
+    setLogs([]);
+    setVersions([]);
+    setPublishedSite(null);
+    setCheckpointsOpen(false);
+    setStageTab("preview");
+
+    const { data: created } = await supabase
+      .from("builder_projects")
+      .insert({
+        user_id: session.user.id,
+        title,
+        description: "",
+        files: {},
+        active_version_number: 0,
+        template_id: null,
+      })
+      .select("*")
+      .single();
+
+    const project = (created as BuilderProject) || createLocalEmptyProject(session.user.id, title);
+    setProjects((prev) => {
+      const next = [project, ...prev];
+      try {
+        localStorage.setItem(LOCAL_PROJECTS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+    setActiveProjectId(project.id);
+    setView("workspace");
+    setReloadKey((k) => k + 1);
+    return project;
+  }
+
+  // Start a new project directly from the Home Launchpad prompt bar
+  async function handleStartFromPrompt(promptText: string) {
+    const title = deriveProjectTitle(promptText);
+    const project = await createEmptyProject(title);
+    if (project) {
+      pendingPromptRef.current = { projectId: project.id, prompt: promptText };
+    }
+  }
+
+  // Open an existing project in the split workspace
+  function handleOpenProject(id: string) {
+    setActiveProjectId(id);
+    setMessages([]);
+    setLogs([]);
+    setCheckpointsOpen(false);
+    setStageTab("preview");
+    setView("workspace");
+    setReloadKey((k) => k + 1);
+  }
+
+  // Create new project from opt-in starter template
   async function handleSelectTemplate(tpl: StarterTemplate) {
     if (!session?.user) return;
     setTemplatesOpen(false);
     setMessages([]);
     setLogs([]);
+    setCheckpointsOpen(false);
+    setStageTab("preview");
 
     const { data: created } = await supabase
       .from("builder_projects")
@@ -523,10 +622,19 @@ export function App() {
       .select("*")
       .single();
 
-    const project = (created as BuilderProject) || createLocalFallbackProject(session.user.id, tpl);
-    setProjects((prev) => [project, ...prev]);
+    const project = (created as BuilderProject) || createLocalTemplateProject(session.user.id, tpl);
+    setProjects((prev) => {
+      const next = [project, ...prev];
+      try {
+        localStorage.setItem(LOCAL_PROJECTS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
     setActiveProjectId(project.id);
     setPublishedSite(null);
+    setView("workspace");
     setReloadKey((k) => k + 1);
   }
 
@@ -597,12 +705,13 @@ export function App() {
     return (
       <div className="auth-gate">
         <div className="auth-card">
-          <Sparkles size={32} style={{ color: "var(--pink-ink)", marginBottom: 12 }} />
-          <h1 style={{ fontFamily: "Newsreader, Georgia, serif", fontSize: 28, margin: "0 0 10px" }}>
+          <Sparkles size={32} style={{ color: "var(--pink)", marginBottom: 12 }} />
+          <h1 style={{ fontSize: 26, fontWeight: 700, letterSpacing: "-0.02em", margin: "0 0 10px" }}>
             Openmi Builder
           </h1>
           <p style={{ margin: "0 0 22px", fontSize: 14, color: "var(--muted)", lineHeight: 1.55 }}>
-            Sign in with your Openmi account to generate live apps with your 1M free starter quota, publish to <code>&lt;slug&gt;.openmi.space</code>, or remix community apps.
+            Sign in with your Openmi account to generate live apps with your 1M free starter quota, publish to{" "}
+            <code>&lt;slug&gt;.openmi.space</code>, or remix community apps.
           </p>
           <a href={`/login?next=${nextUrl}`} className="btn btn-primary" style={{ width: "100%" }}>
             <LogIn size={15} />
@@ -613,152 +722,239 @@ export function App() {
     );
   }
 
+  const userEmail = session.user.email ?? "";
+  const fileCount = activeProject ? Object.keys(activeProject.files || {}).length : 0;
+
   return (
     <div className="builder-shell">
-      <TopBar
-        projects={projects}
-        activeProject={activeProject}
-        onSelectProject={(id) => {
-          setActiveProjectId(id);
-          setMessages([]);
-          setLogs([]);
-          setReloadKey((k) => k + 1);
-        }}
-        onOpenTemplates={() => setTemplatesOpen(true)}
-        onOpenPublish={() => setPublishOpen(true)}
-        onOpenDatabase={() => setDatabaseOpen(true)}
-        theme={theme}
-        onThemeChange={setTheme}
-        credits={credits}
-        publishedSite={publishedSite}
-        backend={backend}
-      />
-
       {bannerToast && (
-        <div
-          style={{
-            padding: "7px 14px",
-            background: "var(--ok-soft)",
-            color: "var(--ok)",
-            borderBottom: "1px solid var(--border)",
-            fontSize: 12.5,
-            fontWeight: 600,
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
+        <div className="toast-banner">
           <span>{bannerToast}</span>
           <button
             type="button"
+            className="toast-close"
             onClick={() => setBannerToast("")}
-            style={{ border: "none", background: "transparent", cursor: "pointer", fontWeight: 700 }}
+            aria-label="Dismiss notification"
           >
             ×
           </button>
         </div>
       )}
 
-      {activeProject && (
-        <div className="workspace-grid">
-          <ChatPanel
-            messages={messages}
-            versions={versions}
-            activeVersionNumber={activeProject.active_version_number}
-            remixedFromSlug={activeProject.remixed_from_slug}
-            isGenerating={isGenerating}
-            statusText={statusText}
-            autoHealEnabled={autoHealEnabled}
-            onToggleAutoHeal={setAutoHealEnabled}
-            backend={backend}
-            onSendPrompt={(p) => runGeneration(p, null)}
-            onStopGeneration={() => abortRef.current?.abort()}
-            onRestoreVersion={(v) => {
-              persistProjectFiles(activeProject.id, v.files, v.version_number);
-              setReloadKey((k) => k + 1);
-              setBannerToast(`Restored Checkpoint v${v.version_number}`);
+      {view === "home" || !activeProject ? (
+        <HomeView
+          userEmail={userEmail}
+          projects={projects}
+          credits={credits}
+          theme={theme}
+          onThemeChange={setTheme}
+          onSubmitPrompt={(p) => handleStartFromPrompt(p)}
+          onOpenProject={handleOpenProject}
+          onCreateEmptyProject={() => {
+            createEmptyProject();
+          }}
+          onOpenTemplates={() => setTemplatesOpen(true)}
+        />
+      ) : (
+        <>
+          <TopBar
+            projects={projects}
+            activeProject={activeProject}
+            onSelectProject={handleOpenProject}
+            onGoHome={() => setView("home")}
+            onToggleSidebar={() => setSidebarDrawerOpen(true)}
+            stageTab={stageTab}
+            onStageTabChange={(tab) => {
+              setStageTab(tab);
+              setMobilePane("stage");
             }}
-            onApplySql={handleApplySql}
-            onAutoFixSqlError={(sql, errorMessage) =>
-              runGeneration("", {
-                message: `Postgres SQL Migration Error: ${errorMessage}`,
-                source: "composio-supabase",
-                stack: sql,
-              })
-            }
+            fileCount={fileCount}
+            checkpointsOpen={checkpointsOpen}
+            onToggleCheckpoints={() => {
+              setCheckpointsOpen((v) => !v);
+              setMobilePane("chat");
+            }}
+            versionsCount={versions.length}
+            onOpenPublish={() => setPublishOpen(true)}
+            theme={theme}
+            onThemeChange={setTheme}
+            credits={credits}
+            publishedSite={publishedSite}
+            backend={backend}
           />
 
-          <section className="stage-pane">
-            <div className="stage-toolbar">
-              <div className="theme-seg">
-                <button
-                  type="button"
-                  className={stageTab === "preview" ? "active" : ""}
-                  onClick={() => setStageTab("preview")}
-                >
-                  <Eye size={13} style={{ verticalAlign: "middle", marginRight: 4 }} />
-                  Preview
-                </button>
-                <button
-                  type="button"
-                  className={stageTab === "code" ? "active" : ""}
-                  onClick={() => setStageTab("code")}
-                >
-                  <Code2 size={13} style={{ verticalAlign: "middle", marginRight: 4 }} />
-                  Code ({Object.keys(activeProject.files).length})
-                </button>
-              </div>
+          <div className="mobile-pane-bar" role="tablist" aria-label="Mobile view switcher">
+            <button
+              type="button"
+              className={mobilePane === "chat" ? "active" : ""}
+              onClick={() => setMobilePane("chat")}
+            >
+              <MessageSquare size={13} />
+              Chat
+            </button>
+            <button
+              type="button"
+              className={mobilePane === "stage" && stageTab === "preview" ? "active" : ""}
+              onClick={() => {
+                setStageTab("preview");
+                setMobilePane("stage");
+              }}
+            >
+              <Eye size={13} />
+              Preview
+            </button>
+            <button
+              type="button"
+              className={mobilePane === "stage" && stageTab === "code" ? "active" : ""}
+              onClick={() => {
+                setStageTab("code");
+                setMobilePane("stage");
+              }}
+            >
+              <Code2 size={13} />
+              Code
+            </button>
+            <button
+              type="button"
+              className={mobilePane === "stage" && stageTab === "database" ? "active" : ""}
+              onClick={() => {
+                setStageTab("database");
+                setMobilePane("stage");
+              }}
+            >
+              <Database size={13} />
+              DB
+            </button>
+          </div>
 
-              <div style={{ fontSize: 12, color: "var(--muted)", fontFamily: "JetBrains Mono, monospace" }}>
-                {publishedSite?.is_published
-                  ? `https://${publishedSite.slug}.openmi.space`
-                  : "Draft · Not published"}
-              </div>
-            </div>
+          <div className="workspace-split">
+            <ChatPanel
+              className={mobilePane === "stage" ? "hide-mobile" : ""}
+              widthPx={chatWidth}
+              messages={messages}
+              versions={versions}
+              activeVersionNumber={activeProject.active_version_number}
+              remixedFromSlug={activeProject.remixed_from_slug}
+              isGenerating={isGenerating}
+              statusText={statusText}
+              autoHealEnabled={autoHealEnabled}
+              onToggleAutoHeal={setAutoHealEnabled}
+              backend={backend}
+              showCheckpoints={checkpointsOpen}
+              onCloseCheckpoints={() => setCheckpointsOpen(false)}
+              onOpenFileInCode={(path) => {
+                setSelectedCodeFile(path);
+                setStageTab("code");
+                setMobilePane("stage");
+              }}
+              onSendPrompt={(p) => runGeneration(p, null)}
+              onStopGeneration={() => abortRef.current?.abort()}
+              onRestoreVersion={(v) => {
+                persistProjectFiles(activeProject.id, v.files, v.version_number);
+                setReloadKey((k) => k + 1);
+                setBannerToast(`Restored Checkpoint v${v.version_number}`);
+              }}
+              onApplySql={handleApplySql}
+              onAutoFixSqlError={(sql, errorMessage) =>
+                runGeneration("", {
+                  message: `Postgres SQL Migration Error: ${errorMessage}`,
+                  source: "composio-supabase",
+                  stack: sql,
+                })
+              }
+            />
 
-            {stageTab === "preview" ? (
-              <PreviewPane
-                files={activeProject.files}
-                reloadKey={reloadKey}
-                viewport={viewport}
-                onViewportChange={setViewport}
-                onReload={() => {
-                  setLogs([]);
-                  setReloadKey((k) => k + 1);
-                }}
-                logs={logs}
-                onClearLogs={() => setLogs([])}
-                onManualAutoFix={(err) =>
-                  runGeneration("", {
-                    message: err.message,
-                    stack: err.stack,
-                    source: err.source,
-                  })
-                }
-                isGenerating={isGenerating}
-              />
-            ) : (
-              <CodeWorkspace
-                files={activeProject.files}
-                projectTitle={activeProject.title}
-                onChangeFile={(path, content) => {
-                  const next = { ...activeProject.files, [path]: content };
-                  persistProjectFiles(activeProject.id, next);
-                }}
-                onAddFile={(path) => {
-                  if (activeProject.files[path] !== undefined) return;
-                  const next = { ...activeProject.files, [path]: "" };
-                  persistProjectFiles(activeProject.id, next);
-                }}
-                onDeleteFile={(path) => {
-                  if (path === "index.html") return;
-                  const next = { ...activeProject.files };
-                  delete next[path];
-                  persistProjectFiles(activeProject.id, next);
-                }}
-              />
-            )}
-          </section>
+            <div
+              className={`split-resizer ${isDraggingSplit ? "dragging" : ""}`}
+              onMouseDown={() => setIsDraggingSplit(true)}
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize chat and preview panels"
+            />
+
+            <section className={`stage-pane ${mobilePane === "chat" ? "hide-mobile" : ""}`}>
+              {stageTab === "preview" && (
+                <PreviewPane
+                  files={activeProject.files}
+                  reloadKey={reloadKey}
+                  viewport={viewport}
+                  onViewportChange={setViewport}
+                  onReload={() => {
+                    setLogs([]);
+                    setReloadKey((k) => k + 1);
+                  }}
+                  logs={logs}
+                  onClearLogs={() => setLogs([])}
+                  onManualAutoFix={(err) =>
+                    runGeneration("", {
+                      message: err.message,
+                      stack: err.stack,
+                      source: err.source,
+                    })
+                  }
+                  onOpenTemplates={() => setTemplatesOpen(true)}
+                  publishedSite={publishedSite}
+                  isGenerating={isGenerating}
+                  statusText={statusText}
+                />
+              )}
+
+              {stageTab === "code" && (
+                <CodeWorkspace
+                  files={activeProject.files}
+                  projectTitle={activeProject.title}
+                  selectedFile={selectedCodeFile}
+                  onChangeFile={(path, content) => {
+                    const next = { ...activeProject.files, [path]: content };
+                    persistProjectFiles(activeProject.id, next);
+                  }}
+                  onAddFile={(path) => {
+                    if (activeProject.files[path] !== undefined) return;
+                    const next = { ...activeProject.files, [path]: "" };
+                    persistProjectFiles(activeProject.id, next);
+                  }}
+                  onDeleteFile={(path) => {
+                    const next = { ...activeProject.files };
+                    delete next[path];
+                    persistProjectFiles(activeProject.id, next);
+                  }}
+                />
+              )}
+
+              {stageTab === "database" && (
+                <DatabaseDrawer
+                  open
+                  inline
+                  accessToken={session.access_token}
+                  projectId={activeProject.id}
+                  onBackendChanged={(b) => setBackend(b)}
+                />
+              )}
+            </section>
+          </div>
+        </>
+      )}
+
+      {sidebarDrawerOpen && (
+        <div className="sidebar-drawer-backdrop" onClick={() => setSidebarDrawerOpen(false)}>
+          <ProjectSidebar
+            userEmail={userEmail}
+            projects={projects}
+            activeProjectId={activeProject?.id ?? ""}
+            activeFilter="all"
+            onSelectFilter={() => setView("home")}
+            onOpenProject={handleOpenProject}
+            onCreateEmptyProject={() => {
+              createEmptyProject();
+            }}
+            onOpenTemplates={() => setTemplatesOpen(true)}
+            onGoHome={() => setView("home")}
+            theme={theme}
+            onThemeChange={setTheme}
+            credits={credits}
+            drawerMode
+            onCloseDrawer={() => setSidebarDrawerOpen(false)}
+          />
         </div>
       )}
 
@@ -769,24 +965,14 @@ export function App() {
       />
 
       {activeProject && (
-        <>
-          <PublishModal
-            open={publishOpen}
-            onClose={() => setPublishOpen(false)}
-            accessToken={session.access_token}
-            project={activeProject}
-            publishedSite={publishedSite}
-            onPublished={(s) => setPublishedSite(s)}
-          />
-
-          <DatabaseDrawer
-            open={databaseOpen}
-            onClose={() => setDatabaseOpen(false)}
-            accessToken={session.access_token}
-            projectId={activeProject.id}
-            onBackendChanged={(b) => setBackend(b)}
-          />
-        </>
+        <PublishModal
+          open={publishOpen}
+          onClose={() => setPublishOpen(false)}
+          accessToken={session.access_token}
+          project={activeProject}
+          publishedSite={publishedSite}
+          onPublished={(s) => setPublishedSite(s)}
+        />
       )}
     </div>
   );
