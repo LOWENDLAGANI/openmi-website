@@ -234,6 +234,41 @@ export function App() {
 
       if (!dbErr && Array.isArray(dbProjects)) {
         const list = dbProjects as BuilderProject[];
+        const dbIds = new Set(list.map((p) => p.id));
+
+        // Migrate any local-only projects created while DB was unavailable
+        try {
+          const raw = localStorage.getItem(LOCAL_PROJECTS_KEY);
+          const localList = raw ? (JSON.parse(raw) as BuilderProject[]) : [];
+          const unsynced = localList.filter(
+            (p) => p && p.user_id === userId && !dbIds.has(p.id),
+          );
+          if (unsynced.length > 0) {
+            const rows = unsynced.map((p) => ({
+              id: p.id,
+              user_id: userId,
+              title: p.title || "Untitled Project",
+              description: p.description ?? "",
+              files: p.files ?? {},
+              messages: Array.isArray(p.messages) ? p.messages : [],
+              active_version_number: p.active_version_number ?? 0,
+              template_id: p.template_id ?? null,
+            }));
+            const { data: synced } = await supabase
+              .from("builder_projects")
+              .upsert(rows, { onConflict: "id" })
+              .select("*");
+            if (Array.isArray(synced) && synced.length > 0) {
+              list.unshift(...(synced as BuilderProject[]));
+            } else {
+              list.unshift(...unsynced);
+            }
+          }
+        } catch {
+          // ignore localStorage parse/sync issues
+        }
+
+        if (cancelled) return;
         setProjects(list);
         if (remixedProjectId) {
           setActiveProjectId(remixedProjectId);
@@ -618,7 +653,7 @@ export function App() {
     setCheckpointsOpen(false);
     setStageTab("preview");
 
-    const { data: created } = await supabase
+    let { data: created, error: createErr } = await supabase
       .from("builder_projects")
       .insert({
         user_id: session.user.id,
@@ -631,6 +666,27 @@ export function App() {
       })
       .select("*")
       .single();
+
+    if (createErr && /messages/i.test(createErr.message)) {
+      const retry = await supabase
+        .from("builder_projects")
+        .insert({
+          user_id: session.user.id,
+          title,
+          description: "",
+          files: {},
+          active_version_number: 0,
+          template_id: null,
+        })
+        .select("*")
+        .single();
+      created = retry.data;
+      createErr = retry.error;
+    }
+
+    if (createErr) {
+      console.warn("[openmi-builder] Failed to create project in Supabase, falling back to local:", createErr.message);
+    }
 
     const project = (created as BuilderProject) || createLocalEmptyProject(session.user.id, title);
     hydratedProjectIdRef.current = project.id;
@@ -680,7 +736,7 @@ export function App() {
     setCheckpointsOpen(false);
     setStageTab("preview");
 
-    const { data: created } = await supabase
+    let { data: created, error: createErr } = await supabase
       .from("builder_projects")
       .insert({
         user_id: session.user.id,
@@ -693,6 +749,27 @@ export function App() {
       })
       .select("*")
       .single();
+
+    if (createErr && /messages/i.test(createErr.message)) {
+      const retry = await supabase
+        .from("builder_projects")
+        .insert({
+          user_id: session.user.id,
+          title: tpl.name,
+          description: tpl.description,
+          files: tpl.files,
+          active_version_number: 1,
+          template_id: tpl.id,
+        })
+        .select("*")
+        .single();
+      created = retry.data;
+      createErr = retry.error;
+    }
+
+    if (createErr) {
+      console.warn("[openmi-builder] Failed to create template project in Supabase, falling back to local:", createErr.message);
+    }
 
     const project = (created as BuilderProject) || createLocalTemplateProject(session.user.id, tpl);
     hydratedProjectIdRef.current = project.id;

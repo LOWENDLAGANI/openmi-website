@@ -151,21 +151,56 @@ Deno.serve(async (req: Request) => {
     const v = validateSlug(rawSlug);
     if (!v.ok) return jsonResponse({ error: "invalid_slug", message: v.error }, 400);
 
-    // Verify project ownership
-    const { data: project, error: projErr } = await admin
+    // Verify project ownership (and auto-sync local-only projects created before DB sync)
+    const { data: existingProject, error: projErr } = await admin
       .from("builder_projects")
       .select("id, user_id, title, description, files")
       .eq("id", projectId)
-      .eq("user_id", auth.userId)
       .maybeSingle();
 
-    if (projErr || !project) {
+    if (projErr) {
+      return jsonResponse({ error: "db_error", message: `Failed to load project: ${projErr.message}` }, 500);
+    }
+
+    if (existingProject && existingProject.user_id !== auth.userId) {
       return jsonResponse({ error: "project_not_found", message: "Project not found." }, 404);
     }
 
-    const files = (body.files && typeof body.files === "object"
-      ? body.files
-      : project.files) as Record<string, string>;
+    let project = existingProject;
+    const submittedFiles =
+      body.files && typeof body.files === "object" && !Array.isArray(body.files)
+        ? (body.files as Record<string, string>)
+        : null;
+
+    if (!project) {
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(projectId);
+      if (!isUuid || !submittedFiles || Object.keys(submittedFiles).length === 0) {
+        return jsonResponse({ error: "project_not_found", message: "Project not found." }, 404);
+      }
+
+      const { data: createdProject, error: createErr } = await admin
+        .from("builder_projects")
+        .insert({
+          id: projectId,
+          user_id: auth.userId,
+          title,
+          description: "",
+          files: submittedFiles,
+          active_version_number: 1,
+        })
+        .select("id, user_id, title, description, files")
+        .single();
+
+      if (createErr || !createdProject) {
+        return jsonResponse(
+          { error: "db_error", message: `Failed to register project before publishing: ${createErr?.message ?? "unknown error"}` },
+          500,
+        );
+      }
+      project = createdProject;
+    }
+
+    const files = (submittedFiles ?? project.files) as Record<string, string>;
 
     // Static abuse & security scan
     const scan = scanFilesForPublish(files);
