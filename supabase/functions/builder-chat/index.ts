@@ -227,10 +227,10 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  // Resolve LLM provider & API key from app_settings or env
+  // Resolve LLM provider & API key from app_settings (llm_* columns from admin-panel) or env
   const { data: settings } = await admin
     .from("app_settings")
-    .select("ai_enabled, provider_base_url, provider_api_key, default_model")
+    .select("*")
     .eq("id", 1)
     .maybeSingle();
 
@@ -242,6 +242,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const apiKey =
+    (settings?.llm_api_key as string | undefined)?.trim() ||
     (settings?.provider_api_key as string | undefined)?.trim() ||
     (Deno.env.get("OPENROUTER_API_KEY") ?? "").trim() ||
     (Deno.env.get("OPENAI_API_KEY") ?? "").trim();
@@ -254,6 +255,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const baseUrl = (
+    (settings?.llm_base_url as string | undefined)?.trim() ||
     (settings?.provider_base_url as string | undefined)?.trim() ||
     (Deno.env.get("OPENMI_LLM_BASE_URL") ?? "").trim() ||
     DEFAULT_BASE_URL
@@ -261,6 +263,7 @@ Deno.serve(async (req: Request) => {
 
   const requestedModel = String(body.model ?? "").trim();
   const defaultModel =
+    (settings?.llm_default_model as string | undefined)?.trim() ||
     (settings?.default_model as string | undefined)?.trim() ||
     (tier.isPaid ? DEFAULT_PAID_MODEL : DEFAULT_FREE_MODEL);
   const model = requestedModel || defaultModel;
