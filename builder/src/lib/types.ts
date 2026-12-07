@@ -10,6 +10,7 @@ export interface BuilderProject {
   title: string;
   description: string;
   files: ProjectFiles;
+  messages?: ChatMessage[];
   active_version_number: number;
   template_id?: string | null;
   remixed_from_slug?: string | null;

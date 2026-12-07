@@ -36,7 +36,23 @@ import { ProjectSidebar } from "./components/ProjectSidebar";
 
 const THEME_STORAGE_KEY = "openmi_builder_theme";
 const LOCAL_PROJECTS_KEY = "openmi_builder_local_projects_v1";
+const LOCAL_MESSAGES_PREFIX = "openmi_builder_msgs_v1_";
+const MAX_SAVED_MESSAGES = 100;
 const MAX_AUTO_HEAL_ATTEMPTS = 2;
+
+function loadProjectMessages(project: BuilderProject | null): ChatMessage[] {
+  if (!project) return [];
+  if (Array.isArray(project.messages) && project.messages.length > 0) {
+    return project.messages;
+  }
+  try {
+    const raw = localStorage.getItem(`${LOCAL_MESSAGES_PREFIX}${project.id}`);
+    const parsed = raw ? (JSON.parse(raw) as ChatMessage[]) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 function createLocalEmptyProject(userId: string, title = "Untitled Project"): BuilderProject {
   const now = new Date().toISOString();
@@ -46,6 +62,7 @@ function createLocalEmptyProject(userId: string, title = "Untitled Project"): Bu
     title,
     description: "",
     files: {},
+    messages: [],
     active_version_number: 0,
     template_id: null,
     is_fullstack: false,
@@ -62,6 +79,7 @@ function createLocalTemplateProject(userId: string, tpl: StarterTemplate): Build
     title: tpl.name,
     description: tpl.description,
     files: { ...tpl.files },
+    messages: [],
     active_version_number: 1,
     template_id: tpl.id,
     is_fullstack: false,
@@ -327,6 +345,46 @@ export function App() {
     [],
   );
 
+  // Persist chat history per project to Supabase (builder_projects.messages) + localStorage
+  const persistProjectMessages = useCallback(
+    (projectId: string, nextMessages: ChatMessage[]) => {
+      const trimmed = nextMessages.slice(-MAX_SAVED_MESSAGES);
+      try {
+        localStorage.setItem(`${LOCAL_MESSAGES_PREFIX}${projectId}`, JSON.stringify(trimmed));
+      } catch {
+        // ignore
+      }
+      setProjects((prev) => {
+        const updated = prev.map((p) =>
+          p.id === projectId ? { ...p, messages: trimmed } : p,
+        );
+        try {
+          localStorage.setItem(LOCAL_PROJECTS_KEY, JSON.stringify(updated));
+        } catch {
+          // ignore
+        }
+        return updated;
+      });
+      void supabase
+        .from("builder_projects")
+        .update({
+          messages: trimmed,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", projectId);
+    },
+    [],
+  );
+
+  // Hydrate saved chat history whenever the active project switches
+  const hydratedProjectIdRef = useRef<string>("");
+  useEffect(() => {
+    if (!activeProject?.id) return;
+    if (hydratedProjectIdRef.current === activeProject.id) return;
+    hydratedProjectIdRef.current = activeProject.id;
+    setMessages(loadProjectMessages(activeProject));
+  }, [activeProject]);
+
   // Save a checkpoint version
   const saveCheckpoint = useCallback(
     async (project: BuilderProject, prompt: string, files: ProjectFiles) => {
@@ -493,6 +551,15 @@ export function App() {
     [session, activeProject, isGenerating, messages, backend, saveCheckpoint],
   );
 
+  // Persist chat history once a generation finishes (or stops)
+  const wasGeneratingRef = useRef(false);
+  useEffect(() => {
+    if (wasGeneratingRef.current && !isGenerating && activeProject?.id) {
+      persistProjectMessages(activeProject.id, messages);
+    }
+    wasGeneratingRef.current = isGenerating;
+  }, [isGenerating, activeProject?.id, messages, persistProjectMessages]);
+
   // Trigger queued initial prompt right after creating a project from HomeView
   useEffect(() => {
     const pending = pendingPromptRef.current;
@@ -558,6 +625,7 @@ export function App() {
         title,
         description: "",
         files: {},
+        messages: [],
         active_version_number: 0,
         template_id: null,
       })
@@ -565,6 +633,7 @@ export function App() {
       .single();
 
     const project = (created as BuilderProject) || createLocalEmptyProject(session.user.id, title);
+    hydratedProjectIdRef.current = project.id;
     setProjects((prev) => {
       const next = [project, ...prev];
       try {
@@ -589,10 +658,12 @@ export function App() {
     }
   }
 
-  // Open an existing project in the split workspace
+  // Open an existing project in the split workspace (preserving its saved chat history)
   function handleOpenProject(id: string) {
+    const target = projects.find((p) => p.id === id) ?? null;
+    hydratedProjectIdRef.current = id;
     setActiveProjectId(id);
-    setMessages([]);
+    setMessages(loadProjectMessages(target));
     setLogs([]);
     setCheckpointsOpen(false);
     setStageTab("preview");
@@ -616,6 +687,7 @@ export function App() {
         title: tpl.name,
         description: tpl.description,
         files: tpl.files,
+        messages: [],
         active_version_number: 1,
         template_id: tpl.id,
       })
@@ -623,6 +695,7 @@ export function App() {
       .single();
 
     const project = (created as BuilderProject) || createLocalTemplateProject(session.user.id, tpl);
+    hydratedProjectIdRef.current = project.id;
     setProjects((prev) => {
       const next = [project, ...prev];
       try {
@@ -641,6 +714,7 @@ export function App() {
   // Apply SQL migration against user's own Supabase project via Composio
   async function handleApplySql(messageId: string, proposal: SqlProposal) {
     if (!session || !activeProject) return;
+    const projectId = activeProject.id;
 
     setMessages((prev) =>
       prev.map((m) =>
@@ -656,37 +730,41 @@ export function App() {
     );
 
     try {
-      const res = await executeSqlMigration(session.access_token, activeProject.id, proposal.sql);
-      setMessages((prev) =>
-        prev.map((m) =>
+      const res = await executeSqlMigration(session.access_token, projectId, proposal.sql);
+      setMessages((prev) => {
+        const next = prev.map((m) =>
           m.id === messageId
             ? {
                 ...m,
                 sqlProposals: m.sqlProposals?.map((p) =>
-                  p.id === proposal.id ? { ...p, status: "applied", warnings: res.warnings } : p,
+                  p.id === proposal.id ? { ...p, status: "applied" as const, warnings: res.warnings } : p,
                 ),
               }
             : m,
-        ),
-      );
+        );
+        persistProjectMessages(projectId, next);
+        return next;
+      });
       setBackend((prev) => (prev ? { ...prev, schema_snapshot: res.schema_snapshot } : prev));
       setBannerToast(
         `SQL migration applied${res.mock_mode ? " (Sandbox)" : ""}: ${res.tables_created.join(", ") || "success"}`,
       );
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : "SQL execution failed.";
-      setMessages((prev) =>
-        prev.map((m) =>
+      setMessages((prev) => {
+        const next = prev.map((m) =>
           m.id === messageId
             ? {
                 ...m,
                 sqlProposals: m.sqlProposals?.map((p) =>
-                  p.id === proposal.id ? { ...p, status: "failed", errorMessage: errMsg } : p,
+                  p.id === proposal.id ? { ...p, status: "failed" as const, errorMessage: errMsg } : p,
                 ),
               }
             : m,
-        ),
-      );
+        );
+        persistProjectMessages(projectId, next);
+        return next;
+      });
     }
   }
 
