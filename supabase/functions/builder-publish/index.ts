@@ -2,6 +2,7 @@
 // Handles publishing static/full-stack apps to <slug>.openmi.space, slug availability checks,
 // unpublishing, and viral Remix cloning into new user accounts.
 //
+// GET  /functions/v1/builder-publish?action=config
 // GET  /functions/v1/builder-publish?action=check-slug&slug=my-app
 // GET  /functions/v1/builder-publish?action=list (auth required)
 // POST /functions/v1/builder-publish { action: "publish" | "unpublish" | "remix", ... }
@@ -10,48 +11,182 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { jsonResponse, optionsResponse } from "../_shared/cors.ts";
 import { getUserTierStatus, verifyAuthenticatedUser } from "../_shared/auth.ts";
 import { checkRateLimit, getClientIp } from "../_shared/rate_limit.ts";
-import { verifyTurnstileToken } from "../_shared/turnstile.ts";
+import { isTurnstileRequired, verifyTurnstileToken } from "../_shared/turnstile.ts";
 import { scanFilesForPublish, validateSlug } from "../_shared/security.ts";
 
+function escapeHtmlText(str: string): string {
+  return String(str ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function isLocalRef(ref: string): boolean {
+  const trimmed = ref.trim();
+  if (!trimmed) return false;
+  return !/^(?:https?:|\/\/|data:|blob:|mailto:|tel:|#)/i.test(trimmed);
+}
+
+function cleanLocalPath(ref: string): string {
+  return ref
+    .trim()
+    .split("#")[0]
+    .split("?")[0]
+    .replace(/^(?:\.\/)+/, "")
+    .replace(/^\/+/, "");
+}
+
+function getAttr(attrs: string, name: string): string | null {
+  const re = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i");
+  const m = re.exec(attrs);
+  return m ? (m[1] ?? m[2] ?? m[3] ?? "") : null;
+}
+
+const ASSET_MIME_TYPES: Record<string, string> = {
+  svg: "image/svg+xml",
+  json: "application/json",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
+  ico: "image/x-icon",
+};
+
+function toDataUri(path: string, content: string): string | null {
+  const trimmed = String(content ?? "").trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("data:")) return trimmed;
+
+  const ext = path.split(".").pop()?.toLowerCase() ?? "";
+  const mime = ASSET_MIME_TYPES[ext];
+  if (!mime) return null;
+
+  if (ext === "svg" || ext === "json") {
+    return `data:${mime};charset=utf-8,${encodeURIComponent(content)}`;
+  }
+
+  // Binary image files stored in virtual project files may already be raw base64
+  if (/^[A-Za-z0-9+/=\r\n]+$/.test(trimmed) && trimmed.length > 16) {
+    return `data:${mime};base64,${trimmed.replace(/\s+/g, "")}`;
+  }
+
+  const bytes = new TextEncoder().encode(content);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 1) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return `data:${mime};base64,${btoa(bin)}`;
+}
+
+function rewriteCssAssetUrls(css: string, files: Record<string, string>): string {
+  return css.replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (match, _quote: string, ref: string) => {
+    if (!isLocalRef(ref)) return match;
+    const clean = cleanLocalPath(ref);
+    const asset = files[clean];
+    if (typeof asset !== "string") return match;
+    const uri = toDataUri(clean, asset);
+    return uri ? `url("${uri}")` : match;
+  });
+}
+
+function rewriteSrcset(srcset: string, files: Record<string, string>): string {
+  return srcset
+    .split(",")
+    .map((candidate) => {
+      const trimmed = candidate.trim();
+      if (!trimmed) return candidate;
+      const parts = trimmed.split(/\s+/);
+      const ref = parts[0];
+      if (!ref || !isLocalRef(ref)) return candidate;
+      const clean = cleanLocalPath(ref);
+      const asset = files[clean];
+      if (typeof asset !== "string") return candidate;
+      const uri = toDataUri(clean, asset);
+      if (!uri) return candidate;
+      parts[0] = uri;
+      return parts.join(" ");
+    })
+    .join(", ");
+}
+
+function replaceAttr(tag: string, name: string, nextVal: string): string {
+  const re = new RegExp(`(\\b${name}\\s*=\\s*)(?:"[^"]*"|'[^']*'|[^\\s>]+)`, "i");
+  return tag.replace(re, `$1"${nextVal}"`);
+}
+
 /**
- * Bundles virtual HTML/CSS/JS files into a single self-contained HTML file
+ * Bundles virtual HTML/CSS/JS/asset files into a single self-contained HTML file
  * so Vercel Edge Middleware can serve <slug>.openmi.space in a single fast request.
  */
 function bundleProjectToHtml(files: Record<string, string>, title: string): string {
   let html = files["index.html"] ?? "";
   if (!html.trim()) {
-    html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title></head><body></body></html>`;
+    html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtmlText(title)}</title></head><body></body></html>`;
   }
 
-  // Inline local <link rel="stylesheet" href="...">
-  html = html.replace(
-    /<link\b[^>]*rel=["']stylesheet["'][^>]*href=["'](?:\.\/)?([^"'http][^"']*)["'][^>]*\/?>/gi,
-    (match, relPath: string) => {
-      const clean = relPath.trim().replace(/^\/+/, "");
-      const css = files[clean];
-      if (typeof css === "string") {
-        return `<style data-openmi-file="${clean}">\n${css}\n</style>`;
-      }
-      return match;
-    },
-  );
+  // Inline local <link rel="stylesheet" href="..."> and icon links regardless of attribute order
+  html = html.replace(/<link\b([^>]*?)\/?>/gi, (match, attrs: string) => {
+    const rel = getAttr(attrs, "rel") ?? "";
+    const href = getAttr(attrs, "href");
+    if (!href || !isLocalRef(href)) return match;
+    const clean = cleanLocalPath(href);
+    const content = files[clean];
+    if (typeof content !== "string") return match;
 
-  // Inline local <script ... src="..."></script>
-  html = html.replace(
-    /<script\b([^>]*)src=["'](?:\.\/)?([^"'http][^"']*)["']([^>]*)>\s*<\/script>/gi,
-    (match, before: string, relPath: string, after: string) => {
-      const clean = relPath.trim().replace(/^\/+/, "");
-      const js = files[clean];
-      if (typeof js === "string") {
-        const isModule = /type=["']module["']/i.test(before + after);
-        const typeAttr = isModule ? ' type="module"' : "";
-        // Escape </script> inside inline script safely
-        const safeJs = js.replace(/<\/script>/gi, "<\\/script>");
-        return `<script${typeAttr} data-openmi-file="${clean}">\n${safeJs}\n</script>`;
+    if (/\bstylesheet\b/i.test(rel)) {
+      return `<style data-openmi-file="${clean}">\n${rewriteCssAssetUrls(content, files)}\n</style>`;
+    }
+    if (/\bicon\b/i.test(rel)) {
+      const uri = toDataUri(clean, content);
+      if (uri) {
+        return replaceAttr(match, "href", uri);
       }
-      return match;
-    },
-  );
+    }
+    return match;
+  });
+
+  // Inline local <script ... src="..."></script> regardless of attribute order
+  html = html.replace(/<script\b([^>]*)>\s*<\/script>/gi, (match, attrs: string) => {
+    const src = getAttr(attrs, "src");
+    if (!src || !isLocalRef(src)) return match;
+    const clean = cleanLocalPath(src);
+    const js = files[clean];
+    if (typeof js !== "string") return match;
+
+    const isModule = /\btype\s*=\s*["']module["']/i.test(attrs);
+    const typeAttr = isModule ? ' type="module"' : "";
+    const safeJs = js.replace(/<\/script>/gi, "<\\/script>");
+    return `<script${typeAttr} data-openmi-file="${clean}">\n${safeJs}\n</script>`;
+  });
+
+  // Inline local asset references in <img src|srcset> and <source src|srcset>
+  html = html.replace(/<(img|source)\b([^>]*?)>/gi, (match, _tag: string, attrs: string) => {
+    let next = match;
+    const src = getAttr(attrs, "src");
+    if (src && isLocalRef(src)) {
+      const clean = cleanLocalPath(src);
+      const asset = files[clean];
+      if (typeof asset === "string") {
+        const uri = toDataUri(clean, asset);
+        if (uri) next = replaceAttr(next, "src", uri);
+      }
+    }
+    const srcset = getAttr(attrs, "srcset");
+    if (srcset) {
+      const updated = rewriteSrcset(srcset, files);
+      if (updated !== srcset) {
+        next = replaceAttr(next, "srcset", updated);
+      }
+    }
+    return next;
+  });
+
+  // Rewrite CSS url(...) inside inline <style> tags
+  html = html.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (_m, open: string, css: string, close: string) => {
+    return `${open}${rewriteCssAssetUrls(css, files)}${close}`;
+  });
 
   return html;
 }
@@ -70,6 +205,11 @@ Deno.serve(async (req: Request) => {
   if (req.method === "GET") {
     const action = url.searchParams.get("action") ?? "";
 
+    if (action === "config") {
+      const captchaEnabled = await isTurnstileRequired();
+      return jsonResponse({ captcha_enabled: captchaEnabled });
+    }
+
     if (action === "check-slug") {
       const rawSlug = url.searchParams.get("slug") ?? "";
       const projectId = url.searchParams.get("project_id") ?? "";
@@ -80,9 +220,19 @@ Deno.serve(async (req: Request) => {
 
       const { data: existing } = await admin
         .from("published_sites")
-        .select("id, project_id")
+        .select("id, project_id, is_flagged")
         .eq("slug", v.slug)
+        .or("is_published.eq.true,is_flagged.eq.true")
         .maybeSingle();
+
+      if (existing?.is_flagged) {
+        return jsonResponse({
+          available: false,
+          slug: v.slug,
+          url: `https://${v.slug}.openmi.space`,
+          error: `"${v.slug}.openmi.space" is unavailable.`,
+        });
+      }
 
       const ownedBySameProject = Boolean(existing && projectId && existing.project_id === projectId);
       const available = !existing || ownedBySameProject;
@@ -215,6 +365,23 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    // Check existing site record for this project (to enforce takedown & clean up old slug on rename)
+    const { data: existingSite } = await admin
+      .from("published_sites")
+      .select("id, slug, storage_path, is_flagged")
+      .eq("project_id", projectId)
+      .maybeSingle();
+
+    if (existingSite?.is_flagged) {
+      return jsonResponse(
+        {
+          error: "site_flagged",
+          message: "This published site was removed for violating Openmi safety policies.",
+        },
+        403,
+      );
+    }
+
     // Enforce tier published-site quota
     const tier = await getUserTierStatus(admin, auth.userId);
     const { count: existingCount } = await admin
@@ -235,14 +402,15 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Check slug conflict
+    // Check active/flagged slug conflict
     const { data: slugConflict } = await admin
       .from("published_sites")
-      .select("id, project_id, user_id")
+      .select("id, project_id, user_id, is_flagged")
       .eq("slug", v.slug)
+      .or("is_published.eq.true,is_flagged.eq.true")
       .maybeSingle();
 
-    if (slugConflict && slugConflict.project_id !== projectId) {
+    if (slugConflict && (slugConflict.is_flagged || slugConflict.project_id !== projectId)) {
       return jsonResponse(
         { error: "slug_taken", message: `"${v.slug}.openmi.space" is already claimed.` },
         409,
@@ -292,7 +460,24 @@ Deno.serve(async (req: Request) => {
       .single();
 
     if (upsertErr) {
+      if (storagePath !== existingSite?.storage_path) {
+        await admin.storage.from("published-sites").remove([storagePath]).catch(() => null);
+      }
+      if (
+        upsertErr.code === "23505" ||
+        /duplicate key|unique constraint/i.test(upsertErr.message)
+      ) {
+        return jsonResponse(
+          { error: "slug_taken", message: `"${v.slug}.openmi.space" was just claimed. Please choose another subdomain.` },
+          409,
+        );
+      }
       return jsonResponse({ error: "db_error", message: upsertErr.message }, 500);
+    }
+
+    // Delete old bundle when project slug is renamed
+    if (existingSite?.storage_path && existingSite.storage_path !== storagePath) {
+      await admin.storage.from("published-sites").remove([existingSite.storage_path]).catch(() => null);
     }
 
     return jsonResponse({
@@ -308,7 +493,7 @@ Deno.serve(async (req: Request) => {
     const projectId = String(body.project_id ?? "").trim();
     const { data: site } = await admin
       .from("published_sites")
-      .select("id, slug, storage_path")
+      .select("id, slug, storage_path, is_flagged")
       .eq("project_id", projectId)
       .eq("user_id", auth.userId)
       .maybeSingle();
@@ -316,12 +501,19 @@ Deno.serve(async (req: Request) => {
     if (!site) {
       return jsonResponse({ error: "not_found", message: "No published site found for this project." }, 404);
     }
+    if (site.is_flagged) {
+      return jsonResponse({ error: "site_flagged", message: "Flagged sites cannot be modified." }, 403);
+    }
 
     await admin.storage.from("published-sites").remove([site.storage_path]);
-    await admin
+    const { error: unpubErr } = await admin
       .from("published_sites")
       .update({ is_published: false, updated_at: new Date().toISOString() })
       .eq("id", site.id);
+
+    if (unpubErr) {
+      return jsonResponse({ error: "db_error", message: unpubErr.message }, 500);
+    }
 
     return jsonResponse({ ok: true, slug: site.slug });
   }
@@ -343,9 +535,11 @@ Deno.serve(async (req: Request) => {
       .from("published_sites")
       .select("id, slug, title, description, files, is_published, is_flagged, remix_enabled")
       .eq("slug", v.slug)
+      .eq("is_published", true)
+      .eq("is_flagged", false)
       .maybeSingle();
 
-    if (srcErr || !sourceSite || !sourceSite.is_published || sourceSite.is_flagged) {
+    if (srcErr || !sourceSite) {
       return jsonResponse({ error: "site_not_found", message: "Published site not found." }, 404);
     }
     if (!sourceSite.remix_enabled) {
@@ -371,7 +565,9 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "remix_failed", message: insertErr?.message ?? "Could not clone project." }, 500);
     }
 
-    await admin.from("builder_versions").insert({
+    const warnings: string[] = [];
+
+    const { error: verErr } = await admin.from("builder_versions").insert({
       project_id: newProject.id,
       user_id: auth.userId,
       version_number: 1,
@@ -379,17 +575,35 @@ Deno.serve(async (req: Request) => {
       summary: `Cloned from ${sourceSite.slug}.openmi.space`,
       files: sourceSite.files,
     });
+    if (verErr) {
+      console.error("[builder-publish] remix builder_versions insert failed:", verErr.message);
+      warnings.push(`Initial checkpoint row failed: ${verErr.message}`);
+    }
 
-    await admin.from("site_remixes").insert({
+    const { error: lineageErr } = await admin.from("site_remixes").insert({
       source_site_id: sourceSite.id,
       source_slug: sourceSite.slug,
       remixed_project_id: newProject.id,
       remixed_by_user_id: auth.userId,
     });
+    if (lineageErr) {
+      console.error("[builder-publish] remix site_remixes insert failed:", lineageErr.message);
+      warnings.push(`Remix lineage log failed: ${lineageErr.message}`);
+    }
 
-    await admin.rpc("increment_site_remix_count", { target_site_id: sourceSite.id });
+    const { error: countErr } = await admin.rpc("increment_site_remix_count", {
+      target_site_id: sourceSite.id,
+    });
+    if (countErr) {
+      console.error("[builder-publish] increment_site_remix_count failed:", countErr.message);
+    }
 
-    return jsonResponse({ ok: true, project: newProject, source_slug: sourceSite.slug });
+    return jsonResponse({
+      ok: true,
+      project: newProject,
+      source_slug: sourceSite.slug,
+      ...(warnings.length > 0 ? { warnings } : {}),
+    });
   }
 
   return jsonResponse({ error: "unknown_action" }, 400);

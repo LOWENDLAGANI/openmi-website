@@ -111,7 +111,9 @@ export function App() {
   });
 
   const [view, setView] = useState<"home" | "workspace">("home");
+  const [homeFilter, setHomeFilter] = useState<"home" | "all" | "published">("home");
   const [projects, setProjects] = useState<BuilderProject[]>([]);
+  const [publishedProjectIds, setPublishedProjectIds] = useState<Set<string>>(() => new Set());
   const [activeProjectId, setActiveProjectId] = useState<string>("");
   const [versions, setVersions] = useState<BuilderVersion[]>([]);
   const [publishedSite, setPublishedSite] = useState<PublishedSite | null>(null);
@@ -142,8 +144,14 @@ export function App() {
   const abortRef = useRef<AbortController | null>(null);
   const autoHealCountRef = useRef(0);
   const justGeneratedRef = useRef(false);
-  const saveTimerRef = useRef<number | null>(null);
+  const saveTimersRef = useRef<Map<string, number>>(new Map());
   const pendingPromptRef = useRef<{ projectId: string; prompt: string } | null>(null);
+  const activeProjectIdRef = useRef<string>("");
+  activeProjectIdRef.current = activeProjectId;
+  const projectsRef = useRef<BuilderProject[]>([]);
+  projectsRef.current = projects;
+  const pendingLogsRef = useRef<PreviewLogEntry[]>([]);
+  const logFlushTimerRef = useRef<number | null>(null);
 
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? null;
 
@@ -152,6 +160,29 @@ export function App() {
     document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem(THEME_STORAGE_KEY, theme);
   }, [theme]);
+
+  // Cleanup per-project save timers and log flush timer on unmount
+  useEffect(() => {
+    return () => {
+      for (const timer of saveTimersRef.current.values()) {
+        window.clearTimeout(timer);
+      }
+      saveTimersRef.current.clear();
+      if (logFlushTimerRef.current !== null) {
+        window.clearTimeout(logFlushTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Close sidebar drawer on Escape
+  useEffect(() => {
+    if (!sidebarDrawerOpen) return;
+    function onKeyDown(ev: KeyboardEvent) {
+      if (ev.key === "Escape") setSidebarDrawerOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [sidebarDrawerOpen]);
 
   // Auth listener
   useEffect(() => {
@@ -184,7 +215,7 @@ export function App() {
     };
   }, [isDraggingSplit]);
 
-  // Load projects, credits, and handle ?remix=<slug> / ?supabase=connected
+  // Load projects, credits, and handle ?remix=<slug> / ?supabase=connected|error
   useEffect(() => {
     if (!session?.user) return;
     let cancelled = false;
@@ -208,6 +239,11 @@ export function App() {
         setView("workspace");
         setBannerToast("Supabase connected via Composio OAuth! Pick a project to bind.");
         window.history.replaceState({}, "", "/build");
+      } else if (supabaseParam === "error") {
+        setStageTab("database");
+        setView("workspace");
+        setBannerToast("Supabase OAuth connection failed or was canceled. Please try again.");
+        window.history.replaceState({}, "", "/build");
       }
 
       let remixedProjectId = "";
@@ -223,14 +259,25 @@ export function App() {
         }
       }
 
-      const { data: dbProjects, error: dbErr } = await supabase
-        .from("builder_projects")
-        .select("*")
-        .eq("user_id", userId)
-        .order("updated_at", { ascending: false })
-        .limit(30);
+      const [{ data: dbProjects, error: dbErr }, { data: pubRows }] = await Promise.all([
+        supabase
+          .from("builder_projects")
+          .select("*")
+          .eq("user_id", userId)
+          .order("updated_at", { ascending: false })
+          .limit(30),
+        supabase
+          .from("published_sites")
+          .select("project_id")
+          .eq("user_id", userId)
+          .eq("is_published", true),
+      ]);
 
       if (cancelled) return;
+
+      if (Array.isArray(pubRows)) {
+        setPublishedProjectIds(new Set(pubRows.map((r) => String(r.project_id))));
+      }
 
       if (!dbErr && Array.isArray(dbProjects)) {
         const list = dbProjects as BuilderProject[];
@@ -273,7 +320,7 @@ export function App() {
         if (remixedProjectId) {
           setActiveProjectId(remixedProjectId);
           setView("workspace");
-        } else if (supabaseParam === "connected" && list.length > 0) {
+        } else if ((supabaseParam === "connected" || supabaseParam === "error") && list.length > 0) {
           setActiveProjectId(list[0].id);
           setView("workspace");
         }
@@ -285,7 +332,7 @@ export function App() {
         const raw = localStorage.getItem(LOCAL_PROJECTS_KEY);
         const parsed = raw ? (JSON.parse(raw) as BuilderProject[]) : [];
         setProjects(parsed);
-        if (supabaseParam === "connected" && parsed.length > 0) {
+        if ((supabaseParam === "connected" || supabaseParam === "error") && parsed.length > 0) {
           setActiveProjectId(parsed[0].id);
           setView("workspace");
         }
@@ -304,10 +351,13 @@ export function App() {
   useEffect(() => {
     if (!session || !activeProject?.id) return;
     let cancelled = false;
+    const pid = activeProject.id;
+
+    setVersions([]);
+    setPublishedSite(null);
+    setBackend(null);
 
     async function loadProjectDetails() {
-      const pid = activeProject!.id;
-
       const [{ data: vers }, { data: pub }] = await Promise.all([
         supabase
           .from("builder_versions")
@@ -322,18 +372,18 @@ export function App() {
           .maybeSingle(),
       ]);
 
-      if (!cancelled) {
+      if (!cancelled && activeProjectIdRef.current === pid) {
         setVersions((vers as BuilderVersion[]) ?? []);
         setPublishedSite((pub as PublishedSite) ?? null);
       }
 
       try {
         const comp = await fetchComposioStatus(session!.access_token, pid);
-        if (!cancelled) {
+        if (!cancelled && activeProjectIdRef.current === pid) {
           setBackend(comp.project_backend);
         }
       } catch {
-        if (!cancelled) setBackend(null);
+        if (!cancelled && activeProjectIdRef.current === pid) setBackend(null);
       }
     }
 
@@ -343,7 +393,7 @@ export function App() {
     };
   }, [session?.access_token, activeProject?.id]);
 
-  // Persist local project changes (debounced) to Supabase & localStorage
+  // Persist local project changes (debounced per projectId) to Supabase & localStorage
   const persistProjectFiles = useCallback(
     (projectId: string, nextFiles: ProjectFiles, nextVersionNumber?: number) => {
       setProjects((prev) => {
@@ -365,8 +415,12 @@ export function App() {
         return updated;
       });
 
-      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = window.setTimeout(async () => {
+      const prevTimer = saveTimersRef.current.get(projectId);
+      if (prevTimer !== undefined) {
+        window.clearTimeout(prevTimer);
+      }
+      const nextTimer = window.setTimeout(async () => {
+        saveTimersRef.current.delete(projectId);
         await supabase
           .from("builder_projects")
           .update({
@@ -376,6 +430,7 @@ export function App() {
           })
           .eq("id", projectId);
       }, 600);
+      saveTimersRef.current.set(projectId, nextTimer);
     },
     [],
   );
@@ -420,18 +475,24 @@ export function App() {
     setMessages(loadProjectMessages(activeProject));
   }, [activeProject]);
 
-  // Save a checkpoint version
+  // Save a checkpoint version (handles unique version races gracefully)
   const saveCheckpoint = useCallback(
     async (project: BuilderProject, prompt: string, files: ProjectFiles) => {
       if (!session?.user) return;
-      const nextNum = (versions[0]?.version_number ?? project.active_version_number ?? 0) + 1;
+      const projectVersions = versions.filter((v) => v.project_id === project.id);
+      const maxLocalVersion = projectVersions.reduce(
+        (max, v) => Math.max(max, v.version_number),
+        project.active_version_number ?? 0,
+      );
+      let usedNum = maxLocalVersion + 1;
       const summary = prompt.slice(0, 90);
-      const { data } = await supabase
+
+      let { data, error } = await supabase
         .from("builder_versions")
         .insert({
           project_id: project.id,
           user_id: session.user.id,
-          version_number: nextNum,
+          version_number: usedNum,
           prompt,
           summary,
           files,
@@ -439,28 +500,45 @@ export function App() {
         .select("*")
         .single();
 
-      if (data) {
-        setVersions((prev) => [data as BuilderVersion, ...prev]);
-      } else {
-        setVersions((prev) => [
-          {
-            id: crypto.randomUUID(),
+      if (error && (error.code === "23505" || /duplicate key|unique/i.test(error.message))) {
+        const { data: latestRow } = await supabase
+          .from("builder_versions")
+          .select("version_number")
+          .eq("project_id", project.id)
+          .order("version_number", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        usedNum = Math.max(usedNum, Number(latestRow?.version_number ?? 0)) + 1;
+        const retry = await supabase
+          .from("builder_versions")
+          .insert({
             project_id: project.id,
-            version_number: nextNum,
+            user_id: session.user.id,
+            version_number: usedNum,
             prompt,
             summary,
             files,
-            created_at: new Date().toISOString(),
-          },
-          ...prev,
-        ]);
+          })
+          .select("*")
+          .single();
+        data = retry.data;
+        error = retry.error;
       }
-      persistProjectFiles(project.id, files, nextNum);
+
+      if (error || !data) {
+        throw new Error(error?.message || "Failed to save checkpoint version.");
+      }
+
+      if (activeProjectIdRef.current === project.id) {
+        setVersions((prev) => [data as BuilderVersion, ...prev]);
+      }
+      persistProjectFiles(project.id, files, usedNum);
     },
     [session?.user, versions, persistProjectFiles],
   );
 
-  // Core AI generation & self-healing runner
+  // Core AI generation & self-healing runner (strictly isolated to targetProjectId)
   const runGeneration = useCallback(
     async (
       promptText: string,
@@ -468,6 +546,8 @@ export function App() {
     ) => {
       if (!session || !activeProject || isGenerating) return;
 
+      const targetProject = activeProject;
+      const targetProjectId = targetProject.id;
       const isAutoFix = Boolean(autoFixError);
       if (!isAutoFix) {
         autoHealCountRef.current = 0;
@@ -476,68 +556,84 @@ export function App() {
       const userMsgId = crypto.randomUUID();
       const assistantMsgId = crypto.randomUUID();
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: userMsgId,
-          role: "user",
-          content: isAutoFix
-            ? `Auto-fixing runtime error: ${autoFixError!.message}`
-            : promptText,
-          timestamp: new Date().toISOString(),
-          isAutoFix,
-        },
-        {
-          id: assistantMsgId,
-          role: "assistant",
-          content: "",
-          timestamp: new Date().toISOString(),
-          filesUpdated: [],
-          sqlProposals: [],
-        },
-      ]);
+      const userMsg: ChatMessage = {
+        id: userMsgId,
+        role: "user",
+        content: isAutoFix
+          ? `Auto-fixing runtime error: ${autoFixError!.message}`
+          : promptText,
+        timestamp: new Date().toISOString(),
+        isAutoFix,
+      };
+      const assistantMsg: ChatMessage = {
+        id: assistantMsgId,
+        role: "assistant",
+        content: "",
+        timestamp: new Date().toISOString(),
+        filesUpdated: [],
+        sqlProposals: [],
+      };
+
+      const baseMessages =
+        activeProjectIdRef.current === targetProjectId
+          ? messages
+          : loadProjectMessages(targetProject);
+
+      let runMessages: ChatMessage[] = [...baseMessages, userMsg, assistantMsg];
+
+      const syncAssistantMessage = (updater: (m: ChatMessage) => ChatMessage) => {
+        runMessages = runMessages.map((m) => (m.id === assistantMsgId ? updater(m) : m));
+        if (activeProjectIdRef.current === targetProjectId) {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === assistantMsgId ? updater(m) : m)),
+          );
+        }
+      };
+
+      if (activeProjectIdRef.current === targetProjectId) {
+        setMessages((prev) => [...prev, userMsg, assistantMsg]);
+      }
 
       setIsGenerating(true);
       setStatusText(isAutoFix ? "Self-healing error…" : "Generating app…");
       const ctrl = new AbortController();
       abortRef.current = ctrl;
 
-      let workingFiles: ProjectFiles = { ...activeProject.files };
+      let workingFiles: ProjectFiles = { ...targetProject.files };
       const updatedPaths: string[] = [];
       const proposals: SqlProposal[] = [];
       let rawText = "";
 
       try {
-        const history = messages
+        const history = baseMessages
           .filter((m) => m.role === "user" || m.role === "assistant")
           .slice(-6)
           .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
 
         await streamBuilderChat({
           accessToken: session.access_token,
-          projectId: activeProject.id,
+          projectId: targetProjectId,
           prompt: promptText,
           messages: history,
           files: workingFiles,
           autoFixError,
           supabaseBackend: backend,
           signal: ctrl.signal,
-          onStatus: (msg) => setStatusText(msg),
+          onStatus: (msg) => {
+            if (activeProjectIdRef.current === targetProjectId) {
+              setStatusText(msg);
+            }
+          },
           onTextDelta: (delta) => {
             rawText += delta;
             const visible = stripProtocolBlocks(rawText) || "Writing code…";
-            setMessages((prev) =>
-              prev.map((m) => (m.id === assistantMsgId ? { ...m, content: visible } : m)),
-            );
+            syncAssistantMessage((m) => ({ ...m, content: visible }));
           },
           onFileUpdate: (path, content) => {
             workingFiles = { ...workingFiles, [path]: content };
             if (!updatedPaths.includes(path)) updatedPaths.push(path);
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === assistantMsgId ? { ...m, filesUpdated: [...updatedPaths] } : m,
-              ),
-            );
+            const pathsCopy = [...updatedPaths];
+            syncAssistantMessage((m) => ({ ...m, filesUpdated: pathsCopy }));
           },
           onSqlProposal: (title, sql) => {
             proposals.push({
@@ -546,23 +642,36 @@ export function App() {
               sql,
               status: "pending",
             });
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === assistantMsgId ? { ...m, sqlProposals: [...proposals] } : m,
-              ),
-            );
+            const proposalsCopy = [...proposals];
+            syncAssistantMessage((m) => ({ ...m, sqlProposals: proposalsCopy }));
           },
         });
 
         if (updatedPaths.length > 0) {
-          justGeneratedRef.current = true;
-          setLogs([]);
-          await saveCheckpoint(
-            activeProject,
-            isAutoFix ? `Auto-fix: ${autoFixError!.message}` : promptText,
-            workingFiles,
-          );
-          setReloadKey((k) => k + 1);
+          // Persist generated files FIRST so a checkpoint error can never discard generated code
+          persistProjectFiles(targetProjectId, workingFiles);
+
+          if (activeProjectIdRef.current === targetProjectId) {
+            justGeneratedRef.current = true;
+            pendingLogsRef.current = [];
+            setLogs([]);
+          }
+
+          try {
+            await saveCheckpoint(
+              targetProject,
+              isAutoFix ? `Auto-fix: ${autoFixError!.message}` : promptText,
+              workingFiles,
+            );
+          } catch (cpErr) {
+            const cpMsg = cpErr instanceof Error ? cpErr.message : "Checkpoint insert failed.";
+            console.warn("[openmi-builder] Checkpoint save failed:", cpMsg);
+            setBannerToast(`Files saved, but checkpoint snapshot failed: ${cpMsg}`);
+          }
+
+          if (activeProjectIdRef.current === targetProjectId) {
+            setReloadKey((k) => k + 1);
+          }
         }
 
         fetchCreditsStatus(session.access_token)
@@ -571,29 +680,26 @@ export function App() {
       } catch (err) {
         if ((err as Error)?.name !== "AbortError") {
           const msg = err instanceof Error ? err.message : "Generation failed.";
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === assistantMsgId ? { ...m, content: `Error: ${msg}` } : m,
-            ),
-          );
+          syncAssistantMessage((m) => ({ ...m, content: `Error: ${msg}` }));
         }
       } finally {
+        persistProjectMessages(targetProjectId, runMessages);
         setIsGenerating(false);
         setStatusText("");
         abortRef.current = null;
       }
     },
-    [session, activeProject, isGenerating, messages, backend, saveCheckpoint],
+    [
+      session,
+      activeProject,
+      isGenerating,
+      messages,
+      backend,
+      persistProjectFiles,
+      persistProjectMessages,
+      saveCheckpoint,
+    ],
   );
-
-  // Persist chat history once a generation finishes (or stops)
-  const wasGeneratingRef = useRef(false);
-  useEffect(() => {
-    if (wasGeneratingRef.current && !isGenerating && activeProject?.id) {
-      persistProjectMessages(activeProject.id, messages);
-    }
-    wasGeneratingRef.current = isGenerating;
-  }, [isGenerating, activeProject?.id, messages, persistProjectMessages]);
 
   // Trigger queued initial prompt right after creating a project from HomeView
   useEffect(() => {
@@ -605,38 +711,70 @@ export function App() {
     runGeneration(pending.prompt, null);
   }, [activeProject, isGenerating, runGeneration]);
 
-  // Listen for runtime errors from the sandboxed preview iframe -> trigger self-healing loop
+  // Listen for runtime errors and batched console logs from the sandboxed preview iframe
   useEffect(() => {
+    function flushPendingLogs() {
+      logFlushTimerRef.current = null;
+      if (pendingLogsRef.current.length === 0) return;
+      const batch = pendingLogsRef.current.splice(0, 60);
+      setLogs((prev) => [...prev, ...batch].slice(-60));
+    }
+
+    function processEntry(entry: PreviewLogEntry) {
+      if (entry.level === "error") {
+        setLogs((prev) => [...prev.slice(-59), entry]);
+        if (
+          autoHealEnabled &&
+          justGeneratedRef.current &&
+          !isGenerating &&
+          autoHealCountRef.current < MAX_AUTO_HEAL_ATTEMPTS
+        ) {
+          justGeneratedRef.current = false;
+          autoHealCountRef.current += 1;
+          runGeneration("", {
+            message: entry.message,
+            stack: entry.stack,
+            source: entry.source,
+          });
+        }
+      } else {
+        pendingLogsRef.current.push(entry);
+        if (pendingLogsRef.current.length > 60) {
+          pendingLogsRef.current = pendingLogsRef.current.slice(-60);
+        }
+        if (logFlushTimerRef.current === null) {
+          logFlushTimerRef.current = window.setTimeout(flushPendingLogs, 120);
+        }
+      }
+    }
+
     function handleMessage(ev: MessageEvent) {
       const data = ev.data;
       if (!data || data.__openmi !== PREVIEW_BRIDGE_SOURCE) return;
 
-      const entry: PreviewLogEntry = {
+      if (Array.isArray(data.batch)) {
+        for (const item of data.batch) {
+          if (!item || typeof item !== "object") continue;
+          processEntry({
+            id: crypto.randomUUID(),
+            level: item.level === "error" || item.level === "warn" ? item.level : "log",
+            message: String(item.message || ""),
+            stack: item.stack ? String(item.stack) : undefined,
+            source: item.source ? String(item.source) : undefined,
+            timestamp: new Date().toISOString(),
+          });
+        }
+        return;
+      }
+
+      processEntry({
         id: crypto.randomUUID(),
         level: data.level === "error" || data.level === "warn" ? data.level : "log",
         message: String(data.message || ""),
         stack: data.stack ? String(data.stack) : undefined,
         source: data.source ? String(data.source) : undefined,
         timestamp: new Date().toISOString(),
-      };
-
-      setLogs((prev) => [...prev.slice(-60), entry]);
-
-      if (
-        entry.level === "error" &&
-        autoHealEnabled &&
-        justGeneratedRef.current &&
-        !isGenerating &&
-        autoHealCountRef.current < MAX_AUTO_HEAL_ATTEMPTS
-      ) {
-        justGeneratedRef.current = false;
-        autoHealCountRef.current += 1;
-        runGeneration("", {
-          message: entry.message,
-          stack: entry.stack,
-          source: entry.source,
-        });
-      }
+      });
     }
 
     window.addEventListener("message", handleMessage);
@@ -647,6 +785,7 @@ export function App() {
   async function createEmptyProject(title = "Untitled Project"): Promise<BuilderProject | null> {
     if (!session?.user) return null;
     setMessages([]);
+    pendingLogsRef.current = [];
     setLogs([]);
     setVersions([]);
     setPublishedSite(null);
@@ -720,6 +859,7 @@ export function App() {
     hydratedProjectIdRef.current = id;
     setActiveProjectId(id);
     setMessages(loadProjectMessages(target));
+    pendingLogsRef.current = [];
     setLogs([]);
     setCheckpointsOpen(false);
     setStageTab("preview");
@@ -732,6 +872,7 @@ export function App() {
     if (!session?.user) return;
     setTemplatesOpen(false);
     setMessages([]);
+    pendingLogsRef.current = [];
     setLogs([]);
     setCheckpointsOpen(false);
     setStageTab("preview");
@@ -793,56 +934,65 @@ export function App() {
     if (!session || !activeProject) return;
     const projectId = activeProject.id;
 
-    setMessages((prev) =>
-      prev.map((m) =>
+    const patchProposalInMessages = (
+      list: ChatMessage[],
+      patch: Partial<SqlProposal>,
+    ): ChatMessage[] =>
+      list.map((m) =>
         m.id === messageId
           ? {
               ...m,
               sqlProposals: m.sqlProposals?.map((p) =>
-                p.id === proposal.id ? { ...p, status: "applying", errorMessage: undefined } : p,
+                p.id === proposal.id ? { ...p, ...patch } : p,
               ),
             }
           : m,
-      ),
-    );
+      );
+
+    const applyLocalUpdate = (patch: Partial<SqlProposal>, persist: boolean) => {
+      const currentProj = projectsRef.current.find((p) => p.id === projectId) ?? null;
+      const base =
+        activeProjectIdRef.current === projectId
+          ? messages
+          : loadProjectMessages(currentProj);
+      const next = patchProposalInMessages(base, patch);
+      if (activeProjectIdRef.current === projectId) {
+        setMessages((prev) => patchProposalInMessages(prev, patch));
+      }
+      if (persist) {
+        persistProjectMessages(projectId, next);
+      }
+    };
+
+    applyLocalUpdate({ status: "applying", errorMessage: undefined }, false);
 
     try {
       const res = await executeSqlMigration(session.access_token, projectId, proposal.sql);
-      setMessages((prev) => {
-        const next = prev.map((m) =>
-          m.id === messageId
-            ? {
-                ...m,
-                sqlProposals: m.sqlProposals?.map((p) =>
-                  p.id === proposal.id ? { ...p, status: "applied" as const, warnings: res.warnings } : p,
-                ),
-              }
-            : m,
-        );
-        persistProjectMessages(projectId, next);
-        return next;
-      });
-      setBackend((prev) => (prev ? { ...prev, schema_snapshot: res.schema_snapshot } : prev));
+      applyLocalUpdate({ status: "applied", warnings: res.warnings }, true);
+      if (activeProjectIdRef.current === projectId) {
+        setBackend((prev) => (prev ? { ...prev, schema_snapshot: res.schema_snapshot } : prev));
+      }
       setBannerToast(
         `SQL migration applied${res.mock_mode ? " (Sandbox)" : ""}: ${res.tables_created.join(", ") || "success"}`,
       );
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : "SQL execution failed.";
-      setMessages((prev) => {
-        const next = prev.map((m) =>
-          m.id === messageId
-            ? {
-                ...m,
-                sqlProposals: m.sqlProposals?.map((p) =>
-                  p.id === proposal.id ? { ...p, status: "failed" as const, errorMessage: errMsg } : p,
-                ),
-              }
-            : m,
-        );
-        persistProjectMessages(projectId, next);
-        return next;
-      });
+      applyLocalUpdate({ status: "failed", errorMessage: errMsg }, true);
     }
+  }
+
+  async function handleSignOut() {
+    await supabase.auth.signOut();
+    setProjects([]);
+    setPublishedProjectIds(new Set());
+    setActiveProjectId("");
+    setMessages([]);
+    setVersions([]);
+    setPublishedSite(null);
+    setBackend(null);
+    setHomeFilter("home");
+    setView("home");
+    setSidebarDrawerOpen(false);
   }
 
   if (!authReady) {
@@ -900,6 +1050,9 @@ export function App() {
         <HomeView
           userEmail={userEmail}
           projects={projects}
+          publishedProjectIds={publishedProjectIds}
+          filter={homeFilter}
+          onFilterChange={setHomeFilter}
           credits={credits}
           theme={theme}
           onThemeChange={setTheme}
@@ -909,6 +1062,7 @@ export function App() {
             createEmptyProject();
           }}
           onOpenTemplates={() => setTemplatesOpen(true)}
+          onSignOut={handleSignOut}
         />
       ) : (
         <>
@@ -916,7 +1070,10 @@ export function App() {
             projects={projects}
             activeProject={activeProject}
             onSelectProject={handleOpenProject}
-            onGoHome={() => setView("home")}
+            onGoHome={() => {
+              setHomeFilter("home");
+              setView("home");
+            }}
             onToggleSidebar={() => setSidebarDrawerOpen(true)}
             stageTab={stageTab}
             onStageTabChange={(tab) => {
@@ -1035,11 +1192,15 @@ export function App() {
                   viewport={viewport}
                   onViewportChange={setViewport}
                   onReload={() => {
+                    pendingLogsRef.current = [];
                     setLogs([]);
                     setReloadKey((k) => k + 1);
                   }}
                   logs={logs}
-                  onClearLogs={() => setLogs([])}
+                  onClearLogs={() => {
+                    pendingLogsRef.current = [];
+                    setLogs([]);
+                  }}
                   onManualAutoFix={(err) =>
                     runGeneration("", {
                       message: err.message,
@@ -1082,7 +1243,22 @@ export function App() {
                   inline
                   accessToken={session.access_token}
                   projectId={activeProject.id}
-                  onBackendChanged={(b) => setBackend(b)}
+                  onBackendChanged={(b) => {
+                    setBackend(b);
+                    const targetPid = activeProject.id;
+                    const nextFullstack = Boolean(b);
+                    setProjects((prev) => {
+                      const updated = prev.map((p) =>
+                        p.id === targetPid ? { ...p, is_fullstack: nextFullstack } : p,
+                      );
+                      try {
+                        localStorage.setItem(LOCAL_PROJECTS_KEY, JSON.stringify(updated));
+                      } catch {
+                        // ignore
+                      }
+                      return updated;
+                    });
+                  }}
                 />
               )}
             </section>
@@ -1096,14 +1272,22 @@ export function App() {
             userEmail={userEmail}
             projects={projects}
             activeProjectId={activeProject?.id ?? ""}
-            activeFilter="all"
-            onSelectFilter={() => setView("home")}
+            activeFilter={homeFilter}
+            onSelectFilter={(f) => {
+              setHomeFilter(f);
+              setView("home");
+            }}
+            publishedProjectIds={publishedProjectIds}
             onOpenProject={handleOpenProject}
             onCreateEmptyProject={() => {
               createEmptyProject();
             }}
             onOpenTemplates={() => setTemplatesOpen(true)}
-            onGoHome={() => setView("home")}
+            onGoHome={() => {
+              setHomeFilter("home");
+              setView("home");
+            }}
+            onSignOut={handleSignOut}
             theme={theme}
             onThemeChange={setTheme}
             credits={credits}
@@ -1126,7 +1310,16 @@ export function App() {
           accessToken={session.access_token}
           project={activeProject}
           publishedSite={publishedSite}
-          onPublished={(s) => setPublishedSite(s)}
+          theme={theme}
+          onPublished={(s) => {
+            setPublishedSite(s);
+            setPublishedProjectIds((prev) => {
+              const next = new Set(prev);
+              if (s?.is_published) next.add(activeProject.id);
+              else next.delete(activeProject.id);
+              return next;
+            });
+          }}
         />
       )}
     </div>

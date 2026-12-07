@@ -4,6 +4,7 @@
 import type { SupabaseClient, User } from "https://esm.sh/@supabase/supabase-js@2";
 
 export const EMAIL_VERIFY_CUTOFF_MS = Date.parse("2026-12-02T00:00:00Z");
+const DEFAULT_FREE_STARTER_QUOTA = 1_000_000;
 
 export type AuthCheckResult =
   | { ok: true; user: User; userId: string }
@@ -69,33 +70,75 @@ export async function getUserTierStatus(
   userId: string,
 ): Promise<UserTierStatus> {
   // Sync daily / starter credits using the existing openmi-cli RPC if available
-  const { data: synced } = await admin.rpc("sync_user_daily_credits", { p_user_id: userId });
-  const row = Array.isArray(synced) ? synced[0] : synced;
-
-  let paidUntil: string | null = row?.paid_until ?? null;
-  let ultraUntil: string | null = row?.ultra_until ?? null;
-  let quotaWallet = Number(row?.quota_wallet ?? 0);
-  let passRemaining = Math.max(
-    0,
-    Number(row?.daily_quota_limit ?? 0) - Number(row?.daily_quota_used ?? 0),
-  );
+  const { data: synced, error: syncErr } = await admin.rpc("sync_user_daily_credits", {
+    p_user_id: userId,
+  });
+  const syncedRow = Array.isArray(synced) ? synced[0] : synced;
+  let row: Record<string, unknown> | null =
+    !syncErr && syncedRow && typeof syncedRow === "object"
+      ? (syncedRow as Record<string, unknown>)
+      : null;
 
   if (!row) {
     const { data: creditRow } = await admin
       .from("user_credits")
-      .select("paid_until, ultra_until, quota_wallet, daily_quota_limit, daily_quota_used")
+      .select(
+        "paid_until, ultra_until, has_paid, quota_wallet, pass_quota_remaining, pass_quota_total, daily_quota_used",
+      )
       .eq("user_id", userId)
       .maybeSingle();
     if (creditRow) {
-      paidUntil = creditRow.paid_until ?? null;
-      ultraUntil = creditRow.ultra_until ?? null;
-      quotaWallet = Number(creditRow.quota_wallet ?? 0);
-      passRemaining = Math.max(
-        0,
-        Number(creditRow.daily_quota_limit ?? 0) - Number(creditRow.daily_quota_used ?? 0),
-      );
+      row = creditRow as Record<string, unknown>;
     }
   }
+
+  if (!row) {
+    const { data: settingsRow } = await admin
+      .from("app_settings")
+      .select("free_starter_quota")
+      .eq("id", 1)
+      .maybeSingle();
+    const starterQuota = Math.max(
+      0,
+      typeof settingsRow?.free_starter_quota === "number"
+        ? settingsRow.free_starter_quota
+        : DEFAULT_FREE_STARTER_QUOTA,
+    );
+
+    await admin.from("user_credits").upsert(
+      {
+        user_id: userId,
+        plan: "free",
+        quota_wallet: starterQuota,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id", ignoreDuplicates: true },
+    );
+
+    const { data: refetched } = await admin
+      .from("user_credits")
+      .select(
+        "paid_until, ultra_until, has_paid, quota_wallet, pass_quota_remaining, pass_quota_total, daily_quota_used",
+      )
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    row = (refetched as Record<string, unknown> | null) ?? {
+      paid_until: null,
+      ultra_until: null,
+      quota_wallet: starterQuota,
+      pass_quota_remaining: 0,
+    };
+  }
+
+  const paidUntil = (row.paid_until as string | null | undefined) ?? null;
+  const ultraUntil = (row.ultra_until as string | null | undefined) ?? null;
+  const quotaWallet = Number(row.quota_wallet ?? 0);
+  const hasPassRemainingField =
+    row.pass_quota_remaining !== undefined && row.pass_quota_remaining !== null;
+  const passRemaining = hasPassRemainingField
+    ? Math.max(0, Number(row.pass_quota_remaining ?? 0))
+    : Math.max(0, Number(row.daily_quota_limit ?? 0) - Number(row.daily_quota_used ?? 0));
 
   const now = Date.now();
   const isUltra = Boolean(ultraUntil && Date.parse(ultraUntil) > now);
@@ -110,6 +153,6 @@ export async function getUserTierStatus(
     paidUntil,
     ultraUntil,
     maxPublishedSites,
-    quotaRemaining: passRemaining + Math.max(0, quotaWallet),
+    quotaRemaining: (isPaid ? passRemaining : 0) + Math.max(0, quotaWallet),
   };
 }

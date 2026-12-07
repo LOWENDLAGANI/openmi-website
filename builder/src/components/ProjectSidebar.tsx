@@ -3,6 +3,7 @@ import {
   Globe,
   Home,
   LayoutGrid,
+  LogOut,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -16,10 +17,12 @@ interface ProjectSidebarProps {
   activeProjectId: string;
   activeFilter: "home" | "all" | "published";
   onSelectFilter: (f: "home" | "all" | "published") => void;
+  publishedProjectIds?: Set<string>;
   onOpenProject: (id: string) => void;
   onCreateEmptyProject: () => void;
   onOpenTemplates: () => void;
   onGoHome: () => void;
+  onSignOut?: () => void;
   theme: ThemeMode;
   onThemeChange: (t: ThemeMode) => void;
   credits: CreditsStatus | null;
@@ -48,10 +51,12 @@ export function ProjectSidebar({
   activeProjectId,
   activeFilter,
   onSelectFilter,
+  publishedProjectIds,
   onOpenProject,
   onCreateEmptyProject,
   onOpenTemplates,
   onGoHome,
+  onSignOut,
   theme,
   onThemeChange,
   credits,
@@ -61,6 +66,7 @@ export function ProjectSidebar({
   onCloseDrawer,
 }: ProjectSidebarProps) {
   const displayName = userEmail.split("@")[0] || "Workspace";
+  const publishedCount = projects.filter((p) => publishedProjectIds?.has(p.id)).length;
 
   return (
     <aside
@@ -73,6 +79,7 @@ export function ProjectSidebar({
             type="button"
             className="sidebar-brand"
             onClick={() => {
+              onSelectFilter("home");
               onGoHome();
               onCloseDrawer?.();
             }}
@@ -169,13 +176,25 @@ export function ProjectSidebar({
               className={`sidebar-item ${activeFilter === "all" ? "active" : ""}`}
               onClick={() => {
                 onSelectFilter("all");
-                onGoHome();
                 onCloseDrawer?.();
               }}
             >
               <FolderKanban size={15} />
               <span>All projects</span>
               <span className="sidebar-item-count">{projects.length}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`sidebar-item ${activeFilter === "published" ? "active" : ""}`}
+              onClick={() => {
+                onSelectFilter("published");
+                onCloseDrawer?.();
+              }}
+            >
+              <Globe size={15} />
+              <span>Published</span>
+              <span className="sidebar-item-count">{publishedCount}</span>
             </button>
 
             {projects.length === 0 ? (
@@ -245,6 +264,21 @@ export function ProjectSidebar({
           <a href="/dashboard" className="sidebar-item" style={{ fontSize: 12 }}>
             Back to Openmi
           </a>
+
+          {onSignOut && (
+            <button
+              type="button"
+              className="sidebar-item"
+              style={{ fontSize: 12, color: "var(--muted)" }}
+              onClick={() => {
+                onCloseDrawer?.();
+                onSignOut();
+              }}
+            >
+              <LogOut size={13} />
+              <span>Sign out</span>
+            </button>
+          )}
         </div>
       )}
     </aside>

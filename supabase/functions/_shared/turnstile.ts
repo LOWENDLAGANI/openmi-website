@@ -20,30 +20,34 @@ export async function isCaptchaEnabled(): Promise<boolean> {
     });
     if (!resp.ok) return false;
     const rows = (await resp.json().catch(() => null)) as Array<{ captcha_enabled?: unknown }> | null;
-    if (Array.isArray(rows) && rows.length > 0 && rows[0]?.captcha_enabled === false) {
+    if (!Array.isArray(rows) || rows.length === 0) {
       return false;
     }
-    return true;
+    return rows[0]?.captcha_enabled !== false;
   } catch {
     return false;
   }
+}
+
+export async function isTurnstileRequired(): Promise<boolean> {
+  if ((Deno.env.get("TURNSTILE_BYPASS_DEV") ?? "").trim().toLowerCase() === "true") {
+    return false;
+  }
+  const secret = (Deno.env.get("TURNSTILE_SECRET_KEY") ?? "").trim();
+  if (!secret) {
+    return false;
+  }
+  return await isCaptchaEnabled();
 }
 
 export async function verifyTurnstileToken(
   token: string | null | undefined,
   req: Request,
 ): Promise<TurnstileResult> {
-  if (!(await isCaptchaEnabled())) {
+  if (!(await isTurnstileRequired())) {
     return { ok: true };
   }
   const secret = (Deno.env.get("TURNSTILE_SECRET_KEY") ?? "").trim();
-  if (!secret) {
-    if ((Deno.env.get("TURNSTILE_BYPASS_DEV") ?? "").trim().toLowerCase() === "true") {
-      return { ok: true };
-    }
-    return { ok: true }; // Don't hard-break publishes if Turnstile secret isn't set on builder yet
-  }
-
   const cleanToken = typeof token === "string" ? token.trim() : "";
   if (!cleanToken) {
     return { ok: false, message: "Please complete the Cloudflare verification check." };

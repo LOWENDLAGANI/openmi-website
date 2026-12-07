@@ -227,6 +227,19 @@ export function ChatPanel({
                                 {r}
                               </div>
                             ))}
+                            {!lint.ok && backend && proposal.status !== "applied" && (
+                              <div>
+                                <button
+                                  type="button"
+                                  className="btn btn-sm"
+                                  disabled={isGenerating}
+                                  onClick={() => onAutoFixSqlError(proposal.sql, lint.blockedReasons.join(" "))}
+                                >
+                                  <Wrench size={11} />
+                                  Auto-Fix SQL
+                                </button>
+                              </div>
+                            )}
                             {lint.warnings.map((w) => (
                               <div key={w} className="sql-warn">
                                 <AlertTriangle size={12} style={{ verticalAlign: "middle", marginRight: 4 }} />
@@ -242,6 +255,7 @@ export function ChatPanel({
                                 <button
                                   type="button"
                                   className="btn btn-sm"
+                                  disabled={isGenerating}
                                   onClick={() => onAutoFixSqlError(proposal.sql, proposal.errorMessage!)}
                                 >
                                   <Wrench size={11} />

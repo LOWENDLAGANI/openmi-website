@@ -36,6 +36,15 @@ const DEFAULT_FREE_MODEL = "openai/gpt-4o-mini";
 const DEFAULT_PAID_MODEL = "anthropic/claude-3.5-sonnet";
 const UPSTREAM_TIMEOUT_MS = 120_000;
 
+const MAX_REQUEST_BYTES = 1_500_000;
+const MAX_PROMPT_CHARS = 16_000;
+const MAX_FILES_COUNT = 30;
+const MAX_SINGLE_FILE_CHARS = 100_000;
+const MAX_TOTAL_FILES_CHARS = 250_000;
+const CONTEXT_TOTAL_CHARS_BUDGET = 180_000;
+const CONTEXT_SINGLE_FILE_CAP = 30_000;
+const MAX_HISTORY_MESSAGE_CHARS = 6_000;
+
 interface BuilderChatPayload {
   project_id?: string;
   model?: string;
@@ -116,15 +125,74 @@ CREATE POLICY "example_owner_all" ON public.example
 <<<END_SQL_MIGRATION>>>
 
 4. EVERY newly created table MUST include \`ALTER TABLE ... ENABLE ROW LEVEL SECURITY;\` and explicit \`CREATE POLICY\` statements.
-5. Never emit DROP SCHEMA, ALTER ROLE, or destructive auth.* statements.`;
+5. Never emit DROP SCHEMA, DROP TABLE, TRUNCATE, DELETE, UPDATE, GRANT, REVOKE, SECURITY DEFINER, or destructive auth.* statements.`;
 }
 
-function formatFilesContext(files: Record<string, string>): string {
-  const entries = Object.entries(files).slice(0, 20);
-  if (entries.length === 0) return "(No files yet — starting from scratch.)";
-  return entries
-    .map(([path, content]) => `--- ${path} ---\n${String(content).slice(0, 20_000)}`)
-    .join("\n\n");
+function formatFilesContext(files: Record<string, string>): {
+  text: string;
+  truncated: boolean;
+  omittedFiles: string[];
+  truncatedFiles: string[];
+} {
+  const priorityOrder = new Map<string, number>([
+    ["index.html", 0],
+    ["styles.css", 1],
+    ["app.js", 2],
+  ]);
+
+  const sortedEntries = Object.entries(files).sort(([a], [b]) => {
+    const pa = priorityOrder.get(a) ?? 99;
+    const pb = priorityOrder.get(b) ?? 99;
+    if (pa !== pb) return pa - pb;
+    return a.localeCompare(b);
+  });
+
+  if (sortedEntries.length === 0) {
+    return {
+      text: "(No files yet — starting from scratch.)",
+      truncated: false,
+      omittedFiles: [],
+      truncatedFiles: [],
+    };
+  }
+
+  const included = sortedEntries.slice(0, MAX_FILES_COUNT);
+  const omittedFiles = sortedEntries.slice(MAX_FILES_COUNT).map(([path]) => path);
+  const truncatedFiles: string[] = [];
+  const chunks: string[] = [];
+  let remainingBudget = CONTEXT_TOTAL_CHARS_BUDGET;
+
+  for (const [path, rawContent] of included) {
+    const content = String(rawContent ?? "");
+    if (remainingBudget <= 0) {
+      omittedFiles.push(path);
+      continue;
+    }
+
+    const maxChars = Math.min(CONTEXT_SINGLE_FILE_CAP, remainingBudget);
+    let body = content;
+    let fileNotice = "";
+    if (content.length > maxChars) {
+      body = content.slice(0, maxChars);
+      truncatedFiles.push(path);
+      fileNotice = `\n[TRUNCATED: "${path}" truncated from ${content.length} to ${maxChars} chars]`;
+    }
+
+    chunks.push(`--- ${path} ---\n${body}${fileNotice}`);
+    remainingBudget -= body.length;
+  }
+
+  let text = chunks.join("\n\n");
+  const truncated = truncatedFiles.length > 0 || omittedFiles.length > 0;
+
+  if (omittedFiles.length > 0) {
+    text += `\n\n[TRUNCATED CONTEXT: ${omittedFiles.length} additional file(s) omitted due to context budget: ${omittedFiles.join(", ")}]`;
+  }
+  if (truncatedFiles.length > 0) {
+    text += `\n[TRUNCATED FILES NOTICE: Avoid overwriting unmodified sections blindly for truncated files: ${truncatedFiles.join(", ")}]`;
+  }
+
+  return { text, truncated, omittedFiles, truncatedFiles };
 }
 
 function parseCompletedBlocks(fullText: string): {
@@ -160,6 +228,14 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return optionsResponse();
   if (req.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
 
+  const declaredLength = Number(req.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BYTES) {
+    return jsonResponse(
+      { error: "payload_too_large", message: "Request body exceeds maximum allowed size (1.5 MB)." },
+      413,
+    );
+  }
+
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   const admin = createClient(supabaseUrl, serviceRoleKey, {
@@ -169,6 +245,81 @@ Deno.serve(async (req: Request) => {
   const auth = await verifyAuthenticatedUser(admin, req);
   if (!auth.ok) {
     return jsonResponse({ error: auth.error, message: auth.message }, auth.status);
+  }
+
+  let rawBodyText: string;
+  try {
+    rawBodyText = await req.text();
+  } catch {
+    return jsonResponse({ error: "invalid_body", message: "Could not read request body." }, 400);
+  }
+
+  if (new TextEncoder().encode(rawBodyText).length > MAX_REQUEST_BYTES) {
+    return jsonResponse(
+      { error: "payload_too_large", message: "Request body exceeds maximum allowed size (1.5 MB)." },
+      413,
+    );
+  }
+
+  let body: BuilderChatPayload;
+  try {
+    body = JSON.parse(rawBodyText) as BuilderChatPayload;
+  } catch {
+    return jsonResponse({ error: "invalid_json", message: "Request body must be valid JSON." }, 400);
+  }
+
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return jsonResponse({ error: "invalid_json", message: "Request body must be a JSON object." }, 400);
+  }
+
+  const prompt = String(body.prompt ?? "").trim();
+  if (!prompt && !body.auto_fix_error) {
+    return jsonResponse({ error: "missing_prompt", message: "Prompt is required." }, 400);
+  }
+  if (prompt.length > MAX_PROMPT_CHARS) {
+    return jsonResponse(
+      {
+        error: "prompt_too_long",
+        message: `Prompt exceeds the ${MAX_PROMPT_CHARS.toLocaleString()} character limit.`,
+      },
+      400,
+    );
+  }
+
+  if (body.files !== undefined) {
+    if (!body.files || typeof body.files !== "object" || Array.isArray(body.files)) {
+      return jsonResponse({ error: "invalid_files", message: "files must be an object map." }, 400);
+    }
+    const entries = Object.entries(body.files);
+    if (entries.length > MAX_FILES_COUNT) {
+      return jsonResponse(
+        { error: "files_too_large", message: `Project exceeds ${MAX_FILES_COUNT} file limit.` },
+        413,
+      );
+    }
+    let totalFileChars = 0;
+    for (const [path, val] of entries) {
+      const content = String(val ?? "");
+      if (content.length > MAX_SINGLE_FILE_CHARS) {
+        return jsonResponse(
+          {
+            error: "files_too_large",
+            message: `File "${path}" exceeds the ${MAX_SINGLE_FILE_CHARS.toLocaleString()} character limit.`,
+          },
+          413,
+        );
+      }
+      totalFileChars += content.length;
+    }
+    if (totalFileChars > MAX_TOTAL_FILES_CHARS) {
+      return jsonResponse(
+        {
+          error: "files_too_large",
+          message: `Combined workspace files exceed the ${MAX_TOTAL_FILES_CHARS.toLocaleString()} character limit.`,
+        },
+        413,
+      );
+    }
   }
 
   const tier = await getUserTierStatus(admin, auth.userId);
@@ -200,18 +351,6 @@ Deno.serve(async (req: Request) => {
       429,
       { "Retry-After": String(ipRl.retryAfterSec) },
     );
-  }
-
-  let body: BuilderChatPayload;
-  try {
-    body = (await req.json()) as BuilderChatPayload;
-  } catch {
-    return jsonResponse({ error: "invalid_json", message: "Request body must be valid JSON." }, 400);
-  }
-
-  const prompt = String(body.prompt ?? "").trim();
-  if (!prompt && !body.auto_fix_error) {
-    return jsonResponse({ error: "missing_prompt", message: "Prompt is required." }, 400);
   }
 
   // Enforce paid gate if full-stack Supabase backend is requested
@@ -275,10 +414,16 @@ Deno.serve(async (req: Request) => {
     ? body.messages
         .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
         .slice(-8)
-        .map((m) => ({ role: m.role, content: m.content.slice(0, 6000) }))
+        .map((m) => ({
+          role: m.role,
+          content:
+            m.content.length > MAX_HISTORY_MESSAGE_CHARS
+              ? `${m.content.slice(0, MAX_HISTORY_MESSAGE_CHARS)}… [truncated]`
+              : m.content,
+        }))
     : [];
 
-  let userTurnContent = `Current Workspace Files:\n${filesContext}\n\n`;
+  let userTurnContent = `Current Workspace Files:\n${filesContext.text}\n\n`;
   if (body.auto_fix_error) {
     userTurnContent +=
       `AUTO-FIX REQUEST: The live preview threw a runtime/SQL error.\n` +
@@ -311,6 +456,20 @@ Deno.serve(async (req: Request) => {
             ? "Generating full-stack app + SQL/RLS…"
             : "Generating live app…",
       });
+
+      if (filesContext.truncated) {
+        const parts: string[] = [];
+        if (filesContext.truncatedFiles.length > 0) {
+          parts.push(`truncated: ${filesContext.truncatedFiles.join(", ")}`);
+        }
+        if (filesContext.omittedFiles.length > 0) {
+          parts.push(`omitted: ${filesContext.omittedFiles.join(", ")}`);
+        }
+        send({
+          type: "status",
+          message: `Context budget reached (${parts.join("; ")}).`,
+        });
+      }
 
       let fullText = "";
       let inputTokens = Math.ceil(JSON.stringify(upstreamMessages).length / 4);
@@ -349,36 +508,49 @@ Deno.serve(async (req: Request) => {
         const decoder = new TextDecoder();
         let buffer = "";
 
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split("\n");
-          buffer = lines.pop() ?? "";
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop() ?? "";
 
-          for (const rawLine of lines) {
-            const line = rawLine.trim();
-            if (!line.startsWith("data:")) continue;
-            const dataStr = line.slice(5).trim();
-            if (!dataStr || dataStr === "[DONE]") continue;
-            try {
-              const parsed = JSON.parse(dataStr);
-              const delta = parsed?.choices?.[0]?.delta?.content;
-              if (typeof delta === "string" && delta.length > 0) {
-                fullText += delta;
-                send({ type: "text_delta", text: delta });
-              }
-              if (parsed?.usage) {
-                if (typeof parsed.usage.prompt_tokens === "number") {
-                  inputTokens = parsed.usage.prompt_tokens;
+            for (const rawLine of lines) {
+              const line = rawLine.trim();
+              if (!line.startsWith("data:")) continue;
+              const dataStr = line.slice(5).trim();
+              if (!dataStr || dataStr === "[DONE]") continue;
+              try {
+                const parsed = JSON.parse(dataStr);
+                const delta = parsed?.choices?.[0]?.delta?.content;
+                if (typeof delta === "string" && delta.length > 0) {
+                  fullText += delta;
+                  send({ type: "text_delta", text: delta });
                 }
-                if (typeof parsed.usage.completion_tokens === "number") {
-                  outputTokens = parsed.usage.completion_tokens;
+                if (parsed?.usage) {
+                  if (typeof parsed.usage.prompt_tokens === "number") {
+                    inputTokens = parsed.usage.prompt_tokens;
+                  }
+                  if (typeof parsed.usage.completion_tokens === "number") {
+                    outputTokens = parsed.usage.completion_tokens;
+                  }
                 }
+              } catch {
+                // ignore malformed SSE chunks
               }
-            } catch {
-              // ignore malformed SSE chunks
             }
+          }
+        } finally {
+          try {
+            await reader.cancel();
+          } catch {
+            // ignore
+          }
+          try {
+            reader.releaseLock();
+          } catch {
+            // ignore
           }
         }
 
@@ -394,15 +566,56 @@ Deno.serve(async (req: Request) => {
           send({ type: "file_update", path: file.path, content: file.content });
         }
 
-        // Charge token quota against existing Openmi user_credits table
+        // Charge token quota against existing Openmi user_credits table (with fallback update if RPC differs)
         const totalUnits = Math.max(1, inputTokens + outputTokens);
-        try {
-          await admin.rpc("record_token_usage", {
-            p_user_id: auth.userId,
-            p_tokens: totalUnits,
-          });
-        } catch {
-          // Best-effort fallback if RPC signature differs on older DB snapshots
+        const { error: rpcErr } = await admin.rpc("record_token_usage", {
+          p_user_id: auth.userId,
+          p_tokens: totalUnits,
+          p_multiplier: 1.0,
+          p_allow_wallet: true,
+          p_model_id: model,
+          p_paid_only: wantsFullstack,
+        });
+
+        if (rpcErr) {
+          console.error("[builder-chat] record_token_usage RPC error:", rpcErr.message);
+          const { data: creditRow, error: readErr } = await admin
+            .from("user_credits")
+            .select("pass_quota_remaining, quota_wallet, daily_quota_used, total_tokens_used")
+            .eq("user_id", auth.userId)
+            .maybeSingle();
+
+          if (readErr) {
+            console.error("[builder-chat] fallback credit read error:", readErr.message);
+          } else if (creditRow) {
+            let remainingToCharge = totalUnits;
+            let nextPassRem = Math.max(0, Number(creditRow.pass_quota_remaining ?? 0));
+            let nextWallet = Math.max(0, Number(creditRow.quota_wallet ?? 0));
+
+            if (tier.isPaid && nextPassRem > 0) {
+              const fromPass = Math.min(nextPassRem, remainingToCharge);
+              nextPassRem -= fromPass;
+              remainingToCharge -= fromPass;
+            }
+            if (remainingToCharge > 0) {
+              nextWallet = Math.max(0, nextWallet - remainingToCharge);
+            }
+
+            const { error: updErr } = await admin
+              .from("user_credits")
+              .update({
+                pass_quota_remaining: nextPassRem,
+                quota_wallet: nextWallet,
+                daily_quota_used: Number(creditRow.daily_quota_used ?? 0) + totalUnits,
+                total_tokens_used: Number(creditRow.total_tokens_used ?? 0) + totalUnits,
+                updated_at: new Date().toISOString(),
+              })
+              .eq("user_id", auth.userId);
+
+            if (updErr) {
+              console.error("[builder-chat] fallback credit update error:", updErr.message);
+            }
+          }
         }
 
         send({

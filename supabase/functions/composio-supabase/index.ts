@@ -16,6 +16,182 @@ const COMPOSIO_API_BASE = (
   Deno.env.get("COMPOSIO_API_BASE") ?? "https://backend.composio.dev/api/v3"
 ).replace(/\/+$/, "");
 
+const OAUTH_STATE_TTL_MS = 15 * 60 * 1000;
+
+interface OAuthStatePayload {
+  uid: string;
+  nonce: string;
+  exp: number;
+}
+
+function extractErrorMessage(payload: unknown, fallback: string): string {
+  if (typeof payload === "string" && payload.trim()) {
+    return payload.trim();
+  }
+  if (!payload || typeof payload !== "object") {
+    return fallback;
+  }
+  const obj = payload as Record<string, unknown>;
+
+  if (typeof obj.message === "string" && obj.message.trim()) {
+    const fix = typeof obj.suggested_fix === "string" && obj.suggested_fix.trim()
+      ? ` (${obj.suggested_fix.trim()})`
+      : "";
+    return `${obj.message.trim()}${fix}`;
+  }
+  if (obj.message && typeof obj.message === "object") {
+    const nested = extractErrorMessage(obj.message, "");
+    if (nested) return nested;
+  }
+
+  if (typeof obj.error === "string" && obj.error.trim()) {
+    return obj.error.trim();
+  }
+  if (obj.error && typeof obj.error === "object") {
+    const nested = extractErrorMessage(obj.error, "");
+    if (nested) return nested;
+  }
+
+  if (typeof obj.detail === "string" && obj.detail.trim()) {
+    return obj.detail.trim();
+  }
+  if (obj.detail && typeof obj.detail === "object") {
+    const nested = extractErrorMessage(obj.detail, "");
+    if (nested) return nested;
+  }
+
+  if (typeof obj.status_reason === "string" && obj.status_reason.trim()) {
+    return obj.status_reason.trim();
+  }
+
+  try {
+    const serialized = JSON.stringify(payload);
+    if (serialized && serialized !== "{}" && serialized !== "[]") {
+      return serialized.slice(0, 400);
+    }
+  } catch {
+    // ignore serialization failures
+  }
+  return fallback;
+}
+
+function extractArray(data: unknown, keys: string[]): Array<Record<string, unknown>> {
+  if (Array.isArray(data)) {
+    return data.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"));
+  }
+  if (!data || typeof data !== "object") return [];
+  const obj = data as Record<string, unknown>;
+
+  for (const key of keys) {
+    const val = obj[key];
+    if (Array.isArray(val)) {
+      return val.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"));
+    }
+  }
+  for (const key of ["data", "result", "response_data"]) {
+    const nested = obj[key];
+    if (nested && typeof nested === "object" && !Array.isArray(nested)) {
+      const inner = extractArray(nested, keys);
+      if (inner.length > 0) return inner;
+    }
+  }
+  return [];
+}
+
+function toBase64Url(bytes: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 1) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function fromBase64Url(input: string): Uint8Array | null {
+  try {
+    const padded = input.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((input.length + 3) % 4);
+    const bin = atob(padded);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return bytes;
+  } catch {
+    return null;
+  }
+}
+
+function getOAuthStateSecret(): string {
+  return (Deno.env.get("OAUTH_STATE_SECRET") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim();
+}
+
+async function hmacSha256(secret: string, data: string): Promise<Uint8Array> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data));
+  return new Uint8Array(sig);
+}
+
+function timingSafeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
+}
+
+async function signOAuthState(payload: OAuthStatePayload): Promise<string> {
+  const secret = getOAuthStateSecret();
+  if (!secret) throw new Error("OAuth state secret is not configured.");
+  const encodedPayload = toBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
+  const sig = await hmacSha256(secret, encodedPayload);
+  return `${encodedPayload}.${toBase64Url(sig)}`;
+}
+
+async function verifyOAuthState(state: string): Promise<OAuthStatePayload | null> {
+  const secret = getOAuthStateSecret();
+  if (!secret || !state) return null;
+  const parts = state.split(".");
+  if (parts.length !== 2) return null;
+  const [encodedPayload, encodedSig] = parts;
+  if (!encodedPayload || !encodedSig) return null;
+
+  const actualSig = fromBase64Url(encodedSig);
+  if (!actualSig) return null;
+  const expectedSig = await hmacSha256(secret, encodedPayload);
+  if (!timingSafeEqualBytes(actualSig, expectedSig)) return null;
+
+  const payloadBytes = fromBase64Url(encodedPayload);
+  if (!payloadBytes) return null;
+  try {
+    const parsed = JSON.parse(new TextDecoder().decode(payloadBytes)) as Partial<OAuthStatePayload>;
+    if (
+      typeof parsed.uid !== "string" ||
+      !parsed.uid ||
+      typeof parsed.nonce !== "string" ||
+      !parsed.nonce ||
+      typeof parsed.exp !== "number" ||
+      parsed.exp <= Date.now()
+    ) {
+      return null;
+    }
+    return { uid: parsed.uid, nonce: parsed.nonce, exp: parsed.exp };
+  } catch {
+    return null;
+  }
+}
+
+function generateNonceHex(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 function isMockMode(): boolean {
   const flag = (Deno.env.get("COMPOSIO_MOCK_MODE") ?? "").trim().toLowerCase();
   if (flag === "true") return true;
@@ -52,13 +228,13 @@ async function executeComposioTool(
     }),
   });
   const json = await resp.json().catch(() => ({}));
-  if (!resp.ok || json?.successful === false) {
+  if (!resp.ok || (json as { successful?: boolean })?.successful === false) {
     return {
       ok: false,
-      error: json?.error || json?.message || `Composio tool ${toolSlug} failed (HTTP ${resp.status})`,
+      error: extractErrorMessage(json, `Composio tool ${toolSlug} failed (HTTP ${resp.status})`),
     };
   }
-  return { ok: true, data: json?.data ?? json };
+  return { ok: true, data: (json as { data?: unknown })?.data ?? json };
 }
 
 const MOCK_PROJECTS = [
@@ -92,30 +268,138 @@ Deno.serve(async (req: Request) => {
   const url = new URL(req.url);
   const mockMode = isMockMode();
 
-  // OAuth browser redirect callback (no Authorization header from browser redirect)
+  // OAuth browser redirect callback (verified via HMAC-signed state + single-use DB nonce + Composio check)
   if (req.method === "GET" && url.searchParams.get("action") === "callback") {
-    const userId = (url.searchParams.get("user_id") ?? "").trim();
-    const connectedAccountId =
-      (url.searchParams.get("connected_account_id") ?? url.searchParams.get("connectedAccountId") ?? "").trim();
-    const status = (url.searchParams.get("status") ?? "connected").toLowerCase();
+    const webBase = (Deno.env.get("OPENMI_WEB_BASE_URL") ?? "https://www.openmi.space").replace(/\/+$/, "");
+    const errorRedirect = () => Response.redirect(`${webBase}/build?supabase=error`, 302);
 
-    if (userId && connectedAccountId) {
-      await admin.from("user_supabase_connections").upsert(
-        {
-          user_id: userId,
-          composio_entity_id: `openmi_${userId}`,
-          composio_connected_account_id: connectedAccountId,
-          status: status === "failed" ? "error" : "connected",
-          is_mock: mockMode,
-          connected_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "user_id" },
-      );
+    const stateParam = (url.searchParams.get("state") ?? "").trim();
+    const verified = await verifyOAuthState(stateParam);
+    if (!verified) {
+      return errorRedirect();
     }
 
-    const webBase = (Deno.env.get("OPENMI_WEB_BASE_URL") ?? "https://www.openmi.space").replace(/\/+$/, "");
-    return Response.redirect(`${webBase}/build?supabase=${status === "failed" ? "error" : "connected"}`, 302);
+    const userId = verified.uid;
+    const entityId = `openmi_${userId}`;
+    const nowIso = new Date().toISOString();
+
+    const { data: connRow } = await admin
+      .from("user_supabase_connections")
+      .select("user_id, status, composio_connected_account_id, oauth_state_nonce, oauth_state_expires_at")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (
+      !connRow ||
+      connRow.status !== "pending" ||
+      !connRow.oauth_state_nonce ||
+      connRow.oauth_state_nonce !== verified.nonce ||
+      !connRow.oauth_state_expires_at ||
+      Date.parse(connRow.oauth_state_expires_at) <= Date.now()
+    ) {
+      return errorRedirect();
+    }
+
+    // Atomically consume single-use state nonce
+    const { data: consumed } = await admin
+      .from("user_supabase_connections")
+      .update({
+        oauth_state_nonce: null,
+        oauth_state_expires_at: null,
+        updated_at: nowIso,
+      })
+      .eq("user_id", userId)
+      .eq("oauth_state_nonce", verified.nonce)
+      .select("user_id")
+      .maybeSingle();
+
+    if (!consumed) {
+      return errorRedirect();
+    }
+
+    const callbackStatus = (url.searchParams.get("status") ?? "connected").toLowerCase();
+    const callbackError = (url.searchParams.get("error") ?? "").trim();
+    if (callbackStatus === "failed" || callbackError) {
+      await admin
+        .from("user_supabase_connections")
+        .update({ status: "error", updated_at: nowIso })
+        .eq("user_id", userId);
+      return errorRedirect();
+    }
+
+    let connectedAccountId = (
+      url.searchParams.get("connected_account_id") ??
+      url.searchParams.get("connectedAccountId") ??
+      connRow.composio_connected_account_id ??
+      ""
+    ).trim();
+
+    if (!mockMode && !connectedAccountId) {
+      const authConfigId = (Deno.env.get("COMPOSIO_SUPABASE_AUTH_CONFIG_ID") ?? "").trim();
+      const listResp = await composioFetch(
+        `/connected_accounts?user_ids=${encodeURIComponent(entityId)}&auth_config_ids=${encodeURIComponent(authConfigId)}&statuses=ACTIVE`,
+      );
+      if (listResp.ok) {
+        const listJson = await listResp.json().catch(() => ({}));
+        const items = extractArray(listJson, ["items"]);
+        const firstId = items[0]?.id;
+        if (typeof firstId === "string" && firstId.trim()) {
+          connectedAccountId = firstId.trim();
+        }
+      }
+    }
+
+    if (!connectedAccountId) {
+      await admin
+        .from("user_supabase_connections")
+        .update({ status: "error", updated_at: nowIso })
+        .eq("user_id", userId);
+      return errorRedirect();
+    }
+
+    // Verify ownership & status directly with Composio before trusting callback
+    if (!mockMode) {
+      const accResp = await composioFetch(`/connected_accounts/${encodeURIComponent(connectedAccountId)}`);
+      if (!accResp.ok) {
+        await admin
+          .from("user_supabase_connections")
+          .update({ status: "error", updated_at: nowIso })
+          .eq("user_id", userId);
+        return errorRedirect();
+      }
+      const accJson = (await accResp.json().catch(() => ({}))) as Record<string, unknown>;
+      const accUserId = String(
+        accJson?.user_id ??
+          accJson?.entity_id ??
+          (accJson?.connection as Record<string, unknown> | undefined)?.user_id ??
+          "",
+      ).trim();
+      const accStatus = String(accJson?.status ?? "").trim().toUpperCase();
+      if (
+        accUserId !== entityId ||
+        ["FAILED", "EXPIRED", "REVOKED", "INACTIVE"].includes(accStatus)
+      ) {
+        await admin
+          .from("user_supabase_connections")
+          .update({ status: "error", updated_at: nowIso })
+          .eq("user_id", userId);
+        return errorRedirect();
+      }
+    }
+
+    await admin
+      .from("user_supabase_connections")
+      .update({
+        composio_entity_id: entityId,
+        composio_connected_account_id: connectedAccountId,
+        status: "connected",
+        is_mock: mockMode,
+        connected_at: nowIso,
+        updated_at: nowIso,
+      })
+      .eq("user_id", userId);
+
+    return Response.redirect(`${webBase}/build?supabase=connected`, 302);
   }
 
   // All other endpoints require authenticated user
@@ -136,13 +420,17 @@ Deno.serve(async (req: Request) => {
     let projectBackend = null;
     let migrations: unknown[] = [];
     if (projectId) {
-      const { data: backend } = await admin
-        .from("builder_project_backends")
-        .select("project_id, supabase_project_ref, supabase_project_name, supabase_url, supabase_anon_key, schema_snapshot, is_mock, updated_at")
-        .eq("project_id", projectId)
-        .eq("user_id", auth.userId)
-        .maybeSingle();
-      projectBackend = backend ?? null;
+      if (conn?.status === "connected") {
+        const { data: backend } = await admin
+          .from("builder_project_backends")
+          .select(
+            "project_id, supabase_project_ref, supabase_project_name, supabase_url, supabase_anon_key, schema_snapshot, is_mock, updated_at",
+          )
+          .eq("project_id", projectId)
+          .eq("user_id", auth.userId)
+          .maybeSingle();
+        projectBackend = backend ?? null;
+      }
 
       const { data: logs } = await admin
         .from("builder_migrations_log")
@@ -194,7 +482,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const res = await executeComposioTool(
-      "SUPABASE_LIST_PROJECTS",
+      "SUPABASE_LIST_ALL_PROJECTS",
       conn.composio_connected_account_id,
       conn.composio_entity_id,
       {},
@@ -203,11 +491,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "composio_error", message: res.error }, 502);
     }
 
-    const rawList = Array.isArray(res.data)
-      ? res.data
-      : Array.isArray((res.data as { projects?: unknown[] })?.projects)
-        ? (res.data as { projects: unknown[] }).projects
-        : [];
+    const rawList = extractArray(res.data, ["projects", "items", "data", "result", "response_data"]);
 
     const projects = rawList.map((p: Record<string, unknown>) => {
       const ref = String(p.id ?? p.ref ?? "");
@@ -239,9 +523,11 @@ Deno.serve(async (req: Request) => {
   // ── CONNECT (Initiate Composio OAuth) ──
   if (action === "connect") {
     const entityId = `openmi_${auth.userId}`;
+    const nowIso = new Date().toISOString();
+
     if (mockMode) {
       const mockAccountId = `mock_ca_${auth.userId.slice(0, 8)}`;
-      const { data: conn } = await admin
+      const { data: conn, error: mockErr } = await admin
         .from("user_supabase_connections")
         .upsert(
           {
@@ -250,13 +536,19 @@ Deno.serve(async (req: Request) => {
             composio_connected_account_id: mockAccountId,
             status: "connected",
             is_mock: true,
-            connected_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
+            oauth_state_nonce: null,
+            oauth_state_expires_at: null,
+            connected_at: nowIso,
+            updated_at: nowIso,
           },
           { onConflict: "user_id" },
         )
         .select("*")
         .single();
+
+      if (mockErr) {
+        return jsonResponse({ error: "db_error", message: mockErr.message }, 500);
+      }
 
       return jsonResponse({
         ok: true,
@@ -266,48 +558,85 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const authConfigId = (Deno.env.get("COMPOSIO_SUPABASE_AUTH_CONFIG_ID") ?? "").trim();
-    const callbackUrl = `${supabaseUrl.replace(/\/+$/, "")}/functions/v1/composio-supabase?action=callback&user_id=${encodeURIComponent(auth.userId)}`;
+    // Best-effort cleanup of any stale pending/errored Composio account so link creation starts fresh
+    const { data: existingConn } = await admin
+      .from("user_supabase_connections")
+      .select("composio_connected_account_id, status, is_mock")
+      .eq("user_id", auth.userId)
+      .maybeSingle();
 
-    const resp = await composioFetch("/connected_accounts", {
+    if (
+      existingConn?.composio_connected_account_id &&
+      existingConn.status !== "connected" &&
+      !existingConn.is_mock
+    ) {
+      await composioFetch(
+        `/connected_accounts/${encodeURIComponent(existingConn.composio_connected_account_id)}`,
+        { method: "DELETE" },
+      ).catch(() => null);
+    }
+
+    const nonce = generateNonceHex();
+    const exp = Date.now() + OAUTH_STATE_TTL_MS;
+    const state = await signOAuthState({ uid: auth.userId, nonce, exp });
+
+    const authConfigId = (Deno.env.get("COMPOSIO_SUPABASE_AUTH_CONFIG_ID") ?? "").trim();
+    const callbackUrl = `${supabaseUrl.replace(/\/+$/, "")}/functions/v1/composio-supabase?action=callback&state=${encodeURIComponent(state)}`;
+
+    const resp = await composioFetch("/connected_accounts/link", {
       method: "POST",
       body: JSON.stringify({
-        auth_config: { id: authConfigId },
-        connection: {
-          user_id: entityId,
-          callback_url: callbackUrl,
-        },
+        auth_config_id: authConfigId,
+        user_id: entityId,
+        callback_url: callbackUrl,
       }),
     });
 
-    const json = await resp.json().catch(() => ({}));
-    if (!resp.ok || !json?.redirect_url) {
+    const json = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+    const redirectUrl = typeof json?.redirect_url === "string" ? json.redirect_url : "";
+    if (!resp.ok || !redirectUrl) {
       return jsonResponse(
         {
           error: "composio_connect_failed",
-          message: json?.message || json?.error || `Failed to initiate Composio OAuth (HTTP ${resp.status}).`,
+          message: extractErrorMessage(
+            json,
+            `Failed to initiate Composio OAuth (HTTP ${resp.status}).`,
+          ),
         },
         502,
       );
     }
 
-    await admin.from("user_supabase_connections").upsert(
+    const connectedAccountId =
+      typeof json?.connected_account_id === "string"
+        ? json.connected_account_id
+        : typeof json?.id === "string"
+          ? json.id
+          : null;
+
+    const { error: upsertErr } = await admin.from("user_supabase_connections").upsert(
       {
         user_id: auth.userId,
         composio_entity_id: entityId,
-        composio_connected_account_id: json.id ?? null,
+        composio_connected_account_id: connectedAccountId,
         status: "pending",
         is_mock: false,
-        updated_at: new Date().toISOString(),
+        oauth_state_nonce: nonce,
+        oauth_state_expires_at: new Date(exp).toISOString(),
+        updated_at: nowIso,
       },
       { onConflict: "user_id" },
     );
 
+    if (upsertErr) {
+      return jsonResponse({ error: "db_error", message: upsertErr.message }, 500);
+    }
+
     return jsonResponse({
       ok: true,
       mock_mode: false,
-      redirect_url: json.redirect_url,
-      connected_account_id: json.id ?? null,
+      redirect_url: redirectUrl,
+      connected_account_id: connectedAccountId,
     });
   }
 
@@ -318,7 +647,30 @@ Deno.serve(async (req: Request) => {
     const projectName = String(body.supabase_project_name ?? projectRef).trim();
 
     if (!projectId || !projectRef) {
-      return jsonResponse({ error: "missing_fields", message: "project_id and supabase_project_ref are required." }, 400);
+      return jsonResponse(
+        { error: "missing_fields", message: "project_id and supabase_project_ref are required." },
+        400,
+      );
+    }
+    if (!/^[a-z0-9-]{3,64}$/i.test(projectRef)) {
+      return jsonResponse(
+        { error: "invalid_project_ref", message: "Invalid Supabase project reference." },
+        400,
+      );
+    }
+
+    // Enforce project ownership before reading API keys or writing backend binding
+    const { data: ownedProject, error: projErr } = await admin
+      .from("builder_projects")
+      .select("id, user_id")
+      .eq("id", projectId)
+      .maybeSingle();
+
+    if (projErr) {
+      return jsonResponse({ error: "db_error", message: projErr.message }, 500);
+    }
+    if (!ownedProject || ownedProject.user_id !== auth.userId) {
+      return jsonResponse({ error: "project_not_found", message: "Project not found." }, 404);
     }
 
     const { data: conn } = await admin
@@ -346,12 +698,30 @@ Deno.serve(async (req: Request) => {
         conn.composio_entity_id,
         { ref: projectRef },
       );
-      if (keysRes.ok && Array.isArray(keysRes.data)) {
-        const anon = (keysRes.data as Array<{ name?: string; api_key?: string }>).find(
-          (k) => k.name === "anon" || k.name === "publishable",
+      if (!keysRes.ok) {
+        return jsonResponse(
+          { error: "composio_error", message: keysRes.error || "Failed to retrieve project API keys." },
+          502,
         );
-        if (anon?.api_key) anonKey = anon.api_key;
       }
+      const keyRows = extractArray(keysRes.data, ["keys", "api_keys", "items", "data", "result", "response_data"]);
+      const anon = keyRows.find(
+        (k) => k.name === "anon" || k.name === "publishable" || k.type === "publishable",
+      );
+      const foundKey = anon?.api_key ?? anon?.key;
+      if (typeof foundKey === "string" && foundKey.trim()) {
+        anonKey = foundKey.trim();
+      }
+    }
+
+    if (!mockMode && !anonKey) {
+      return jsonResponse(
+        {
+          error: "missing_anon_key",
+          message: "Could not retrieve the Supabase project's anon/publishable key.",
+        },
+        502,
+      );
     }
 
     const { data: backend, error: bindErr } = await admin
@@ -451,7 +821,7 @@ Deno.serve(async (req: Request) => {
         ...existingSchema,
         ...lint.tablesCreated.map((t) => ({
           table: t,
-          rls_enabled: !lint.warnings.some((w) => w.includes(`"${t}"`)),
+          rls_enabled: !lint.blockedReasons.some((r) => r.includes(`"${t}"`)),
           created_at: new Date().toISOString(),
         })),
       ];
@@ -459,7 +829,8 @@ Deno.serve(async (req: Request) => {
       await admin
         .from("builder_project_backends")
         .update({ schema_snapshot: mergedSchema, updated_at: new Date().toISOString() })
-        .eq("project_id", projectId);
+        .eq("project_id", projectId)
+        .eq("user_id", auth.userId);
 
       const { data: logRow } = await admin
         .from("builder_migrations_log")
@@ -486,16 +857,17 @@ Deno.serve(async (req: Request) => {
     }
 
     const conn = backend.user_supabase_connections as {
+      status?: string;
       composio_connected_account_id?: string;
       composio_entity_id?: string;
     } | null;
 
-    if (!conn?.composio_connected_account_id || !conn?.composio_entity_id) {
+    if (conn?.status !== "connected" || !conn?.composio_connected_account_id || !conn?.composio_entity_id) {
       return jsonResponse({ error: "not_connected", message: "Composio connection expired. Please reconnect." }, 400);
     }
 
     const execRes = await executeComposioTool(
-      "SUPABASE_RUN_SQL_QUERY",
+      "SUPABASE_BETA_RUN_SQL_QUERY",
       conn.composio_connected_account_id,
       conn.composio_entity_id,
       {
@@ -528,7 +900,7 @@ Deno.serve(async (req: Request) => {
 
     // Refresh public schema snapshot
     const schemaRes = await executeComposioTool(
-      "SUPABASE_RUN_SQL_QUERY",
+      "SUPABASE_BETA_RUN_SQL_QUERY",
       conn.composio_connected_account_id,
       conn.composio_entity_id,
       {
@@ -536,12 +908,16 @@ Deno.serve(async (req: Request) => {
         query: `SELECT tablename AS table, rowsecurity AS rls_enabled FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename;`,
       },
     );
-    const schemaSnapshot = schemaRes.ok && Array.isArray(schemaRes.data) ? schemaRes.data : backend.schema_snapshot;
+    const extractedSchema = schemaRes.ok
+      ? extractArray(schemaRes.data, ["rows", "result", "data", "response_data", "items"])
+      : [];
+    const schemaSnapshot = extractedSchema.length > 0 ? extractedSchema : backend.schema_snapshot;
 
     await admin
       .from("builder_project_backends")
       .update({ schema_snapshot: schemaSnapshot, updated_at: new Date().toISOString() })
-      .eq("project_id", projectId);
+      .eq("project_id", projectId)
+      .eq("user_id", auth.userId);
 
     const { data: logRow } = await admin
       .from("builder_migrations_log")
@@ -569,14 +945,45 @@ Deno.serve(async (req: Request) => {
 
   // ── DISCONNECT ──
   if (action === "disconnect") {
+    const nowIso = new Date().toISOString();
+    const { data: existingConn } = await admin
+      .from("user_supabase_connections")
+      .select("id, composio_connected_account_id, is_mock")
+      .eq("user_id", auth.userId)
+      .maybeSingle();
+
+    if (!mockMode && existingConn && !existingConn.is_mock && existingConn.composio_connected_account_id) {
+      await composioFetch(
+        `/connected_accounts/${encodeURIComponent(existingConn.composio_connected_account_id)}`,
+        { method: "DELETE" },
+      ).catch(() => null);
+    }
+
     await admin
       .from("user_supabase_connections")
       .update({
         status: "disconnected",
         composio_connected_account_id: null,
-        updated_at: new Date().toISOString(),
+        oauth_state_nonce: null,
+        oauth_state_expires_at: null,
+        selected_project_ref: null,
+        selected_project_name: null,
+        selected_project_url: null,
+        selected_project_anon_key: null,
+        updated_at: nowIso,
       })
       .eq("user_id", auth.userId);
+
+    await admin
+      .from("builder_project_backends")
+      .delete()
+      .eq("user_id", auth.userId);
+
+    await admin
+      .from("builder_projects")
+      .update({ is_fullstack: false, updated_at: nowIso })
+      .eq("user_id", auth.userId)
+      .eq("is_fullstack", true);
 
     return jsonResponse({ ok: true });
   }

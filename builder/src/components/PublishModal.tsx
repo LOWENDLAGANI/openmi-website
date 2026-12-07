@@ -1,12 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Copy, ExternalLink, Globe, Trash2, X } from "lucide-react";
 import {
   checkSlugAvailability,
+  fetchPublishConfig,
   publishProjectSite,
   unpublishProjectSite,
 } from "../lib/builderApi";
 import { normalizeSlug, validateSlug } from "../lib/sqlLinter";
-import type { BuilderProject, PublishedSite } from "../lib/types";
+import {
+  removeTurnstileWidget,
+  renderTurnstileWidget,
+  resetTurnstileWidget,
+} from "../lib/turnstile";
+import type { BuilderProject, PublishedSite, ThemeMode } from "../lib/types";
 
 interface PublishModalProps {
   open: boolean;
@@ -15,6 +21,7 @@ interface PublishModalProps {
   project: BuilderProject;
   publishedSite: PublishedSite | null;
   onPublished: (site: PublishedSite | null) => void;
+  theme?: ThemeMode;
 }
 
 export function PublishModal({
@@ -24,6 +31,7 @@ export function PublishModal({
   project,
   publishedSite,
   onPublished,
+  theme = "dark",
 }: PublishModalProps) {
   const [slug, setSlug] = useState(
     publishedSite?.slug || normalizeSlug(project.title) || `app-${project.id.slice(0, 6)}`,
@@ -41,13 +49,74 @@ export function PublishModal({
   );
   const [copied, setCopied] = useState(false);
 
+  const [captchaRequired, setCaptchaRequired] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const turnstileBoxRef = useRef<HTMLDivElement>(null);
+  const turnstileWidgetIdRef = useRef<string | null>(null);
+
   useEffect(() => {
     if (!open) return;
     setSlug(publishedSite?.slug || normalizeSlug(project.title) || `app-${project.id.slice(0, 6)}`);
     setRemixEnabled(publishedSite?.remix_enabled ?? true);
     setLiveUrl(publishedSite?.is_published ? `https://${publishedSite.slug}.openmi.space` : "");
     setError("");
+    setTurnstileToken("");
   }, [open, project.id, project.title, publishedSite]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(ev: KeyboardEvent) {
+      if (ev.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open) {
+      removeTurnstileWidget(turnstileWidgetIdRef.current);
+      turnstileWidgetIdRef.current = null;
+      setCaptchaRequired(false);
+      setTurnstileToken("");
+      return;
+    }
+
+    let cancelled = false;
+    fetchPublishConfig()
+      .then(async (cfg) => {
+        if (cancelled) return;
+        const required = Boolean(cfg.captcha_enabled);
+        setCaptchaRequired(required);
+        if (required && turnstileBoxRef.current) {
+          const widgetId = await renderTurnstileWidget(turnstileBoxRef.current, {
+            theme: theme === "light" ? "light" : "dark",
+            onToken: (tok) => {
+              if (!cancelled) setTurnstileToken(tok);
+            },
+            onExpire: () => {
+              if (!cancelled) setTurnstileToken("");
+            },
+            onError: () => {
+              if (!cancelled) setTurnstileToken("");
+            },
+          });
+          if (!cancelled) {
+            turnstileWidgetIdRef.current = widgetId;
+          } else {
+            removeTurnstileWidget(widgetId);
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setCaptchaRequired(false);
+      });
+
+    return () => {
+      cancelled = true;
+      removeTurnstileWidget(turnstileWidgetIdRef.current);
+      turnstileWidgetIdRef.current = null;
+    };
+  }, [open, theme]);
 
   useEffect(() => {
     if (!open) return;
@@ -87,6 +156,11 @@ export function PublishModal({
       setError(v.error || "Invalid subdomain.");
       return;
     }
+    if (captchaRequired && !turnstileToken) {
+      setError("Please complete the Cloudflare verification check.");
+      return;
+    }
+
     setBusy(true);
     try {
       const res = await publishProjectSite(accessToken, {
@@ -95,6 +169,7 @@ export function PublishModal({
         title: project.title,
         files: project.files,
         remix_enabled: remixEnabled,
+        turnstile_token: turnstileToken || undefined,
       });
       setLiveUrl(res.url);
       onPublished({
@@ -106,6 +181,10 @@ export function PublishModal({
       setError(err instanceof Error ? err.message : "Failed to publish site.");
     } finally {
       setBusy(false);
+      if (captchaRequired) {
+        setTurnstileToken("");
+        resetTurnstileWidget(turnstileWidgetIdRef.current);
+      }
     }
   }
 
@@ -199,6 +278,12 @@ export function PublishModal({
           </div>
         </label>
 
+        {captchaRequired && (
+          <div style={{ marginTop: 14 }}>
+            <div ref={turnstileBoxRef} />
+          </div>
+        )}
+
         {error && (
           <div className="sql-err" style={{ marginTop: 12 }}>
             {error}
@@ -214,33 +299,46 @@ export function PublishModal({
               background: "var(--ok-soft)",
               border: "1px solid var(--ok)",
               display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
+              flexDirection: "column",
               gap: 8,
             }}
           >
-            <a
-              href={liveUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+            <div
               style={{
-                color: "var(--ok)",
-                fontWeight: 700,
-                fontSize: 13,
-                display: "inline-flex",
+                display: "flex",
+                justifyContent: "space-between",
                 alignItems: "center",
-                gap: 5,
-                textDecoration: "none",
+                gap: 8,
               }}
             >
-              <Globe size={14} />
-              {liveUrl}
-              <ExternalLink size={12} />
-            </a>
-            <button type="button" className="btn btn-sm" onClick={copyUrl}>
-              {copied ? <Check size={13} /> : <Copy size={13} />}
-              {copied ? "Copied" : "Copy"}
-            </button>
+              <a
+                href={liveUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  color: "var(--ok)",
+                  fontWeight: 700,
+                  fontSize: 13,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  textDecoration: "none",
+                }}
+              >
+                <Globe size={14} />
+                {liveUrl}
+                <ExternalLink size={12} />
+              </a>
+              <button type="button" className="btn btn-sm" onClick={copyUrl}>
+                {copied ? <Check size={13} /> : <Copy size={13} />}
+                {copied ? "Copied" : "Copy"}
+              </button>
+            </div>
+            {publishedSite?.is_published && (
+              <div style={{ fontSize: 11.5, color: "var(--ink-2)" }}>
+                {publishedSite.views_count ?? 0} views · {publishedSite.remix_count ?? 0} remixes
+              </div>
+            )}
           </div>
         )}
 
@@ -258,7 +356,7 @@ export function PublishModal({
             type="button"
             className="btn btn-pink"
             onClick={handlePublish}
-            disabled={busy || !availability.available}
+            disabled={busy || !availability.available || (captchaRequired && !turnstileToken)}
           >
             <Globe size={14} />
             {busy ? "Publishing…" : publishedSite?.is_published ? "Update Live Site" : "Publish Live"}

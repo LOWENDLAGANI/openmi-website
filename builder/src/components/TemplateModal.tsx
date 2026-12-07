@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { X } from "lucide-react";
 import { STARTER_TEMPLATES, type StarterTemplate } from "../lib/templates";
 
@@ -8,6 +9,15 @@ interface TemplateModalProps {
 }
 
 export function TemplateModal({ open, onClose, onSelect }: TemplateModalProps) {
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(ev: KeyboardEvent) {
+      if (ev.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   return (

@@ -1,0 +1,44 @@
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { extname, join, resolve } from "node:path";
+
+const rootDir = resolve(import.meta.dirname, "..");
+const distDir = join(rootDir, "dist");
+
+const ALLOWED_EXTENSIONS = new Set([
+  ".html",
+  ".css",
+  ".js",
+  ".svg",
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".webp",
+  ".ico",
+  ".txt",
+  ".xml",
+]);
+
+rmSync(distDir, { recursive: true, force: true });
+mkdirSync(distDir, { recursive: true });
+
+for (const entry of readdirSync(rootDir)) {
+  const fullPath = join(rootDir, entry);
+  const stat = statSync(fullPath);
+  if (stat.isFile() && ALLOWED_EXTENSIONS.has(extname(entry).toLowerCase())) {
+    cpSync(fullPath, join(distDir, entry));
+  }
+}
+
+const featuresDir = join(rootDir, "features");
+if (existsSync(featuresDir)) {
+  cpSync(featuresDir, join(distDir, "features"), { recursive: true });
+}
+
+const buildDir = join(rootDir, "build");
+if (!existsSync(buildDir)) {
+  console.error("Missing build/ directory. Run builder Vite build before assembling dist/.");
+  process.exit(1);
+}
+cpSync(buildDir, join(distDir, "build"), { recursive: true });
+
+console.log("Assembled clean Vercel output in dist/");

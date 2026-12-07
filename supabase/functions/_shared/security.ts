@@ -16,6 +16,7 @@ export const RESERVED_SLUGS = new Set([
 
 export const MAX_BUNDLE_BYTES = 2 * 1024 * 1024; // 2 MB
 export const MAX_FILE_COUNT = 30;
+export const MAX_SQL_BYTES = 64_000;
 
 export function normalizeSlug(raw: string): string {
   return String(raw ?? "")
@@ -127,17 +128,113 @@ export interface SqlLintResult {
   tablesCreated: string[];
 }
 
+export function stripSqlComments(sql: string): string {
+  let out = "";
+  let i = 0;
+  const len = sql.length;
+
+  while (i < len) {
+    const ch = sql[i];
+    const next = i + 1 < len ? sql[i + 1] : "";
+
+    // Preserve single-quoted SQL string literals
+    if (ch === "'") {
+      out += ch;
+      i += 1;
+      while (i < len) {
+        const sc = sql[i];
+        out += sc;
+        i += 1;
+        if (sc === "'") {
+          if (i < len && sql[i] === "'") {
+            out += sql[i];
+            i += 1;
+          } else {
+            break;
+          }
+        }
+      }
+      continue;
+    }
+
+    // Preserve double-quoted SQL identifiers
+    if (ch === '"') {
+      out += ch;
+      i += 1;
+      while (i < len) {
+        const dc = sql[i];
+        out += dc;
+        i += 1;
+        if (dc === '"') {
+          if (i < len && sql[i] === '"') {
+            out += sql[i];
+            i += 1;
+          } else {
+            break;
+          }
+        }
+      }
+      continue;
+    }
+
+    // Strip -- line comments (replace with space to avoid token gluing)
+    if (ch === "-" && next === "-") {
+      out += " ";
+      i += 2;
+      while (i < len && sql[i] !== "\n" && sql[i] !== "\r") {
+        i += 1;
+      }
+      continue;
+    }
+
+    // Strip /* ... */ block comments (supports nested Postgres block comments)
+    if (ch === "/" && next === "*") {
+      out += " ";
+      i += 2;
+      let depth = 1;
+      while (i < len && depth > 0) {
+        if (sql[i] === "/" && i + 1 < len && sql[i + 1] === "*") {
+          depth += 1;
+          i += 2;
+        } else if (sql[i] === "*" && i + 1 < len && sql[i + 1] === "/") {
+          depth -= 1;
+          i += 2;
+        } else {
+          i += 1;
+        }
+      }
+      continue;
+    }
+
+    out += ch;
+    i += 1;
+  }
+
+  return out;
+}
+
 const BLOCKED_SQL_PATTERNS: Array<{ pattern: RegExp; reason: string }> = [
-  { pattern: /\bDROP\s+SCHEMA\b/i, reason: "DROP SCHEMA is blocked for safety." },
-  { pattern: /\bALTER\s+ROLE\b|\bDROP\s+ROLE\b|\bCREATE\s+ROLE\b/i, reason: "Role manipulation is blocked." },
-  { pattern: /\b(pg_catalog|pg_authid|pg_shadow)\b/i, reason: "System catalog modifications are blocked." },
-  { pattern: /\bTRUNCATE\s+(TABLE\s+)?auth\./i, reason: "Truncating auth schema tables is blocked." },
-  { pattern: /\bDROP\s+TABLE\s+(IF\s+EXISTS\s+)?auth\./i, reason: "Dropping auth schema tables is blocked." },
-  { pattern: /\bDELETE\s+FROM\s+auth\.users\b/i, reason: "Bulk deleting auth.users is blocked." },
+  { pattern: /\bDROP\s+(?:SCHEMA|DATABASE)\b/i, reason: "DROP SCHEMA and DROP DATABASE are blocked for safety." },
+  { pattern: /\b(?:ALTER|DROP|CREATE)\s+(?:ROLE|USER)\b/i, reason: "Role and user manipulation is blocked." },
+  { pattern: /\b(pg_catalog|pg_authid|pg_shadow|pg_roles)\b/i, reason: "System catalog modifications are blocked." },
+  { pattern: /\bTRUNCATE\b/i, reason: "TRUNCATE is blocked for safety." },
+  { pattern: /\bDROP\s+TABLE\b/i, reason: "DROP TABLE is blocked for safety." },
+  { pattern: /\bDELETE\s+FROM\b/i, reason: "DELETE statements are blocked in migrations." },
+  { pattern: /(?:^|;)\s*UPDATE\s+(?!SET\b)/i, reason: "Data UPDATE statements are blocked in migrations." },
+  { pattern: /(?:^|;)\s*(?:GRANT|REVOKE)\b/i, reason: "GRANT and REVOKE privilege changes are blocked." },
+  { pattern: /\bSECURITY\s+DEFINER\b/i, reason: "SECURITY DEFINER functions are blocked for safety." },
+  { pattern: /\b(?:DISABLE|NO\s+FORCE)\s+ROW\s+LEVEL\s+SECURITY\b/i, reason: "Disabling Row-Level Security is blocked." },
+  { pattern: /\bDROP\s+POLICY\b/i, reason: "Dropping RLS policies is blocked for safety." },
+  {
+    pattern:
+      /\b(?:INSERT\s+INTO|ALTER\s+TABLE|CREATE\s+(?:TABLE|POLICY|TRIGGER|FUNCTION|INDEX)|DROP\s+\w+)\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?(?:auth|storage|vault|realtime)\./i,
+    reason: "Modifying internal auth, storage, vault, or realtime schemas is blocked.",
+  },
 ];
 
 export function lintSqlMigration(sql: string): SqlLintResult {
-  const trimmed = String(sql ?? "").trim();
+  const raw = String(sql ?? "");
+  const trimmed = raw.trim();
   const blockedReasons: string[] = [];
   const warnings: string[] = [];
   const tablesCreated: string[] = [];
@@ -145,39 +242,57 @@ export function lintSqlMigration(sql: string): SqlLintResult {
   if (!trimmed) {
     return { ok: false, blockedReasons: ["SQL migration is empty."], warnings, tablesCreated };
   }
-  if (trimmed.length > 64_000) {
+  if (new TextEncoder().encode(trimmed).length > MAX_SQL_BYTES) {
     blockedReasons.push("SQL migration exceeds 64 KB limit.");
   }
 
+  const sanitized = stripSqlComments(trimmed);
+  if (!sanitized.trim()) {
+    return { ok: false, blockedReasons: ["SQL migration is empty."], warnings, tablesCreated };
+  }
+
   for (const rule of BLOCKED_SQL_PATTERNS) {
-    if (rule.pattern.test(trimmed)) {
+    if (rule.pattern.test(sanitized)) {
       blockedReasons.push(rule.reason);
     }
   }
 
-  // Extract created public tables and verify RLS + policies
-  const createTableRegex = /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:public\.)?"?([a-zA-Z_][a-zA-Z0-9_]*)"?/gi;
+  // Extract created public tables and enforce RLS + policies
+  const createTableRegex =
+    /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:public\.)?"?([a-zA-Z_][a-zA-Z0-9_]*)"?/gi;
   let match: RegExpExecArray | null;
-  while ((match = createTableRegex.exec(trimmed)) !== null) {
+  while ((match = createTableRegex.exec(sanitized)) !== null) {
     const tableName = match[1];
     tablesCreated.push(tableName);
 
+    const escapedTable = tableName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const rlsRegex = new RegExp(
-      `ALTER\\s+TABLE\\s+(?:ONLY\\s+)?(?:public\\.)?"?${tableName}"?\\s+ENABLE\\s+ROW\\s+LEVEL\\s+SECURITY`,
+      `ALTER\\s+TABLE\\s+(?:ONLY\\s+)?(?:public\\.)?"?${escapedTable}"?\\s+ENABLE\\s+ROW\\s+LEVEL\\s+SECURITY`,
       "i",
     );
-    if (!rlsRegex.test(trimmed)) {
-      warnings.push(
-        `Table "${tableName}" does not enable Row-Level Security (ALTER TABLE public.${tableName} ENABLE ROW LEVEL SECURITY).`,
+    if (!rlsRegex.test(sanitized)) {
+      blockedReasons.push(
+        `Table "${tableName}" must enable Row-Level Security (ALTER TABLE public.${tableName} ENABLE ROW LEVEL SECURITY).`,
       );
     }
 
     const policyRegex = new RegExp(
-      `CREATE\\s+POLICY\\s+[\\s\\S]+?\\bON\\s+(?:public\\.)?"?${tableName}"?`,
+      `CREATE\\s+POLICY\\s+[\\s\\S]+?\\bON\\s+(?:public\\.)?"?${escapedTable}"?`,
       "i",
     );
-    if (!policyRegex.test(trimmed)) {
-      warnings.push(`Table "${tableName}" has no CREATE POLICY rule in this migration.`);
+    if (!policyRegex.test(sanitized)) {
+      blockedReasons.push(`Table "${tableName}" must define at least one CREATE POLICY rule.`);
+    }
+  }
+
+  // Advisory check for overly permissive write/all policies
+  const policyStmts = sanitized.match(/CREATE\s+POLICY\s+[\s\S]+?(?=;|$)/gi) ?? [];
+  for (const stmt of policyStmts) {
+    const isSelectOnly = /\bFOR\s+SELECT\b/i.test(stmt);
+    if (!isSelectOnly && /\b(?:USING|WITH\s+CHECK)\s*\(\s*true\s*\)/i.test(stmt)) {
+      warnings.push(
+        "A write/ALL RLS policy uses USING (true) or WITH CHECK (true), which grants unrestricted write access.",
+      );
     }
   }
 

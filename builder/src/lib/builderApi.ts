@@ -13,6 +13,55 @@ import type {
   SupabaseProjectOption,
 } from "./types";
 
+export function extractApiError(payload: unknown, fallback: string): string {
+  if (typeof payload === "string" && payload.trim()) {
+    return payload.trim();
+  }
+  if (!payload || typeof payload !== "object") {
+    return fallback;
+  }
+
+  const obj = payload as Record<string, unknown>;
+
+  if (typeof obj.message === "string" && obj.message.trim()) {
+    const fix =
+      typeof obj.suggested_fix === "string" && obj.suggested_fix.trim()
+        ? ` (${obj.suggested_fix.trim()})`
+        : "";
+    return `${obj.message.trim()}${fix}`;
+  }
+  if (obj.message && typeof obj.message === "object") {
+    const nested = extractApiError(obj.message, "");
+    if (nested) return nested;
+  }
+
+  if (typeof obj.error === "string" && obj.error.trim()) {
+    return obj.error.trim();
+  }
+  if (obj.error && typeof obj.error === "object") {
+    const nested = extractApiError(obj.error, "");
+    if (nested) return nested;
+  }
+
+  if (typeof obj.detail === "string" && obj.detail.trim()) {
+    return obj.detail.trim();
+  }
+  if (obj.detail && typeof obj.detail === "object") {
+    const nested = extractApiError(obj.detail, "");
+    if (nested) return nested;
+  }
+
+  try {
+    const serialized = JSON.stringify(payload);
+    if (serialized && serialized !== "{}" && serialized !== "[]") {
+      return serialized.slice(0, 300);
+    }
+  } catch {
+    // ignore
+  }
+  return fallback;
+}
+
 export interface StreamBuilderChatOptions {
   accessToken: string;
   projectId: string;
@@ -60,7 +109,7 @@ export async function streamBuilderChat(opts: StreamBuilderChatOptions): Promise
 
   if (!resp.ok || !resp.body) {
     const errJson = await resp.json().catch(() => ({}));
-    throw new Error(errJson?.message || errJson?.error || `Generation failed (HTTP ${resp.status})`);
+    throw new Error(extractApiError(errJson, `Generation failed (HTTP ${resp.status})`));
   }
 
   const reader = resp.body.getReader();
@@ -69,38 +118,51 @@ export async function streamBuilderChat(opts: StreamBuilderChatOptions): Promise
   let filesUpdated = 0;
   let sqlProposals = 0;
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
 
-    for (const raw of lines) {
-      const line = raw.trim();
-      if (!line.startsWith("data:")) continue;
-      const dataStr = line.slice(5).trim();
-      if (!dataStr) continue;
-      let ev: Record<string, unknown>;
-      try {
-        ev = JSON.parse(dataStr);
-      } catch {
-        continue;
-      }
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (!line.startsWith("data:")) continue;
+        const dataStr = line.slice(5).trim();
+        if (!dataStr) continue;
+        let ev: Record<string, unknown>;
+        try {
+          ev = JSON.parse(dataStr);
+        } catch {
+          continue;
+        }
 
-      if (ev.type === "status" && typeof ev.message === "string") {
-        opts.onStatus?.(ev.message);
-      } else if (ev.type === "text_delta" && typeof ev.text === "string") {
-        opts.onTextDelta?.(ev.text);
-      } else if (ev.type === "file_update" && typeof ev.path === "string" && typeof ev.content === "string") {
-        filesUpdated += 1;
-        opts.onFileUpdate?.(ev.path, ev.content);
-      } else if (ev.type === "sql_proposal" && typeof ev.sql === "string") {
-        sqlProposals += 1;
-        opts.onSqlProposal?.(String(ev.title ?? "Database Migration"), ev.sql);
-      } else if (ev.type === "error") {
-        throw new Error(String(ev.message ?? ev.code ?? "Generation error"));
+        if (ev.type === "status" && typeof ev.message === "string") {
+          opts.onStatus?.(ev.message);
+        } else if (ev.type === "text_delta" && typeof ev.text === "string") {
+          opts.onTextDelta?.(ev.text);
+        } else if (ev.type === "file_update" && typeof ev.path === "string" && typeof ev.content === "string") {
+          filesUpdated += 1;
+          opts.onFileUpdate?.(ev.path, ev.content);
+        } else if (ev.type === "sql_proposal" && typeof ev.sql === "string") {
+          sqlProposals += 1;
+          opts.onSqlProposal?.(String(ev.title ?? "Database Migration"), ev.sql);
+        } else if (ev.type === "error") {
+          throw new Error(extractApiError(ev, String(ev.code ?? "Generation error")));
+        }
       }
+    }
+  } finally {
+    try {
+      await reader.cancel();
+    } catch {
+      // ignore
+    }
+    try {
+      reader.releaseLock();
+    } catch {
+      // ignore
     }
   }
 
@@ -114,7 +176,7 @@ export async function fetchCreditsStatus(accessToken: string): Promise<CreditsSt
   if (!resp.ok) {
     return { tier: "free", is_paid: false, is_ultra: false, quota_remaining: 0 };
   }
-  const c = await resp.json();
+  const c = await resp.json().catch(() => ({}));
   const isUltra = Boolean(c.is_ultra);
   const isPaid = isUltra || Boolean(c.is_paid);
   const passRem = Number(c.pass_quota_remaining ?? Math.max(0, (c.daily_quota_limit ?? 0) - (c.daily_quota_used ?? 0)));
@@ -125,8 +187,19 @@ export async function fetchCreditsStatus(accessToken: string): Promise<CreditsSt
     is_ultra: isUltra,
     paid_until: c.paid_until ?? null,
     ultra_until: c.ultra_until ?? null,
-    quota_remaining: Math.max(0, passRem + wallet),
+    quota_remaining: Math.max(0, (isPaid ? passRem : 0) + wallet),
   };
+}
+
+export async function fetchPublishConfig(): Promise<{ captcha_enabled: boolean }> {
+  try {
+    const resp = await fetch(`${BUILDER_PUBLISH_ENDPOINT}?action=config`, { cache: "no-store" });
+    if (!resp.ok) return { captcha_enabled: false };
+    const json = await resp.json().catch(() => ({}));
+    return { captcha_enabled: Boolean(json?.captcha_enabled) };
+  } catch {
+    return { captcha_enabled: false };
+  }
 }
 
 export async function checkSlugAvailability(slug: string, projectId?: string): Promise<{
@@ -138,7 +211,11 @@ export async function checkSlugAvailability(slug: string, projectId?: string): P
   const params = new URLSearchParams({ action: "check-slug", slug });
   if (projectId) params.set("project_id", projectId);
   const resp = await fetch(`${BUILDER_PUBLISH_ENDPOINT}?${params.toString()}`);
-  return resp.json();
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(extractApiError(json, "Could not check slug availability"));
+  }
+  return json;
 }
 
 export async function publishProjectSite(
@@ -149,6 +226,7 @@ export async function publishProjectSite(
     title: string;
     files: ProjectFiles;
     remix_enabled: boolean;
+    turnstile_token?: string;
   },
 ): Promise<{ ok: boolean; site: PublishedSite; url: string; warnings?: string[] }> {
   const resp = await fetch(BUILDER_PUBLISH_ENDPOINT, {
@@ -159,8 +237,8 @@ export async function publishProjectSite(
     },
     body: JSON.stringify({ action: "publish", ...payload }),
   });
-  const json = await resp.json();
-  if (!resp.ok) throw new Error(json?.message || json?.error || "Publish failed");
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(extractApiError(json, "Publish failed"));
   return json;
 }
 
@@ -173,8 +251,8 @@ export async function unpublishProjectSite(accessToken: string, projectId: strin
     },
     body: JSON.stringify({ action: "unpublish", project_id: projectId }),
   });
-  const json = await resp.json();
-  if (!resp.ok) throw new Error(json?.message || json?.error || "Unpublish failed");
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(extractApiError(json, "Unpublish failed"));
 }
 
 export async function remixPublishedSite(
@@ -189,8 +267,8 @@ export async function remixPublishedSite(
     },
     body: JSON.stringify({ action: "remix", slug }),
   });
-  const json = await resp.json();
-  if (!resp.ok) throw new Error(json?.message || json?.error || "Remix failed");
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(extractApiError(json, "Remix failed"));
   return json;
 }
 
@@ -203,8 +281,8 @@ export async function fetchComposioStatus(
   const resp = await fetch(`${COMPOSIO_SUPABASE_ENDPOINT}?${params.toString()}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
-  const json = await resp.json();
-  if (!resp.ok) throw new Error(json?.message || json?.error || "Failed to load database status");
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(extractApiError(json, "Failed to load database status"));
   return json;
 }
 
@@ -222,8 +300,8 @@ export async function initiateComposioConnect(accessToken: string): Promise<{
     },
     body: JSON.stringify({ action: "connect" }),
   });
-  const json = await resp.json();
-  if (!resp.ok) throw new Error(json?.message || json?.error || "Failed to connect Supabase");
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(extractApiError(json, "Failed to connect Supabase"));
   return json;
 }
 
@@ -234,8 +312,8 @@ export async function fetchUserSupabaseProjects(accessToken: string): Promise<{
   const resp = await fetch(`${COMPOSIO_SUPABASE_ENDPOINT}?action=projects`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
-  const json = await resp.json();
-  if (!resp.ok) throw new Error(json?.message || json?.error || "Failed to list Supabase projects");
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(extractApiError(json, "Failed to list Supabase projects"));
   return json;
 }
 
@@ -256,8 +334,8 @@ export async function bindSupabaseProject(
     },
     body: JSON.stringify({ action: "bind-project", ...payload }),
   });
-  const json = await resp.json();
-  if (!resp.ok) throw new Error(json?.message || json?.error || "Failed to bind Supabase project");
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(extractApiError(json, "Failed to bind Supabase project"));
   return json;
 }
 
@@ -280,8 +358,8 @@ export async function executeSqlMigration(
     },
     body: JSON.stringify({ action: "execute-sql", project_id: projectId, sql }),
   });
-  const json = await resp.json();
-  if (!resp.ok) throw new Error(json?.message || json?.error || "SQL migration failed");
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(extractApiError(json, "SQL migration failed"));
   return json;
 }
 
@@ -294,6 +372,6 @@ export async function disconnectComposioSupabase(accessToken: string): Promise<v
     },
     body: JSON.stringify({ action: "disconnect" }),
   });
-  const json = await resp.json();
-  if (!resp.ok) throw new Error(json?.message || json?.error || "Disconnect failed");
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(extractApiError(json, "Disconnect failed"));
 }

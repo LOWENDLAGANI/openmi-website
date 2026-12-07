@@ -17,6 +17,9 @@ import { ProjectSidebar } from "./ProjectSidebar";
 interface HomeViewProps {
   userEmail: string;
   projects: BuilderProject[];
+  publishedProjectIds: Set<string>;
+  filter: "home" | "all" | "published";
+  onFilterChange: (f: "home" | "all" | "published") => void;
   credits: CreditsStatus | null;
   theme: ThemeMode;
   onThemeChange: (t: ThemeMode) => void;
@@ -24,6 +27,7 @@ interface HomeViewProps {
   onOpenProject: (id: string) => void;
   onCreateEmptyProject: () => void;
   onOpenTemplates: () => void;
+  onSignOut: () => void;
 }
 
 const PROJECT_TYPES = [
@@ -36,6 +40,9 @@ const PROJECT_TYPES = [
 export function HomeView({
   userEmail,
   projects,
+  publishedProjectIds,
+  filter,
+  onFilterChange,
   credits,
   theme,
   onThemeChange,
@@ -43,12 +50,26 @@ export function HomeView({
   onOpenProject,
   onCreateEmptyProject,
   onOpenTemplates,
+  onSignOut,
 }: HomeViewProps) {
   const [prompt, setPrompt] = useState("");
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [filter, setFilter] = useState<"home" | "all" | "published">("home");
+
+  const filteredProjects =
+    filter === "published"
+      ? projects.filter((p) => publishedProjectIds.has(p.id))
+      : filter === "home"
+        ? projects.slice(0, 6)
+        : projects;
+
+  const sectionTitle =
+    filter === "all"
+      ? "All Projects"
+      : filter === "published"
+        ? "Published Sites"
+        : "Your Projects";
 
   function handleSend() {
     const trimmed = prompt.trim();
@@ -65,11 +86,13 @@ export function HomeView({
         projects={projects}
         activeProjectId=""
         activeFilter={filter}
-        onSelectFilter={setFilter}
+        onSelectFilter={onFilterChange}
+        publishedProjectIds={publishedProjectIds}
         onOpenProject={onOpenProject}
         onCreateEmptyProject={onCreateEmptyProject}
         onOpenTemplates={onOpenTemplates}
-        onGoHome={() => setFilter("home")}
+        onGoHome={() => onFilterChange("home")}
+        onSignOut={onSignOut}
         theme={theme}
         onThemeChange={onThemeChange}
         credits={credits}
@@ -84,11 +107,13 @@ export function HomeView({
             projects={projects}
             activeProjectId=""
             activeFilter={filter}
-            onSelectFilter={setFilter}
+            onSelectFilter={onFilterChange}
+            publishedProjectIds={publishedProjectIds}
             onOpenProject={onOpenProject}
             onCreateEmptyProject={onCreateEmptyProject}
             onOpenTemplates={onOpenTemplates}
-            onGoHome={() => setFilter("home")}
+            onGoHome={() => onFilterChange("home")}
+            onSignOut={onSignOut}
             theme={theme}
             onThemeChange={onThemeChange}
             credits={credits}
@@ -126,107 +151,132 @@ export function HomeView({
           </div>
         </header>
 
-        <section className="home-hero">
-          <h1>What will you build today?</h1>
-          <p className="home-hero-sub">
-            Create live apps &amp; websites by chatting with AI, then publish straight to{" "}
-            <code style={{ fontFamily: "JetBrains Mono, monospace", fontSize: 13 }}>
-              *.openmi.space
-            </code>
-            .
-          </p>
+        {filter === "home" && (
+          <section className="home-hero">
+            <h1>What will you build today?</h1>
+            <p className="home-hero-sub">
+              Create live apps &amp; websites by chatting with AI, then publish straight to{" "}
+              <code style={{ fontFamily: "JetBrains Mono, monospace", fontSize: 13 }}>
+                *.openmi.space
+              </code>
+              .
+            </p>
 
-          <div className="hero-composer">
-            <textarea
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSend();
-                }
-              }}
-              placeholder="Describe what you want to build..."
-              autoFocus
-            />
+            <div className="hero-composer">
+              <textarea
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSend();
+                  }
+                }}
+                placeholder="Describe what you want to build..."
+                autoFocus
+              />
 
-            <div className="hero-composer-foot">
-              <div className="hero-composer-left">
+              <div className="hero-composer-foot">
+                <div className="hero-composer-left">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    onClick={onOpenTemplates}
+                    title="Start from a starter template"
+                  >
+                    <LayoutGrid size={14} />
+                    Templates
+                  </button>
+
+                  {selectedType && (
+                    <span className="type-chip-active">
+                      {selectedType}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedType(null)}
+                        aria-label={`Remove ${selectedType}`}
+                      >
+                        <X size={12} />
+                      </button>
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  className="send-circle"
+                  onClick={handleSend}
+                  disabled={!prompt.trim()}
+                  title="Start building"
+                  aria-label="Start building"
+                >
+                  <ArrowUp size={17} />
+                </button>
+              </div>
+            </div>
+
+            <div className="home-type-row">
+              {PROJECT_TYPES.map((t) => {
+                const Icon = t.icon;
+                const active = selectedType === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`home-type-card ${active ? "active" : ""}`}
+                    onClick={() => setSelectedType(active ? null : t.id)}
+                  >
+                    <Icon size={18} />
+                    <span>{t.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="home-alt-row">
+              <span>or start with</span>
+              <button type="button" className="btn btn-sm" onClick={onCreateEmptyProject}>
+                Empty Project
+              </button>
+              <button type="button" className="btn btn-sm" onClick={onOpenTemplates}>
+                Starter Template
+              </button>
+            </div>
+          </section>
+        )}
+
+        <section
+          className="home-projects-wrap"
+          style={filter !== "home" ? { marginTop: 28 } : undefined}
+        >
+          <div className="home-projects-head">
+            <h2>{sectionTitle}</h2>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <span style={{ fontSize: 12, color: "var(--muted)" }}>
+                {filteredProjects.length} {filteredProjects.length === 1 ? "project" : "projects"}
+              </span>
+              {filter === "home" && projects.length > 6 && (
                 <button
                   type="button"
                   className="btn btn-sm btn-ghost"
-                  onClick={onOpenTemplates}
-                  title="Start from a starter template"
+                  onClick={() => onFilterChange("all")}
                 >
-                  <LayoutGrid size={14} />
-                  Templates
+                  View all
                 </button>
-
-                {selectedType && (
-                  <span className="type-chip-active">
-                    {selectedType}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedType(null)}
-                      aria-label={`Remove ${selectedType}`}
-                    >
-                      <X size={12} />
-                    </button>
-                  </span>
-                )}
-              </div>
-
-              <button
-                type="button"
-                className="send-circle"
-                onClick={handleSend}
-                disabled={!prompt.trim()}
-                title="Start building"
-                aria-label="Start building"
-              >
-                <ArrowUp size={17} />
-              </button>
+              )}
+              {filter !== "home" && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => onFilterChange("home")}
+                >
+                  New Prompt
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="home-type-row">
-            {PROJECT_TYPES.map((t) => {
-              const Icon = t.icon;
-              const active = selectedType === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  className={`home-type-card ${active ? "active" : ""}`}
-                  onClick={() => setSelectedType(active ? null : t.id)}
-                >
-                  <Icon size={18} />
-                  <span>{t.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="home-alt-row">
-            <span>or start with</span>
-            <button type="button" className="btn btn-sm" onClick={onCreateEmptyProject}>
-              Empty Project
-            </button>
-            <button type="button" className="btn btn-sm" onClick={onOpenTemplates}>
-              Starter Template
-            </button>
-          </div>
-        </section>
-
-        <section className="home-projects-wrap">
-          <div className="home-projects-head">
-            <h2>{filter === "all" ? "All Projects" : "Your Projects"}</h2>
-            <span style={{ fontSize: 12, color: "var(--muted)" }}>
-              {projects.length} {projects.length === 1 ? "project" : "projects"}
-            </span>
-          </div>
-
-          {projects.length === 0 ? (
+          {filteredProjects.length === 0 ? (
             <div
               className="empty-state"
               style={{
@@ -236,17 +286,20 @@ export function HomeView({
               }}
             >
               <div className="empty-state-icon">
-                <FolderOpen size={20} />
+                {filter === "published" ? <Globe size={20} /> : <FolderOpen size={20} />}
               </div>
-              <h3>No projects yet</h3>
+              <h3>{filter === "published" ? "No published sites yet" : "No projects yet"}</h3>
               <p>
-                Your workspace is empty. Enter a prompt above to generate your first app, or open an empty project.
+                {filter === "published"
+                  ? "Open any project and click Publish to launch it at *.openmi.space."
+                  : "Your workspace is empty. Enter a prompt above to generate your first app, or open an empty project."}
               </p>
             </div>
           ) : (
             <div className="projects-grid">
-              {projects.map((p) => {
+              {filteredProjects.map((p) => {
                 const fileCount = Object.keys(p.files || {}).length;
+                const isLive = publishedProjectIds.has(p.id);
                 return (
                   <button
                     key={p.id}
@@ -254,7 +307,30 @@ export function HomeView({
                     className="project-card"
                     onClick={() => onOpenProject(p.id)}
                   >
-                    <div className="project-card-title">{p.title}</div>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 8,
+                      }}
+                    >
+                      <div className="project-card-title">{p.title}</div>
+                      {(isLive || p.is_fullstack) && (
+                        <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
+                          {isLive && (
+                            <span className="pill-badge live" style={{ padding: "2px 7px", fontSize: 10 }}>
+                              Live
+                            </span>
+                          )}
+                          {p.is_fullstack && (
+                            <span className="pill-badge paid" style={{ padding: "2px 7px", fontSize: 10 }}>
+                              Full-Stack
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
                     <div className="project-card-meta">
                       <span>
                         {fileCount === 0

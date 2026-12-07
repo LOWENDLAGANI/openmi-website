@@ -46,6 +46,8 @@ export function DatabaseDrawer({
       if (s.is_paid && s.connection?.status === "connected") {
         const list = await fetchUserSupabaseProjects(accessToken);
         setProjects(list.projects);
+      } else {
+        setProjects([]);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load database status.");
@@ -59,6 +61,15 @@ export function DatabaseDrawer({
       loadStatus();
     }
   }, [open, inline, projectId]);
+
+  useEffect(() => {
+    if (inline || !open || !onClose) return;
+    function onKeyDown(ev: KeyboardEvent) {
+      if (ev.key === "Escape") onClose?.();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [inline, open, onClose]);
 
   if (!open && !inline) return null;
 
@@ -104,6 +115,7 @@ export function DatabaseDrawer({
     try {
       await disconnectComposioSupabase(accessToken);
       setProjects([]);
+      onBackendChanged(null);
       await loadStatus();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Disconnect failed.");

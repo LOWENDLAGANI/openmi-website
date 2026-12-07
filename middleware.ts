@@ -1,7 +1,7 @@
 // Vercel Edge Routing Middleware for wildcard subdomains: <slug>.openmi.space
 // Routes published user apps from Supabase Storage (`published-sites/<slug>/index.html`),
 // enforces takedown flags (`is_flagged`), injects the shadow-DOM viral "Remix" badge,
-// and applies strict security & caching headers.
+// increments site view counts, and applies strict security & caching headers.
 
 const SUPABASE_URL =
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
@@ -16,6 +16,14 @@ const RESERVED_HOSTS = new Set(["www", "api", "app", "admin", "auth", "build", "
 export const config = {
   matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };
+
+function escapeHtmlText(str: string): string {
+  return String(str ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
 
 export function extractWildcardSlug(hostHeader: string, url: URL): string | null {
   const host = hostHeader.toLowerCase().split(":")[0].trim();
@@ -60,13 +68,15 @@ export function injectRemixBadge(html: string, slug: string, remixEnabled: boole
   return `${html}\n${snippet}`;
 }
 
-function renderNotFoundPage(slug: string, reason?: string): Response {
+function renderNotFoundPage(slug: string, reason?: string, statusCode = 404): Response {
+  const safeSlug = escapeHtmlText(slug);
+  const safeReason = reason ? escapeHtmlText(reason) : "";
   const html = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${slug}.openmi.space — Not Found</title>
+  <title>${safeSlug}.openmi.space — ${safeReason ? "Site Unavailable" : "Not Found"}</title>
   <style>
     body{margin:0;min-height:100vh;display:grid;place-items:center;background:#FAF9F5;color:#141417;font-family:Inter,-apple-system,sans-serif;padding:24px}
     .card{max-width:440px;background:#fff;border:1px solid #e5e5e7;border-radius:20px;padding:32px;text-align:center;box-shadow:0 12px 32px rgba(20,20,23,.06)}
@@ -79,15 +89,15 @@ function renderNotFoundPage(slug: string, reason?: string): Response {
 </head>
 <body>
   <div class="card">
-    <span class="pill">${slug}.openmi.space</span>
-    <h1>${reason ? "Site Unavailable" : "This subdomain is available"}</h1>
-    <p>${reason || "No live Openmi app is published at this address yet. Prompt and publish your own in seconds."}</p>
+    <span class="pill">${safeSlug}.openmi.space</span>
+    <h1>${safeReason ? "Site Unavailable" : "This subdomain is available"}</h1>
+    <p>${safeReason || "No live Openmi app is published at this address yet. Prompt and publish your own in seconds."}</p>
     <a href="https://www.openmi.space/build">Build on Openmi</a>
   </div>
 </body>
 </html>`;
   return new Response(html, {
-    status: 404,
+    status: statusCode,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "public, s-maxage=30",
@@ -96,7 +106,53 @@ function renderNotFoundPage(slug: string, reason?: string): Response {
   });
 }
 
-export default async function middleware(request: Request): Promise<Response | undefined> {
+interface RoutingSiteRecord {
+  slug: string;
+  storage_path: string;
+  is_published: boolean;
+  is_flagged: boolean;
+  remix_enabled: boolean;
+}
+
+async function fetchRoutingSite(slug: string): Promise<RoutingSiteRecord | null> {
+  const rpcResp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_published_site_for_routing`, {
+    method: "POST",
+    headers: {
+      apikey: SUPABASE_PUBLISHABLE_KEY,
+      Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ target_slug: slug }),
+  });
+
+  if (rpcResp.ok) {
+    const rows = (await rpcResp.json().catch(() => null)) as RoutingSiteRecord[] | null;
+    return Array.isArray(rows) ? (rows[0] ?? null) : null;
+  }
+
+  // Graceful fallback if the routing RPC migration has not yet been applied
+  if (rpcResp.status === 404) {
+    const fallbackResp = await fetch(
+      `${SUPABASE_URL}/rest/v1/published_sites?slug=eq.${encodeURIComponent(slug)}&select=slug,storage_path,is_published,is_flagged,remix_enabled&limit=1`,
+      {
+        headers: {
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+        },
+      },
+    );
+    if (!fallbackResp.ok) return null;
+    const rows = (await fallbackResp.json().catch(() => null)) as RoutingSiteRecord[] | null;
+    return Array.isArray(rows) ? (rows[0] ?? null) : null;
+  }
+
+  return null;
+}
+
+export default async function middleware(
+  request: Request,
+  context?: { waitUntil?: (p: Promise<unknown>) => void },
+): Promise<Response | undefined> {
   const url = new URL(request.url);
   const host = request.headers.get("host") ?? url.host;
   const slug = extractWildcardSlug(host, url);
@@ -107,35 +163,20 @@ export default async function middleware(request: Request): Promise<Response | u
   }
 
   try {
-    // 1. Check active & non-flagged metadata in published_sites
-    const metaResp = await fetch(
-      `${SUPABASE_URL}/rest/v1/published_sites?slug=eq.${encodeURIComponent(slug)}&select=slug,storage_path,is_published,is_flagged,remix_enabled&limit=1`,
-      {
-        headers: {
-          apikey: SUPABASE_PUBLISHABLE_KEY,
-          Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
-        },
-      },
-    );
-
-    if (!metaResp.ok) {
-      return renderNotFoundPage(slug);
-    }
-
-    const rows = (await metaResp.json()) as Array<{
-      slug: string;
-      storage_path: string;
-      is_published: boolean;
-      is_flagged: boolean;
-      remix_enabled: boolean;
-    }>;
-
-    const site = rows?.[0];
-    if (!site || !site.is_published) {
+    // 1. Check routing metadata (including flagged takedowns) without exposing source files
+    const site = await fetchRoutingSite(slug);
+    if (!site) {
       return renderNotFoundPage(slug);
     }
     if (site.is_flagged) {
-      return renderNotFoundPage(slug, "This published site was removed for violating Openmi safety policies.");
+      return renderNotFoundPage(
+        slug,
+        "This published site was removed for violating Openmi safety policies.",
+        451,
+      );
+    }
+    if (!site.is_published) {
+      return renderNotFoundPage(slug);
     }
 
     // 2. Fetch pre-bundled HTML from public Storage bucket
@@ -147,6 +188,20 @@ export default async function middleware(request: Request): Promise<Response | u
 
     const rawHtml = await bundleResp.text();
     const finalHtml = injectRemixBadge(rawHtml, site.slug, site.remix_enabled !== false);
+
+    // 3. Fire-and-forget view count increment for GET requests
+    if (request.method === "GET") {
+      const viewPromise = fetch(`${SUPABASE_URL}/rest/v1/rpc/increment_site_views`, {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ target_slug: site.slug }),
+      }).catch(() => null);
+      context?.waitUntil?.(viewPromise);
+    }
 
     return new Response(finalHtml, {
       status: 200,
