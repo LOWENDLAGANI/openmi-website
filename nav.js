@@ -1,5 +1,6 @@
 (function () {
   const TABS = [
+    { label: "Build App", href: "/build", match: ["/build"] },
     { label: "Try Live", href: "/try", match: ["/try", "/analyze"] },
     { label: "Dashboard", href: "/dashboard", match: ["/dashboard"] },
     { label: "Download", href: "/download", match: ["/download"] },
@@ -16,6 +17,7 @@
       label: "Explore",
       items: [
         { label: "Home", href: "/", match: ["/"] },
+        { label: "Build App", href: "/build", match: ["/build"] },
         { label: "Try Live", href: "/try", match: ["/try", "/analyze"] },
         { label: "Dashboard", href: "/dashboard", match: ["/dashboard"] },
         { label: "Download CLI", href: "/download", match: ["/download"] }

@@ -1,5 +1,9 @@
 {
+  "buildCommand": "cd builder && pnpm install --frozen-lockfile && pnpm build",
+  "outputDirectory": ".",
   "rewrites": [
+    { "source": "/build", "destination": "/build/index.html" },
+    { "source": "/build/((?!assets/).*)", "destination": "/build/index.html" },
     { "source": "/try", "destination": "/try.html" },
     { "source": "/analyze", "destination": "/try.html" },
     { "source": "/dashboard", "destination": "/dashboard.html" },
