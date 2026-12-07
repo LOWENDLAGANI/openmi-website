@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { Analytics } from "@vercel/analytics/react";
 import { Code2, Database, Eye, LogIn, MessageSquare, Sparkles } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import {
@@ -1341,6 +1342,7 @@ export function App() {
           }}
         />
       )}
+      <Analytics />
     </div>
   );
 }
