@@ -1,6 +1,6 @@
 # openmi-website
 
-Website, device-login approval, payment pages, and admin panel for [Openmi-cli](https://github.com/LOWENDLAGANI/Openmi-cli).
+Website, device-login approval, payment pages, and admin panel for [Openmi](https://github.com/LOWENDLAGANI/Openmi-cli) — an open source coding agent for desktop, phone, and terminal.
 
 ## Layout
 

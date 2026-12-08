@@ -1495,7 +1495,7 @@ function renderSponsors(sponsors) {
   const tbody = $("sponsors-tbody");
   if (!tbody) return;
   if (!sponsors || sponsors.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="4" class="empty-cell">No CLI sponsor submissions yet.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" class="empty-cell">No sponsor submissions yet.</td></tr>`;
     return;
   }
 
@@ -1572,7 +1572,7 @@ function renderSponsors(sponsors) {
     };
 
     tr.querySelector("[data-sp-approve]")?.addEventListener("click", (e) =>
-      callSponsorApi({ action: "review", decision: "active", days: s.days || 7, ...readEdits() }, `Approved ${s.brand_name} — now live in CLI!`, e.currentTarget),
+      callSponsorApi({ action: "review", decision: "active", days: s.days || 7, ...readEdits() }, `Approved ${s.brand_name} — now live in Openmi!`, e.currentTarget),
     );
     tr.querySelector("[data-sp-reject]")?.addEventListener("click", (e) =>
       callSponsorApi({ action: "review", decision: "rejected" }, `Rejected sponsor ${s.brand_name}`, e.currentTarget),
@@ -1610,7 +1610,7 @@ $("house-sponsor-form")?.addEventListener("submit", async (e) => {
     $("house-brand").value = "";
     $("house-tagline").value = "";
     $("house-url").value = "";
-    showToast("House ad is now live in the CLI!");
+    showToast("House ad is now live in Openmi!");
     await loadAll();
   } catch (err) {
     showToast(err.message, true);

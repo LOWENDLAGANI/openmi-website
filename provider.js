@@ -203,7 +203,7 @@ async function deleteProvider(id) {
   try {
     await apiFetch(`${PROVIDERS_ENDPOINT}?id=${encodeURIComponent(id)}`, { method: "DELETE" });
     if ($("edit-provider-id").value === id) resetForm();
-    showBanner("Provider removed. Run /model in Openmi CLI to refresh.", "success");
+    showBanner("Provider removed. Run /model in Openmi to refresh.", "success");
     await loadProviders();
   } catch (err) {
     showBanner(err instanceof Error ? err.message : String(err), "error");
@@ -245,7 +245,7 @@ async function handleFormSubmit(ev) {
           models,
         }),
       });
-      showBanner("Provider updated! Run /model in Openmi CLI to use your models.", "success");
+      showBanner("Provider updated! Run /model in Openmi to use your models.", "success");
     } else {
       await apiFetch(PROVIDERS_ENDPOINT, {
         method: "POST",
@@ -257,7 +257,7 @@ async function handleFormSubmit(ev) {
           models,
         }),
       });
-      showBanner("Provider saved! Run /model in Openmi CLI to select your custom models.", "success");
+      showBanner("Provider saved! Run /model in Openmi to select your custom models.", "success");
     }
     resetForm();
     await loadProviders();

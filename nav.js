@@ -20,7 +20,7 @@
         { label: "Build App", href: "/build", match: ["/build"] },
         { label: "Try Live", href: "/try", match: ["/try", "/analyze"] },
         { label: "Dashboard", href: "/dashboard", match: ["/dashboard"] },
-        { label: "Download CLI", href: "/download", match: ["/download"] }
+        { label: "Download", href: "/download", match: ["/download"] }
       ]
     },
     {
@@ -108,7 +108,7 @@
               `<span class="openmi-brand-mark" aria-hidden="true">${LOGO_SVG}</span>` +
               `<div>` +
                 `<div class="openmi-brand-title">Openmi</div>` +
-                `<div class="openmi-brand-sub">CLI &amp; Console</div>` +
+                `<div class="openmi-brand-sub">Code Anywhere</div>` +
               `</div>` +
             `</a>` +
             `<nav class="openmi-side-nav">${groupsHtml}</nav>` +

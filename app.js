@@ -65,7 +65,7 @@ function initDeviceCode() {
   if (codeBox) codeBox.classList.toggle("hidden", !isCliFlow);
   const titleEl = $("card-title");
   if (titleEl) {
-    titleEl.textContent = isCliFlow ? "Authorize Openmi CLI" : "Sign in to Openmi";
+    titleEl.textContent = isCliFlow ? "Authorize Openmi" : "Sign in to Openmi";
   }
 }
 
@@ -267,11 +267,11 @@ async function submitDecision(action) {
     if (action === "approve") {
       box.classList.remove("is-denied");
       $("done-title").textContent = "Device Approved";
-      $("done-desc").textContent = "You're signed in! You can close this tab and return to your terminal.";
+      $("done-desc").textContent = "You're signed in! You can close this tab and return to Openmi.";
     } else {
       box.classList.add("is-denied");
       $("done-title").textContent = "Request Denied";
-      $("done-desc").textContent = "The CLI login request was denied.";
+      $("done-desc").textContent = "The Openmi login request was denied.";
     }
   } catch (err) {
     resetTurnstile("turnstile-verify");

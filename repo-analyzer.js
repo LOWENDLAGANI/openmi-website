@@ -249,7 +249,7 @@ function initRepoAnalyzer() {
     if (promptInput) {
       promptInput.disabled = isExhausted();
       promptInput.placeholder = isExhausted()
-        ? `Resets in ${formatResetCountdown(state.reset_at)} · Install CLI for 1M free tokens`
+        ? `Resets in ${formatResetCountdown(state.reset_at)} · Install Openmi for 1M free tokens`
         : "Ask anything...";
     }
     chips.forEach((btn) => {
@@ -281,7 +281,7 @@ function initRepoAnalyzer() {
         Includes <strong>1M free starter tokens</strong> or bring your own API key (BYOK).
       </p>
       <div class="analyzer-convert-actions">
-        <a href="/download" class="btn btn-primary btn-sm">Install Openmi CLI</a>
+        <a href="/download" class="btn btn-primary btn-sm">Install Openmi</a>
         <a href="/dashboard" class="btn btn-secondary btn-sm">Claim 1M Free Tokens</a>
       </div>
     `;
@@ -536,7 +536,7 @@ function initRepoAnalyzer() {
                 foot.className = "chat-turn-meta";
                 const turnTok = Number(evt.turn_tokens) || 0;
                 const remP = Math.max(0, MAX_PROMPTS - state.prompts_used);
-                foot.innerHTML = `<span>${remP} free chat${remP === 1 ? "" : "s"} left · ${formatTokens(turnTok)} tokens</span><span><a href="/download">Install CLI for 1M free tokens</a></span>`;
+                foot.innerHTML = `<span>${remP} free chat${remP === 1 ? "" : "s"} left · ${formatTokens(turnTok)} tokens</span><span><a href="/download">Install Openmi for 1M free tokens</a></span>`;
                 botBubble.appendChild(foot);
               }
 
