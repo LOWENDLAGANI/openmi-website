@@ -229,6 +229,38 @@ body.has-auto-sidebar {
   font-weight: 600;
 }
 
+.openmi-topbar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.openmi-sidebar-footer,
+.openmi-custom-sidebar-version {
+  margin-top: 16px;
+  padding: 12px 8px 2px;
+  border-top: 1px solid #ECECEF;
+  display: flex;
+  align-items: center;
+}
+
+.openmi-version-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid #E2E4E9;
+  background: #F6F6F8;
+  color: #5a5a64;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
 /* ── Mobile Breakpoint: Top Nav Pills Only, No Sidebar ── */
 @media (max-width: 760px) {
   .openmi-topbar {

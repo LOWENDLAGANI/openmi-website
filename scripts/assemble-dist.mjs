@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 
 const rootDir = resolve(import.meta.dirname, "..");
@@ -26,6 +26,21 @@ for (const entry of readdirSync(rootDir)) {
   const stat = statSync(fullPath);
   if (stat.isFile() && ALLOWED_EXTENSIONS.has(extname(entry).toLowerCase())) {
     cpSync(fullPath, join(distDir, entry));
+  }
+}
+
+const versionFile = join(rootDir, "version.json");
+if (existsSync(versionFile)) {
+  cpSync(versionFile, join(distDir, "version.json"));
+  const { version } = JSON.parse(readFileSync(versionFile, "utf8"));
+  const distNavPath = join(distDir, "nav.js");
+  if (version && existsSync(distNavPath)) {
+    const navSrc = readFileSync(distNavPath, "utf8");
+    const stamped = navSrc.replace(
+      /const DEFAULT_VERSION = "[^"]+";/,
+      `const DEFAULT_VERSION = ${JSON.stringify(String(version))};`,
+    );
+    writeFileSync(distNavPath, stamped, "utf8");
   }
 }
 

@@ -1,4 +1,6 @@
 (function () {
+  const DEFAULT_VERSION = "1.0.0";
+
   const TABS = [
     { label: "Build App", href: "/build", match: ["/build"] },
     { label: "Try Live", href: "/try", match: ["/try", "/analyze"] },
@@ -57,10 +59,57 @@
     });
   }
 
+  function formatVersion(v) {
+    const clean = String(v || DEFAULT_VERSION).trim().replace(/^v/i, "");
+    return `v${clean || DEFAULT_VERSION}`;
+  }
+
+  function applyVersion(versionText) {
+    const label = formatVersion(versionText);
+    document.querySelectorAll("[data-openmi-version]").forEach((el) => {
+      el.textContent = label;
+    });
+  }
+
+  function syncVersionFromConfig() {
+    if (typeof fetch !== "function") return;
+    fetch("/version.json", { cache: "no-cache" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && data.version) {
+          applyVersion(data.version);
+        }
+      })
+      .catch(() => {});
+  }
+
+  function injectExtraVersionBadges(initialLabel) {
+    // Append version badge to custom console sidebars (dashboard, provider, settings)
+    const customSidebar = document.querySelector(".sidebar");
+    if (customSidebar && !customSidebar.querySelector("[data-openmi-version]")) {
+      const foot = document.createElement("div");
+      foot.className = "openmi-custom-sidebar-version";
+      foot.innerHTML = `<span class="openmi-version-badge" data-openmi-version>${initialLabel}</span>`;
+      customSidebar.appendChild(foot);
+    }
+
+    // Append version badge to page footers alongside the brand link
+    document.querySelectorAll(".site-footer .footer-inner .brand-link").forEach((brandLink) => {
+      if (brandLink.parentElement && !brandLink.parentElement.querySelector("[data-openmi-version]")) {
+        const badge = document.createElement("span");
+        badge.className = "openmi-version-badge";
+        badge.setAttribute("data-openmi-version", "");
+        badge.textContent = initialLabel;
+        brandLink.appendChild(badge);
+      }
+    });
+  }
+
   function renderNav() {
     const mount = document.getElementById("openmi-nav");
     if (!mount) return;
 
+    const initialLabel = formatVersion(DEFAULT_VERSION);
     const current = normalizePath(window.location.pathname);
     const hasCustomSidebar = document.body.classList.contains("has-sidebar");
 
@@ -80,10 +129,13 @@
     const topbarHtml =
       `<header class="openmi-topbar">` +
         `<div class="openmi-topbar-inner">` +
-          `<a href="/" class="openmi-brand" aria-label="Openmi Home">` +
-            `<span class="openmi-brand-mark" aria-hidden="true">${LOGO_SVG}</span>` +
-            `<span class="openmi-brand-title">Openmi</span>` +
-          `</a>` +
+          `<div class="openmi-topbar-head">` +
+            `<a href="/" class="openmi-brand" aria-label="Openmi Home">` +
+              `<span class="openmi-brand-mark" aria-hidden="true">${LOGO_SVG}</span>` +
+              `<span class="openmi-brand-title">Openmi</span>` +
+            `</a>` +
+            `<span class="openmi-version-badge" data-openmi-version>${initialLabel}</span>` +
+          `</div>` +
           `<nav class="openmi-nav" aria-label="Mobile navigation">${pillsHtml}</nav>` +
         `</div>` +
       `</header>`;
@@ -113,10 +165,15 @@
             `</a>` +
             `<nav class="openmi-side-nav">${groupsHtml}</nav>` +
           `</div>` +
+          `<div class="openmi-sidebar-footer">` +
+            `<span class="openmi-version-badge" data-openmi-version>${initialLabel}</span>` +
+          `</div>` +
         `</aside>`;
     }
 
     mount.innerHTML = topbarHtml + sidebarHtml;
+    injectExtraVersionBadges(initialLabel);
+    syncVersionFromConfig();
 
     // Ensure the active tab is scrolled into view on narrow mobile screens
     if (window.matchMedia && window.matchMedia("(max-width: 760px)").matches) {

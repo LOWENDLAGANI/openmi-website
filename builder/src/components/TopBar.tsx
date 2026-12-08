@@ -17,6 +17,8 @@ import type {
   ThemeMode,
 } from "../lib/types";
 
+declare const __OPENMI_VERSION__: string;
+
 export type StageTab = "preview" | "code" | "database";
 
 interface TopBarProps {
@@ -79,7 +81,7 @@ export function TopBar({
           type="button"
           className="brand-icon-btn"
           onClick={onGoHome}
-          title="Openmi Builder Home"
+          title={`Openmi Builder Home (${__OPENMI_VERSION__})`}
           aria-label="Openmi Builder Home"
         >
           <svg width="20" height="20" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
@@ -90,6 +92,22 @@ export function TopBar({
             <rect x="8" y="36.2" width="78" height="13.8" />
           </svg>
         </button>
+
+        <span
+          className="version-pill"
+          style={{
+            fontFamily: "var(--font-mono, 'JetBrains Mono', monospace)",
+            fontSize: "11px",
+            fontWeight: 600,
+            padding: "2px 7px",
+            borderRadius: "999px",
+            border: "1px solid var(--border, rgba(255,255,255,0.12))",
+            opacity: 0.75,
+            userSelect: "none",
+          }}
+        >
+          {__OPENMI_VERSION__}
+        </span>
 
         <button
           type="button"
