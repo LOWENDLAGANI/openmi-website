@@ -15,7 +15,7 @@ export const RESERVED_SLUGS = new Set([
 ]);
 
 export const MAX_BUNDLE_BYTES = 2 * 1024 * 1024; // 2 MB
-export const MAX_FILE_COUNT = 30;
+export const MAX_FILE_COUNT = 50;
 export const MAX_SQL_BYTES = 64_000;
 
 export function normalizeSlug(raw: string): string {

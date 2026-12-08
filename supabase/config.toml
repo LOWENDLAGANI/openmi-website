@@ -1,0 +1,8 @@
+[functions.composio-supabase]
+verify_jwt = false
+
+[functions.builder-publish]
+verify_jwt = false
+
+[functions.builder-chat]
+verify_jwt = false

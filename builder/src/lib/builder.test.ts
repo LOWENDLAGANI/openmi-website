@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { lintSqlMigration, MAX_SQL_BYTES, validateSlug } from "./sqlLinter";
-import { buildPreviewHtml, PREVIEW_BRIDGE_SOURCE } from "./previewBridge";
+import { buildPreviewHtml, listHtmlPages, PREVIEW_BRIDGE_SOURCE } from "./previewBridge";
 import { extractApiError } from "./builderApi";
 import { DEFAULT_TURNSTILE_SITE_KEY, resolveTurnstileSiteKey } from "./turnstile";
 import {
@@ -15,11 +15,25 @@ import {
   writeLocalProjects,
 } from "./localCache";
 import type { BuilderProject } from "./types";
-import { checkBundledHtmlSize, MAX_BUNDLE_BYTES } from "../../../supabase/functions/_shared/security";
+import {
+  checkBundledHtmlSize,
+  MAX_BUNDLE_BYTES,
+  MAX_FILE_COUNT,
+  scanFilesForPublish,
+} from "../../../supabase/functions/_shared/security";
+import { parseCompletedBlocks } from "../../../supabase/functions/_shared/builder_protocol";
+import {
+  extractArray,
+  normalizeSupabaseProjects,
+  parseOAuthCallbackParams,
+  pickSupabaseAnonKey,
+  validateManualSupabaseCredentials,
+} from "../../../supabase/functions/_shared/composio_helpers";
 import middleware, {
   extractWildcardSlug,
   injectRemixBadge,
   isLikelyBotOrPrefetch,
+  resolvePublishedStorageCandidates,
 } from "../../../middleware";
 
 describe("Openmi Builder slug validation", () => {
@@ -583,3 +597,307 @@ describe("Turnstile key resolution & compiled bundle size check", () => {
     expect(res.error).toContain("exceeds");
   });
 });
+
+describe("Multi-page 50-file limit & builder_protocol", () => {
+  it("allows up to 50 files and rejects 51 files in scanFilesForPublish", () => {
+    expect(MAX_FILE_COUNT).toBe(50);
+
+    const files50: Record<string, string> = {
+      "index.html": "<!doctype html><html><body><h1>Home</h1></body></html>",
+    };
+    for (let i = 1; i <= 49; i++) {
+      files50[`pages/page-${i}.html`] = `<!doctype html><html><body><h1>Page ${i}</h1></body></html>`;
+    }
+    expect(Object.keys(files50)).toHaveLength(50);
+    expect(scanFilesForPublish(files50).ok).toBe(true);
+
+    const files51: Record<string, string> = {
+      ...files50,
+      "pages/page-50.html": "<!doctype html><html><body><h1>Page 50</h1></body></html>",
+    };
+    expect(Object.keys(files51)).toHaveLength(51);
+    const overLimit = scanFilesForPublish(files51);
+    expect(overLimit.ok).toBe(false);
+  });
+
+  it("parses 6+ multi-page files, single/double quotes, deduplication, traversal guard, and unclosed truncation", () => {
+    const output = [
+      '<<<FILE path="index.html">>>\n<html><body>Old Home</body></html>\n<<<END_FILE>>>',
+      "<<<FILE path='about.html'>>>\n<html><body>About</body></html>\n<<<END_FILE>>>",
+      '<<<FILE path="pricing.html">>>\n<html><body>Pricing</body></html>\n<<<END_FILE>>>',
+      '<<<FILE path="css/base.css">>>\nbody { margin: 0; }\n<<<END_FILE>>>',
+      "<<<FILE path='js/nav.js'>>>\nexport const nav = () => 'ok';\n<<<END_FILE>>>",
+      '<<<FILE path="js/app.js">>>\nimport { nav } from "./nav.js";\nconsole.log(nav());\n<<<END_FILE>>>',
+      '<<<FILE path="index.html">>>\n<html><body>Updated Home</body></html>\n<<<END_FILE>>>',
+      '<<<FILE path="../secret.js">>>\nconsole.log("bad");\n<<<END_FILE>>>',
+      '<<<FILE path="contact.html">>>\n<html><body>Truncated before end',
+    ].join("\n\n");
+
+    const parsed = parseCompletedBlocks(output);
+    expect(parsed.files).toHaveLength(6);
+
+    const byPath = new Map(parsed.files.map((f) => [f.path, f.content]));
+    expect(byPath.get("index.html")).toBe("<html><body>Updated Home</body></html>");
+    expect(byPath.get("about.html")).toBe("<html><body>About</body></html>");
+    expect(byPath.get("pricing.html")).toBe("<html><body>Pricing</body></html>");
+    expect(byPath.get("css/base.css")).toBe("body { margin: 0; }");
+    expect(byPath.get("js/nav.js")).toBe("export const nav = () => 'ok';");
+    expect(byPath.has("../secret.js")).toBe(false);
+    expect(parsed.unclosedFilePaths).toEqual(["contact.html"]);
+  });
+});
+
+describe("Multi-page previewBridge & local ES module bundling", () => {
+  it("lists HTML pages, compiles non-index pages with relative CSS/@import, bundles local ES modules while keeping https://esm.sh, handles circular imports, and injects multi-page bridge", () => {
+    const files: Record<string, string> = {
+      "index.html": '<!doctype html><html><body><h1>Home</h1><a href="blog/post.html">Post</a></body></html>',
+      "about.html": '<!doctype html><html><head><link rel="stylesheet" href="./styles.css"></head><body><h1>About</h1></body></html>',
+      "blog/post.html":
+        '<!doctype html><html><head><link rel="stylesheet" href="../styles.css"></head><body><h1>Post</h1><script type="module" src="../js/app.js"></script></body></html>',
+      "styles.css": '@import "./tokens.css";\nbody { color: var(--fg); }',
+      "tokens.css": ":root { --fg: #111111; }",
+      "js/app.js":
+        'import { h } from "https://esm.sh/preact@10.20.0";\nimport { nav } from "./nav.js";\nimport { a } from "./a.js";\nconsole.log(h, nav, a);',
+      "js/nav.js": "export const nav = 'top';",
+      "js/a.js": 'import { b } from "./b.js";\nexport const a = () => b;',
+      "js/b.js": 'import { a } from "./a.js";\nexport const b = () => a;',
+    };
+
+    const pages = listHtmlPages(files);
+    expect(pages).toContain("index.html");
+    expect(pages).toContain("about.html");
+    expect(pages).toContain("blog/post.html");
+
+    const compiled = buildPreviewHtml(files, true, "blog/post.html", "#comments");
+    expect(compiled).toContain("<h1>Post</h1>");
+    expect(compiled).toContain("--fg: #111111");
+    expect(compiled).toContain("color: var(--fg)");
+    expect(compiled).toContain("data:text/javascript;base64,");
+    expect(compiled).toContain("https://esm.sh/preact@10.20.0");
+    expect(compiled).toContain("var HTML_PAGES =");
+    expect(compiled).toContain('type: "navigate"');
+    expect(compiled).toContain('var INITIAL_HASH = "#comments"');
+    expect(compiled).toContain("blog/post.html");
+    expect(PREVIEW_BRIDGE_SOURCE.length).toBeGreaterThan(0);
+
+    // Decode the inlined sub-module data URIs without Buffer so tsconfig (DOM lib) stays strict
+    const b64Matches = [...compiled.matchAll(/data:text\/javascript;base64,([A-Za-z0-9+/=]+)/g)];
+    expect(b64Matches.length).toBeGreaterThanOrEqual(2);
+    expect(atob(b64Matches[0][1])).toContain("export const nav = 'top';");
+    const decodedA = atob(b64Matches[1][1]);
+    expect(decodedA).toContain("export const a");
+    expect(decodedA).toContain("data:text/javascript;base64,");
+  });
+});
+
+describe("Middleware multi-page & static JS module routing", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("resolves multi-page routes, nested directory index fallbacks, and static JS assets without Remix badge", async () => {
+    vi.stubEnv("SUPABASE_URL", "https://projref.supabase.co");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "anon-key");
+
+    const aboutCandidates = resolvePublishedStorageCandidates("demo-site/index.html", "/about");
+    expect(aboutCandidates.isStaticAsset).toBe(false);
+    expect(aboutCandidates.candidates).toContain("demo-site/about.html");
+
+    const jsCandidates = resolvePublishedStorageCandidates("demo-site/index.html", "/js/nav.js");
+    expect(jsCandidates.isStaticAsset).toBe(true);
+    expect(jsCandidates.contentType).toContain("javascript");
+    expect(jsCandidates.candidates).toEqual(["demo-site/js/nav.js"]);
+
+    let jsExists = true;
+    const fetchedUrls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+        fetchedUrls.push(url);
+        if (url.includes("/rpc/get_published_site_for_routing")) {
+          return new Response(
+            JSON.stringify([
+              {
+                slug: "demo-site",
+                storage_path: "demo-site/index.html",
+                is_published: true,
+                is_flagged: false,
+                remix_enabled: true,
+              },
+            ]),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        if (url.endsWith("/demo-site/about.html")) {
+          return new Response("<!doctype html><html><body><h1>About</h1></body></html>", {
+            status: 200,
+            headers: { "content-type": "text/html; charset=utf-8" },
+          });
+        }
+        if (url.endsWith("/demo-site/docs/guide.html")) {
+          return new Response("Not Found", { status: 404 });
+        }
+        if (url.endsWith("/demo-site/docs/guide/index.html")) {
+          return new Response("<!doctype html><html><body><h1>Guide</h1></body></html>", {
+            status: 200,
+            headers: { "content-type": "text/html; charset=utf-8" },
+          });
+        }
+        if (url.endsWith("/demo-site/js/nav.js")) {
+          if (jsExists) {
+            return new Response("export const nav = 1;\n", {
+              status: 200,
+              headers: { "content-type": "application/javascript" },
+            });
+          }
+          return new Response("Not Found", { status: 404 });
+        }
+        return new Response("Not Found", { status: 404 });
+      })
+    );
+
+    const aboutRes = await middleware(
+      new Request("https://demo-site.openmi.space/about", {
+        headers: { host: "demo-site.openmi.space", "user-agent": "Mozilla/5.0" },
+      }),
+    );
+    expect(aboutRes).toBeDefined();
+    if (!aboutRes) throw new Error("Expected Response for /about");
+    expect(aboutRes.status).toBe(200);
+    const aboutText = await aboutRes.text();
+    expect(aboutText).toContain("<h1>About</h1>");
+    expect(aboutText).toContain("openmi-remix-host");
+    expect(fetchedUrls.some((u) => u.endsWith("/demo-site/about.html"))).toBe(true);
+
+    const guideRes = await middleware(
+      new Request("https://demo-site.openmi.space/docs/guide", {
+        headers: { host: "demo-site.openmi.space", "user-agent": "Mozilla/5.0" },
+      }),
+    );
+    expect(guideRes).toBeDefined();
+    if (!guideRes) throw new Error("Expected Response for /docs/guide");
+    expect(guideRes.status).toBe(200);
+    expect(await guideRes.text()).toContain("<h1>Guide</h1>");
+    expect(fetchedUrls.some((u) => u.endsWith("/demo-site/docs/guide.html"))).toBe(true);
+    expect(fetchedUrls.some((u) => u.endsWith("/demo-site/docs/guide/index.html"))).toBe(true);
+
+    const jsRes = await middleware(
+      new Request("https://demo-site.openmi.space/js/nav.js", {
+        headers: { host: "demo-site.openmi.space", "user-agent": "Mozilla/5.0" },
+      }),
+    );
+    expect(jsRes).toBeDefined();
+    if (!jsRes) throw new Error("Expected Response for /js/nav.js");
+    expect(jsRes.status).toBe(200);
+    expect(jsRes.headers.get("content-type")).toBe("application/javascript; charset=utf-8");
+    const jsBody = await jsRes.text();
+    expect(jsBody).toBe("export const nav = 1;\n");
+    expect(jsBody).not.toContain("openmi-remix-host");
+
+    jsExists = false;
+    const missingJsRes = await middleware(
+      new Request("https://demo-site.openmi.space/js/nav.js", {
+        headers: { host: "demo-site.openmi.space", "user-agent": "Mozilla/5.0" },
+      }),
+    );
+    expect(missingJsRes).toBeDefined();
+    if (!missingJsRes) throw new Error("Expected Response for missing /js/nav.js");
+    expect(missingJsRes.status).toBe(404);
+  });
+});
+
+function toBase64UrlJson(obj: unknown): string {
+  return btoa(JSON.stringify(obj)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+describe("Composio & Supabase helpers", () => {
+  it("extracts arrays from nested shapes, JSON strings, arbitrary keys, and cyclic objects", () => {
+    expect(extractArray([{ id: "p1" }])).toEqual([{ id: "p1" }]);
+    expect(extractArray({ results: [{ id: "p2" }] })).toEqual([{ id: "p2" }]);
+    expect(extractArray({ data: { response: [{ id: "p3" }] } })).toEqual([{ id: "p3" }]);
+    expect(
+      extractArray({ payload: { body: JSON.stringify({ projects: [{ id: "p4" }] }) } })
+    ).toEqual([{ id: "p4" }]);
+    expect(extractArray({ customWrapper: { innerItems: [{ ref: "p5" }] } })).toEqual([{ ref: "p5" }]);
+
+    const cyclic: Record<string, unknown> = { ok: true };
+    cyclic.self = cyclic;
+    expect(extractArray(cyclic)).toEqual([]);
+  });
+
+  it("normalizes Supabase projects, picks anon/publishable keys, parses broken OAuth callback state, and validates manual credentials", () => {
+    const normalized = normalizeSupabaseProjects([
+      { id: "abcdefghijklmnop", name: "Alpha", region: "us-east-1", status: "ACTIVE_HEALTHY" },
+      { ref: "abcdefghijklmnop", name: "Duplicate", region: "us-east-1" },
+      { ref: "qrstuvwxyz123456", name: "Beta", region: "eu-west-1" },
+      { name: "MissingRef" },
+    ]);
+    expect(normalized).toEqual([
+      {
+        ref: "abcdefghijklmnop",
+        name: "Alpha",
+        region: "us-east-1",
+        status: "ACTIVE_HEALTHY",
+        supabase_url: "https://abcdefghijklmnop.supabase.co",
+      },
+      {
+        ref: "qrstuvwxyz123456",
+        name: "Beta",
+        region: "eu-west-1",
+        status: "ACTIVE_HEALTHY",
+        supabase_url: "https://qrstuvwxyz123456.supabase.co",
+      },
+    ]);
+
+    expect(
+      pickSupabaseAnonKey([
+        { name: "service_role", api_key: "sb_secret_123" },
+        { name: "default", type: "publishable", api_key: "sb_publishable_abc" },
+      ])
+    ).toBe("sb_publishable_abc");
+    expect(
+      pickSupabaseAnonKey([
+        { name: "service_role", api_key: "eyJservice" },
+        { name: "anon", api_key: "eyJanon" },
+      ])
+    ).toBe("eyJanon");
+
+    const parsedCb = parseOAuthCallbackParams(
+      new URL("https://example.com/cb?state=oauth_state_1%3Fstatus%3Dsuccess%26connectedAccountId%3Dca_123")
+    );
+    expect(parsedCb.state).toBe("oauth_state_1");
+    expect(parsedCb.status).toBe("success");
+    expect(parsedCb.connectedAccountId).toBe("ca_123");
+
+    const fakeAnonJwt = [
+      toBase64UrlJson({ alg: "HS256", typ: "JWT" }),
+      toBase64UrlJson({ role: "anon", iss: "supabase" }),
+      "sig",
+    ].join(".");
+    const fakeServiceJwt = [
+      toBase64UrlJson({ alg: "HS256", typ: "JWT" }),
+      toBase64UrlJson({ role: "service_role", iss: "supabase" }),
+      "sig",
+    ].join(".");
+
+    expect(validateManualSupabaseCredentials("https://abcdefghijklmnop.supabase.co/", fakeAnonJwt)).toEqual({
+      ok: true,
+      projectRef: "abcdefghijklmnop",
+      supabaseUrl: "https://abcdefghijklmnop.supabase.co",
+      anonKey: fakeAnonJwt,
+    });
+    expect(
+      validateManualSupabaseCredentials("https://abcdefghijklmnop.supabase.co", "sb_publishable_valid_123")
+    ).toMatchObject({ ok: true, projectRef: "abcdefghijklmnop" });
+    expect(validateManualSupabaseCredentials("https://abcdefghijklmnop.supabase.co", "sb_secret_nope").ok).toBe(
+      false
+    );
+    expect(validateManualSupabaseCredentials("https://abcdefghijklmnop.supabase.co", fakeServiceJwt).ok).toBe(
+      false
+    );
+    expect(validateManualSupabaseCredentials("http://not-supabase.local", fakeAnonJwt).ok).toBe(false);
+  });
+});
+

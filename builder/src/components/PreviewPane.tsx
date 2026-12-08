@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   ExternalLink,
@@ -13,7 +13,7 @@ import {
   Trash2,
   Wrench,
 } from "lucide-react";
-import { buildPreviewHtml } from "../lib/previewBridge";
+import { buildPreviewHtml, listHtmlPages, PREVIEW_BRIDGE_SOURCE } from "../lib/previewBridge";
 import type { PreviewLogEntry, ProjectFiles, PublishedSite, ViewportMode } from "../lib/types";
 
 interface PreviewPaneProps {
@@ -46,11 +46,74 @@ export function PreviewPane({
   statusText,
 }: PreviewPaneProps) {
   const [consoleOpen, setConsoleOpen] = useState(false);
+  const [activePage, setActivePage] = useState("index.html");
+  const [activeHash, setActiveHash] = useState("");
+  const prevEmptyRef = useRef(true);
 
-  const hasContent = Boolean(files["index.html"] && files["index.html"].trim().length > 0);
-  const srcDoc = useMemo(() => (hasContent ? buildPreviewHtml(files, true) : ""), [files, hasContent]);
+  const htmlPages = useMemo(() => listHtmlPages(files), [files]);
+  const hasContent = htmlPages.length > 0;
+  const resolvedPage =
+    typeof files[activePage] === "string" && files[activePage].trim().length > 0
+      ? activePage
+      : typeof files["index.html"] === "string" && files["index.html"].trim().length > 0
+        ? "index.html"
+        : (htmlPages[0] ?? "index.html");
+
+  // Keep activePage valid and reset to index.html when transitioning from empty project to populated
+  useEffect(() => {
+    if (!hasContent) {
+      prevEmptyRef.current = true;
+      setActivePage("index.html");
+      setActiveHash("");
+      return;
+    }
+
+    const defaultPage =
+      typeof files["index.html"] === "string" && files["index.html"].trim().length > 0
+        ? "index.html"
+        : htmlPages[0];
+
+    if (prevEmptyRef.current) {
+      prevEmptyRef.current = false;
+      setActivePage(defaultPage);
+      setActiveHash("");
+      return;
+    }
+
+    if (typeof files[activePage] !== "string" || !files[activePage].trim()) {
+      setActivePage(defaultPage);
+      setActiveHash("");
+    }
+  }, [hasContent, htmlPages, files, activePage]);
+
+  // Listen for multi-page navigation events from inside the preview iframe
+  useEffect(() => {
+    function onBridgeMessage(ev: MessageEvent) {
+      const data = ev.data;
+      if (!data || data.__openmi !== PREVIEW_BRIDGE_SOURCE || data.type !== "navigate") {
+        return;
+      }
+      const nextPage = typeof data.page === "string" ? data.page : "";
+      if (nextPage && typeof files[nextPage] === "string") {
+        setActivePage(nextPage);
+        setActiveHash(typeof data.hash === "string" ? data.hash : "");
+      }
+    }
+    window.addEventListener("message", onBridgeMessage);
+    return () => window.removeEventListener("message", onBridgeMessage);
+  }, [files]);
+
+  const srcDoc = useMemo(
+    () => (hasContent ? buildPreviewHtml(files, true, resolvedPage, activeHash) : ""),
+    [files, hasContent, resolvedPage, activeHash],
+  );
   const errorLogs = logs.filter((l) => l.level === "error");
   const latestError = errorLogs[errorLogs.length - 1] ?? null;
+
+  const pageUrlSuffix = resolvedPage === "index.html" ? "" : `/${resolvedPage}`;
+  const publishedBaseUrl = publishedSite?.is_published
+    ? `https://${publishedSite.slug}.openmi.space`
+    : "";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
@@ -85,22 +148,43 @@ export function PreviewPane({
         <div className="preview-url-pill">
           <span className="preview-url-text">
             {publishedSite?.is_published
-              ? `https://${publishedSite.slug}.openmi.space`
+              ? `${publishedBaseUrl}${pageUrlSuffix}`
               : hasContent
-                ? "preview · draft"
+                ? htmlPages.length > 1
+                  ? `preview · ${resolvedPage}`
+                  : "preview · draft"
                 : "empty"}
           </span>
-          {publishedSite?.is_published && (
-            <a
-              href={`https://${publishedSite.slug}.openmi.space`}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Open published site"
-              style={{ color: "inherit", display: "inline-flex" }}
-            >
-              <ExternalLink size={12} />
-            </a>
-          )}
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+            {htmlPages.length > 1 && (
+              <select
+                aria-label="Preview page"
+                className="preview-page-select"
+                value={resolvedPage}
+                onChange={(e) => {
+                  setActivePage(e.target.value);
+                  setActiveHash("");
+                }}
+              >
+                {htmlPages.map((p) => (
+                  <option key={p} value={p}>
+                    {p === "index.html" ? "/ (index.html)" : `/${p}`}
+                  </option>
+                ))}
+              </select>
+            )}
+            {publishedSite?.is_published && (
+              <a
+                href={`${publishedBaseUrl}${pageUrlSuffix}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Open published site"
+                style={{ color: "inherit", display: "inline-flex" }}
+              >
+                <ExternalLink size={12} />
+              </a>
+            )}
+          </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -175,7 +259,7 @@ export function PreviewPane({
           </div>
         ) : (
           <iframe
-            key={reloadKey}
+            key={`${reloadKey}:${resolvedPage}:${activeHash}`}
             title="Openmi Live Preview"
             className={`preview-iframe ${viewport}`}
             sandbox="allow-scripts allow-forms allow-modals allow-popups"

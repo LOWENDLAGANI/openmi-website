@@ -30,6 +30,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { CORS_HEADERS, jsonResponse, optionsResponse } from "../_shared/cors.ts";
 import { getUserTierStatus, verifyAuthenticatedUser } from "../_shared/auth.ts";
 import { checkRateLimit, getClientIp } from "../_shared/rate_limit.ts";
+import { parseCompletedBlocks } from "../_shared/builder_protocol.ts";
 
 const DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
 const DEFAULT_FREE_MODEL = "openai/gpt-4o-mini";
@@ -38,10 +39,10 @@ const UPSTREAM_TIMEOUT_MS = 120_000;
 
 const MAX_REQUEST_BYTES = 1_500_000;
 const MAX_PROMPT_CHARS = 16_000;
-const MAX_FILES_COUNT = 30;
+const MAX_FILES_COUNT = 50;
 const MAX_SINGLE_FILE_CHARS = 100_000;
-const MAX_TOTAL_FILES_CHARS = 250_000;
-const CONTEXT_TOTAL_CHARS_BUDGET = 180_000;
+const MAX_TOTAL_FILES_CHARS = 450_000;
+const CONTEXT_TOTAL_CHARS_BUDGET = 240_000;
 const CONTEXT_SINGLE_FILE_CAP = 30_000;
 const MAX_HISTORY_MESSAGE_CHARS = 6_000;
 
@@ -65,13 +66,24 @@ function buildSystemPrompt(
   backend: BuilderChatPayload["supabase_backend"],
 ): string {
   const base = `You are Openmi Builder, an expert prompt-to-live-app web engineer.
-Your job is to generate complete, polished, responsive, self-contained HTML/CSS/JS web applications that run immediately in a sandboxed browser preview and deploy cleanly to <slug>.openmi.space.
+Your job is to generate complete, polished, responsive HTML/CSS/JS web applications that run immediately in a sandboxed browser preview and deploy cleanly to <slug>.openmi.space.
+
+WORKSPACE CAPABILITIES (MULTI-PAGE & MULTI-FILE, UP TO 50 FILES):
+- Openmi Builder supports up to 50 files per project, including multiple HTML pages (e.g., index.html, about.html, pricing.html, contact.html, dashboard.html, docs/guide.html), shared or per-page CSS (styles.css, css/dashboard.css), and modular ES JavaScript files (app.js, js/nav.js, js/data.js).
+- When the user asks for multiple pages or sections that belong on separate routes (e.g. Home, About, Pricing, Contact, Dashboard, Blog), ALWAYS create separate .html files for each page with working relative links (href="index.html", href="about.html", etc.), plus shared CSS and modular JS files. Do NOT cram multi-page websites into a single HTML file unless explicitly requested.
+- Relative links between .html pages, relative CSS/JS references (<link rel="stylesheet" href="styles.css">, <script type="module" src="app.js"></script>), and local ES module imports (import { initNav } from "./js/nav.js") work seamlessly in both Live Preview and published <slug>.openmi.space sites.
+- For follow-up edits on an existing project, emit only the files you created or modified.
 
 OUTPUT PROTOCOL (STRICT):
 1. First, briefly explain (2-4 concise sentences) what you are building or fixing.
-2. Then emit EVERY created or modified file using exact delimiters:
+2. Then emit EVERY created or modified file using exact delimiters. Emit as many <<<FILE ...>>> blocks as needed (up to 50 files):
 
 <<<FILE path="index.html">>>
+<!doctype html>
+...
+<<<END_FILE>>>
+
+<<<FILE path="about.html">>>
 <!doctype html>
 ...
 <<<END_FILE>>>
@@ -80,12 +92,16 @@ OUTPUT PROTOCOL (STRICT):
 ...
 <<<END_FILE>>>
 
+<<<FILE path="js/nav.js">>>
+...
+<<<END_FILE>>>
+
 <<<FILE path="app.js">>>
 ...
 <<<END_FILE>>>
 
-3. Always include complete file contents (never use "// ... existing code ..." placeholders).
-4. Link local files relatively in index.html: <link rel="stylesheet" href="styles.css"> and <script type="module" src="app.js"></script> (or <script src="app.js" defer></script>).
+3. Always include complete file contents inside every <<<FILE ...>>> block (never use "// ... existing code ..." placeholders).
+4. Link local files relatively across pages (e.g. <link rel="stylesheet" href="styles.css"> and <script type="module" src="app.js"></script>, or ../styles.css from nested folders).
 5. Design with high visual craft: responsive layouts, clean typography, accessible contrast, smooth micro-interactions, and zero broken image URLs (prefer crisp inline SVGs or CSS gradients).
 6. Never use alert(), confirm(), or prompt() — build clean in-page toasts/modals instead.
 7. Never write document.cookie for openmi.space or access window.parent.`;
@@ -109,9 +125,9 @@ The user has connected their OWN Supabase project via Composio OAuth:
 ${schemaText}
 
 FULL-STACK REQUIREMENTS:
-1. Import Supabase JS v2 via ESM CDN in app.js:
+1. Import Supabase JS v2 via ESM CDN (either in a shared module like js/supabaseClient.js imported across pages, or in app.js):
    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-   const supabase = createClient("${backend.supabase_url}", "${backend.supabase_anon_key}");
+   export const supabase = createClient("${backend.supabase_url}", "${backend.supabase_anon_key}");
 2. Wire real Supabase Auth (Sign Up, Sign In, Sign Out, onAuthStateChange) whenever user-specific data is involved.
 3. Whenever new tables or columns are needed, emit a Postgres SQL migration block BEFORE the files using:
 
@@ -193,35 +209,6 @@ function formatFilesContext(files: Record<string, string>): {
   }
 
   return { text, truncated, omittedFiles, truncatedFiles };
-}
-
-function parseCompletedBlocks(fullText: string): {
-  files: Array<{ path: string; content: string }>;
-  sqlProposals: Array<{ title: string; sql: string }>;
-} {
-  const files: Array<{ path: string; content: string }> = [];
-  const fileRegex = /<<<FILE\s+path="([^"]+)">>>\r?\n([\s\S]*?)<<<END_FILE>>>/g;
-  let fm: RegExpExecArray | null;
-  while ((fm = fileRegex.exec(fullText)) !== null) {
-    const path = fm[1].trim().replace(/^\/+/, "");
-    const content = fm[2].replace(/\r?\n$/, "");
-    if (path && !path.includes("..")) {
-      files.push({ path, content });
-    }
-  }
-
-  const sqlProposals: Array<{ title: string; sql: string }> = [];
-  const sqlRegex = /<<<SQL_MIGRATION\s+title="([^"]+)">>>\r?\n([\s\S]*?)<<<END_SQL_MIGRATION>>>/g;
-  let sm: RegExpExecArray | null;
-  while ((sm = sqlRegex.exec(fullText)) !== null) {
-    const title = sm[1].trim();
-    const sql = sm[2].trim();
-    if (sql) {
-      sqlProposals.push({ title: title || "Database migration", sql });
-    }
-  }
-
-  return { files, sqlProposals };
 }
 
 Deno.serve(async (req: Request) => {
@@ -472,6 +459,7 @@ Deno.serve(async (req: Request) => {
       let upstreamStarted = false;
       let charged = false;
       let fullText = "";
+      let finishReason: string | null = null;
       let inputTokens = Math.ceil(JSON.stringify(upstreamMessages).length / 4);
       let outputTokens = 0;
 
@@ -590,6 +578,16 @@ Deno.serve(async (req: Request) => {
           return;
         }
 
+        const rawMaxOut = tier.isPaid
+          ? Number(settings?.paid_max_output_tokens)
+          : Number(settings?.free_max_output_tokens);
+        const maxTokens =
+          Number.isFinite(rawMaxOut) && rawMaxOut >= 1024
+            ? Math.min(32_768, Math.floor(rawMaxOut))
+            : tier.isPaid
+              ? 16_384
+              : 12_288;
+
         fetchDispatched = true;
         const upstreamResp = await fetch(`${baseUrl}/chat/completions`, {
           method: "POST",
@@ -602,6 +600,7 @@ Deno.serve(async (req: Request) => {
           body: JSON.stringify({
             model,
             stream: true,
+            max_tokens: maxTokens,
             temperature: body.auto_fix_error ? 0.2 : 0.45,
             messages: upstreamMessages,
           }),
@@ -641,7 +640,11 @@ Deno.serve(async (req: Request) => {
               if (!dataStr || dataStr === "[DONE]") continue;
               try {
                 const parsed = JSON.parse(dataStr);
-                const delta = parsed?.choices?.[0]?.delta?.content;
+                const choice = parsed?.choices?.[0];
+                if (typeof choice?.finish_reason === "string" && choice.finish_reason.trim()) {
+                  finishReason = choice.finish_reason.trim();
+                }
+                const delta = choice?.delta?.content;
                 if (typeof delta === "string" && delta.length > 0) {
                   fullText += delta;
                   if (!send({ type: "text_delta", text: delta })) {
@@ -676,12 +679,25 @@ Deno.serve(async (req: Request) => {
         }
 
         if (!clientDisconnected) {
-          const { files, sqlProposals } = parseCompletedBlocks(fullText);
+          const { files, sqlProposals, unclosedFilePaths } = parseCompletedBlocks(fullText);
+          const truncated = finishReason === "length" || unclosedFilePaths.length > 0;
+
           for (const proposal of sqlProposals) {
             if (!send({ type: "sql_proposal", title: proposal.title, sql: proposal.sql })) break;
           }
           for (const file of files) {
             if (!send({ type: "file_update", path: file.path, content: file.content })) break;
+          }
+          if (truncated) {
+            send({
+              type: "warning",
+              code: "output_truncated",
+              truncated_files: unclosedFilePaths,
+              message:
+                unclosedFilePaths.length > 0
+                  ? `Generation hit the output token limit before finishing ${unclosedFilePaths.join(", ")}. Reply "continue" to finish generating the remaining files.`
+                  : `Generation hit the output token limit. Reply "continue" if any pages or files are still missing.`,
+            });
           }
 
           const billed = await chargeTokenUsageOnce();
@@ -694,6 +710,9 @@ Deno.serve(async (req: Request) => {
             },
             files_updated: files.length,
             sql_proposals: sqlProposals.length,
+            truncated,
+            finish_reason: finishReason,
+            truncated_files: unclosedFilePaths,
           });
         }
       } catch (err) {

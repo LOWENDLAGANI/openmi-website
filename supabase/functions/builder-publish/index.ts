@@ -26,39 +26,103 @@ function timingSafeEqualString(a: string, b: string): boolean {
   return diff === 0;
 }
 
-async function removePublishedStorageBundle(
+async function listStorageObjectsUnderPrefix(
   admin: SupabaseClient,
-  storagePath: string,
-  maxAttempts = 3,
-): Promise<{ ok: boolean; error?: string }> {
-  const cleanPath = String(storagePath ?? "").trim().replace(/^\/+/, "");
-  if (!cleanPath) return { ok: true };
+  prefix: string,
+  maxDepth = 8,
+): Promise<string[]> {
+  const rootPrefix = String(prefix ?? "").trim().replace(/^\/+|\/+$/g, "");
+  if (!rootPrefix) return [];
 
-  let lastError = "Storage delete failed";
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    try {
-      const { error } = await admin.storage.from("published-sites").remove([cleanPath]);
-      if (!error) {
-        return { ok: true };
-      }
-      const status =
-        (error as { statusCode?: number; status?: number }).statusCode ??
-        (error as { status?: number }).status;
-      if (status === 404 || /not\s*found|no such/i.test(error.message ?? "")) {
-        return { ok: true };
-      }
-      lastError = error.message || "Storage delete failed";
-    } catch (err) {
-      lastError = err instanceof Error ? err.message : "Storage delete failed";
-    }
+  const files: string[] = [];
+  const queue: Array<{ dir: string; depth: number }> = [{ dir: rootPrefix, depth: 0 }];
+  const visitedDirs = new Set<string>();
 
-    if (attempt < maxAttempts) {
-      await new Promise((resolve) => setTimeout(resolve, attempt * 250));
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    if (visitedDirs.has(current.dir) || current.depth > maxDepth) continue;
+    visitedDirs.add(current.dir);
+
+    let offset = 0;
+    const limit = 100;
+    while (true) {
+      const { data, error } = await admin.storage
+        .from("published-sites")
+        .list(current.dir, { limit, offset });
+      if (error || !Array.isArray(data) || data.length === 0) {
+        break;
+      }
+
+      for (const item of data) {
+        const name = typeof item?.name === "string" ? item.name.trim() : "";
+        if (!name || name === ".emptyFolderPlaceholder") continue;
+        const fullPath = `${current.dir}/${name}`;
+        // In Supabase Storage, folder placeholders have id === null and metadata === null
+        if (item.id === null || item.metadata === null) {
+          queue.push({ dir: fullPath, depth: current.depth + 1 });
+        } else {
+          files.push(fullPath);
+        }
+      }
+
+      if (data.length < limit) break;
+      offset += limit;
     }
   }
 
-  console.error("[builder-publish] storage remove failed:", cleanPath, lastError);
-  return { ok: false, error: lastError };
+  return files;
+}
+
+async function removePublishedStoragePaths(
+  admin: SupabaseClient,
+  paths: string[],
+  maxAttempts = 3,
+): Promise<{ ok: boolean; error?: string }> {
+  const cleanPaths = Array.from(
+    new Set(
+      paths
+        .map((p) => String(p ?? "").trim().replace(/^\/+/, ""))
+        .filter(Boolean),
+    ),
+  );
+  if (cleanPaths.length === 0) return { ok: true };
+
+  let lastError = "Storage delete failed";
+  for (let i = 0; i < cleanPaths.length; i += 100) {
+    const batch = cleanPaths.slice(i, i + 100);
+    let batchOk = false;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        const { error } = await admin.storage.from("published-sites").remove(batch);
+        if (!error) {
+          batchOk = true;
+          break;
+        }
+        const status =
+          (error as { statusCode?: number; status?: number }).statusCode ??
+          (error as { status?: number }).status;
+        if (status === 404 || /not\s*found|no such/i.test(error.message ?? "")) {
+          batchOk = true;
+          break;
+        }
+        lastError = error.message || "Storage delete failed";
+      } catch (err) {
+        lastError = err instanceof Error ? err.message : "Storage delete failed";
+      }
+
+      if (attempt < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, attempt * 250));
+      }
+    }
+
+    if (!batchOk) {
+      console.error("[builder-publish] storage remove failed:", batch, lastError);
+      return { ok: false, error: lastError };
+    }
+  }
+
+  return { ok: true };
 }
 
 function escapeHtmlText(str: string): string {
@@ -72,16 +136,63 @@ function escapeHtmlText(str: string): string {
 function isLocalRef(ref: string): boolean {
   const trimmed = ref.trim();
   if (!trimmed) return false;
-  return !/^(?:https?:|\/\/|data:|blob:|mailto:|tel:|#)/i.test(trimmed);
+  return !/^(?:https?:|\/\/|data:|blob:|mailto:|tel:|javascript:|#)/i.test(trimmed);
 }
 
-function cleanLocalPath(ref: string): string {
-  return ref
+function normalizePosixFromBase(baseFilePath: string, ref: string): string {
+  const cleanRef = ref.trim().split("#")[0].split("?")[0].replace(/\\/g, "/");
+  const isRootAbsolute = cleanRef.startsWith("/");
+  const baseParts = isRootAbsolute
+    ? []
+    : baseFilePath.replace(/\\/g, "/").split("/").slice(0, -1).filter(Boolean);
+
+  const combined = [...baseParts];
+  for (const seg of cleanRef.replace(/^\/+/, "").split("/")) {
+    if (!seg || seg === ".") continue;
+    if (seg === "..") {
+      if (combined.length > 0) combined.pop();
+      continue;
+    }
+    combined.push(seg);
+  }
+  return combined.join("/");
+}
+
+function resolveLocalFilePath(
+  baseFilePath: string,
+  ref: string,
+  files: Record<string, string>,
+  tryJsExtensions = false,
+): string | null {
+  if (!isLocalRef(ref)) return null;
+
+  const candidates: string[] = [];
+  const relativeResolved = normalizePosixFromBase(baseFilePath, ref);
+  if (relativeResolved) candidates.push(relativeResolved);
+
+  const rootFallback = ref
     .trim()
     .split("#")[0]
     .split("?")[0]
+    .replace(/\\/g, "/")
     .replace(/^(?:\.\/)+/, "")
     .replace(/^\/+/, "");
+  if (rootFallback && rootFallback !== relativeResolved) {
+    candidates.push(rootFallback);
+  }
+
+  for (const cand of candidates) {
+    if (typeof files[cand] === "string") return cand;
+    if (tryJsExtensions) {
+      for (const ext of [".js", ".mjs", "/index.js"]) {
+        if (typeof files[`${cand}${ext}`] === "string") {
+          return `${cand}${ext}`;
+        }
+      }
+    }
+  }
+
+  return null;
 }
 
 function getAttr(attrs: string, name: string): string | null {
@@ -127,18 +238,39 @@ function toDataUri(path: string, content: string): string | null {
   return `data:${mime};base64,${btoa(bin)}`;
 }
 
-function rewriteCssAssetUrls(css: string, files: Record<string, string>): string {
-  return css.replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (match, _quote: string, ref: string) => {
-    if (!isLocalRef(ref)) return match;
-    const clean = cleanLocalPath(ref);
-    const asset = files[clean];
+function processCssWithImports(
+  css: string,
+  baseCssPath: string,
+  files: Record<string, string>,
+  visited: Set<string>,
+): string {
+  const withImports = css.replace(
+    /@import\s+(?:url\(\s*)?(['"]?)([^)'";\s]+)\1\s*\)?([^;]*);/gi,
+    (match, _quote: string, ref: string, mediaClause: string) => {
+      if (!isLocalRef(ref)) return match;
+      const resolved = resolveLocalFilePath(baseCssPath, ref, files);
+      if (!resolved || visited.has(resolved)) return match;
+      const importedCss = files[resolved];
+      if (typeof importedCss !== "string") return match;
+
+      visited.add(resolved);
+      const processed = processCssWithImports(importedCss, resolved, files, visited);
+      const media = String(mediaClause ?? "").trim();
+      return media ? `@media ${media} {\n${processed}\n}` : processed;
+    },
+  );
+
+  return withImports.replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (match, _quote: string, ref: string) => {
+    const resolved = resolveLocalFilePath(baseCssPath, ref, files);
+    if (!resolved) return match;
+    const asset = files[resolved];
     if (typeof asset !== "string") return match;
-    const uri = toDataUri(clean, asset);
+    const uri = toDataUri(resolved, asset);
     return uri ? `url("${uri}")` : match;
   });
 }
 
-function rewriteSrcset(srcset: string, files: Record<string, string>): string {
+function rewriteSrcset(baseFilePath: string, srcset: string, files: Record<string, string>): string {
   return srcset
     .split(",")
     .map((candidate) => {
@@ -147,10 +279,11 @@ function rewriteSrcset(srcset: string, files: Record<string, string>): string {
       const parts = trimmed.split(/\s+/);
       const ref = parts[0];
       if (!ref || !isLocalRef(ref)) return candidate;
-      const clean = cleanLocalPath(ref);
-      const asset = files[clean];
+      const resolved = resolveLocalFilePath(baseFilePath, ref, files);
+      if (!resolved) return candidate;
+      const asset = files[resolved];
       if (typeof asset !== "string") return candidate;
-      const uri = toDataUri(clean, asset);
+      const uri = toDataUri(resolved, asset);
       if (!uri) return candidate;
       parts[0] = uri;
       return parts.join(" ");
@@ -163,30 +296,112 @@ function replaceAttr(tag: string, name: string, nextVal: string): string {
   return tag.replace(re, `$1"${nextVal}"`);
 }
 
+function hasLocalModuleImports(
+  js: string,
+  baseJsPath: string,
+  files: Record<string, string>,
+): boolean {
+  let found = false;
+  const check = (spec: string) => {
+    if (!found && resolveLocalFilePath(baseJsPath, spec, files, true)) {
+      found = true;
+    }
+  };
+
+  js.replace(
+    /(\b(?:import|export)\b[\w\s{},*$\n\r]*?\bfrom\s*)(['"])([^'"]+)\2/g,
+    (m, _p: string, _q: string, spec: string) => {
+      check(spec);
+      return m;
+    },
+  );
+  if (found) return true;
+
+  js.replace(
+    /(^|[;\n\r{}])([ \t]*import\s+)(['"])([^'"]+)\3/g,
+    (m, _b: string, _p: string, _q: string, spec: string) => {
+      check(spec);
+      return m;
+    },
+  );
+  if (found) return true;
+
+  js.replace(
+    /(\bimport\s*\(\s*)(['"])([^'"]+)\2(\s*\))/g,
+    (m, _p: string, _q: string, spec: string) => {
+      check(spec);
+      return m;
+    },
+  );
+  return found;
+}
+
+function rewriteLocalModulePathsToRoot(
+  js: string,
+  baseJsPath: string,
+  files: Record<string, string>,
+): string {
+  let out = js.replace(
+    /(\b(?:import|export)\b[\w\s{},*$\n\r]*?\bfrom\s*)(['"])([^'"]+)\2/g,
+    (match, prefix: string, quote: string, spec: string) => {
+      const target = resolveLocalFilePath(baseJsPath, spec, files, true);
+      return target ? `${prefix}${quote}/${target}${quote}` : match;
+    },
+  );
+
+  out = out.replace(
+    /(^|[;\n\r{}])([ \t]*import\s+)(['"])([^'"]+)\3/g,
+    (match, boundary: string, prefix: string, quote: string, spec: string) => {
+      const target = resolveLocalFilePath(baseJsPath, spec, files, true);
+      return target ? `${boundary}${prefix}${quote}/${target}${quote}` : match;
+    },
+  );
+
+  out = out.replace(
+    /(\bimport\s*\(\s*)(['"])([^'"]+)\2(\s*\))/g,
+    (match, prefix: string, quote: string, spec: string, suffix: string) => {
+      const target = resolveLocalFilePath(baseJsPath, spec, files, true);
+      return target ? `${prefix}${quote}/${target}${quote}${suffix}` : match;
+    },
+  );
+
+  return out;
+}
+
 /**
- * Bundles virtual HTML/CSS/JS/asset files into a single self-contained HTML file
- * so Vercel Edge Middleware can serve <slug>.openmi.space in a single fast request.
+ * Bundles virtual HTML/CSS/JS/asset files for a specific HTML entry page.
+ * Simple scripts without local ES module imports are inlined for single-request speed;
+ * module scripts that import local JS files are linked to /<path> so published multi-file modules work cleanly.
  */
-function bundleProjectToHtml(files: Record<string, string>, title: string): string {
-  let html = files["index.html"] ?? "";
+function bundleProjectToHtml(
+  files: Record<string, string>,
+  title: string,
+  entryPath = "index.html",
+): string {
+  let html = files[entryPath] ?? "";
   if (!html.trim()) {
     html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtmlText(title)}</title></head><body></body></html>`;
   }
+
+  const cssVisited = new Set<string>();
 
   // Inline local <link rel="stylesheet" href="..."> and icon links regardless of attribute order
   html = html.replace(/<link\b([^>]*?)\/?>/gi, (match, attrs: string) => {
     const rel = getAttr(attrs, "rel") ?? "";
     const href = getAttr(attrs, "href");
     if (!href || !isLocalRef(href)) return match;
-    const clean = cleanLocalPath(href);
-    const content = files[clean];
+    const resolved = resolveLocalFilePath(entryPath, href, files);
+    if (!resolved) return match;
+    const content = files[resolved];
     if (typeof content !== "string") return match;
 
     if (/\bstylesheet\b/i.test(rel)) {
-      return `<style data-openmi-file="${clean}">\n${rewriteCssAssetUrls(content, files)}\n</style>`;
+      cssVisited.add(resolved);
+      const compiledCss = processCssWithImports(content, resolved, files, cssVisited);
+      return `<style data-openmi-file="${resolved}">\n${compiledCss}\n</style>`;
     }
     if (/\bicon\b/i.test(rel)) {
-      const uri = toDataUri(clean, content);
+      const uri = toDataUri(resolved, content);
       if (uri) {
         return replaceAttr(match, "href", uri);
       }
@@ -194,18 +409,33 @@ function bundleProjectToHtml(files: Record<string, string>, title: string): stri
     return match;
   });
 
-  // Inline local <script ... src="..."></script> regardless of attribute order
-  html = html.replace(/<script\b([^>]*)>\s*<\/script>/gi, (match, attrs: string) => {
+  // Handle local <script ... src="..."></script> and inline <script type="module">...</script>
+  html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (match, attrs: string, inlineBody: string) => {
     const src = getAttr(attrs, "src");
-    if (!src || !isLocalRef(src)) return match;
-    const clean = cleanLocalPath(src);
-    const js = files[clean];
-    if (typeof js !== "string") return match;
-
     const isModule = /\btype\s*=\s*["']module["']/i.test(attrs);
-    const typeAttr = isModule ? ' type="module"' : "";
-    const safeJs = js.replace(/<\/script>/gi, "<\\/script>");
-    return `<script${typeAttr} data-openmi-file="${clean}">\n${safeJs}\n</script>`;
+
+    if (src) {
+      if (!isLocalRef(src) || inlineBody.trim().length > 0) return match;
+      const resolved = resolveLocalFilePath(entryPath, src, files, isModule);
+      if (!resolved) return match;
+      const js = files[resolved];
+      if (typeof js !== "string") return match;
+
+      if (isModule && hasLocalModuleImports(js, resolved, files)) {
+        return `<script type="module" src="/${resolved}"></script>`;
+      }
+
+      const typeAttr = isModule ? ' type="module"' : "";
+      const safeJs = js.replace(/<\/script>/gi, "<\\/script>");
+      return `<script${typeAttr} data-openmi-file="${resolved}">\n${safeJs}\n</script>`;
+    }
+
+    if (isModule && inlineBody.trim().length > 0 && hasLocalModuleImports(inlineBody, entryPath, files)) {
+      const rewrittenInline = rewriteLocalModulePathsToRoot(inlineBody, entryPath, files);
+      return `<script${attrs}>${rewrittenInline.replace(/<\/script>/gi, "<\\/script>")}</script>`;
+    }
+
+    return match;
   });
 
   // Inline local asset references in <img src|srcset> and <source src|srcset>
@@ -213,16 +443,18 @@ function bundleProjectToHtml(files: Record<string, string>, title: string): stri
     let next = match;
     const src = getAttr(attrs, "src");
     if (src && isLocalRef(src)) {
-      const clean = cleanLocalPath(src);
-      const asset = files[clean];
-      if (typeof asset === "string") {
-        const uri = toDataUri(clean, asset);
-        if (uri) next = replaceAttr(next, "src", uri);
+      const resolved = resolveLocalFilePath(entryPath, src, files);
+      if (resolved) {
+        const asset = files[resolved];
+        if (typeof asset === "string") {
+          const uri = toDataUri(resolved, asset);
+          if (uri) next = replaceAttr(next, "src", uri);
+        }
       }
     }
     const srcset = getAttr(attrs, "srcset");
     if (srcset) {
-      const updated = rewriteSrcset(srcset, files);
+      const updated = rewriteSrcset(entryPath, srcset, files);
       if (updated !== srcset) {
         next = replaceAttr(next, "srcset", updated);
       }
@@ -230,9 +462,9 @@ function bundleProjectToHtml(files: Record<string, string>, title: string): stri
     return next;
   });
 
-  // Rewrite CSS url(...) inside inline <style> tags
+  // Rewrite CSS @import and url(...) inside inline <style> tags
   html = html.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (_m, open: string, css: string, close: string) => {
-    return `${open}${rewriteCssAssetUrls(css, files)}${close}`;
+    return `${open}${processCssWithImports(css, entryPath, files, cssVisited)}${close}`;
   });
 
   return html;
@@ -508,52 +740,118 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const bundledHtml = bundleProjectToHtml(files, title);
-    const sizeCheck = checkBundledHtmlSize(bundledHtml);
-    if (!sizeCheck.ok) {
-      return jsonResponse(
-        {
-          error: "bundle_too_large",
-          message: sizeCheck.error,
-          bundle_bytes: sizeCheck.bytes,
-          max_bundle_bytes: sizeCheck.maxBytes,
-        },
-        413,
-      );
+    interface PublishArtifact {
+      storagePath: string;
+      content: string;
+      contentType: string;
+      bytes: number;
     }
-    const bundleBytes = sizeCheck.bytes;
-    const storagePath = `${v.slug}/index.html`;
 
-    const { error: uploadErr } = await admin.storage
-      .from("published-sites")
-      .upload(storagePath, new Blob([bundledHtml], { type: "text/html; charset=utf-8" }), {
-        upsert: true,
-        contentType: "text/html; charset=utf-8",
-        cacheControl: "60",
-      });
+    const artifacts: PublishArtifact[] = [];
+    const seenStoragePaths = new Set<string>();
+    let totalBundleBytes = 0;
 
-    if (uploadErr) {
-      const statusCode =
-        (uploadErr as { statusCode?: number; status?: number }).statusCode ??
-        (uploadErr as { status?: number }).status;
-      if (
-        statusCode === 413 ||
-        /maximum allowed size|payload too large|entity too large/i.test(uploadErr.message ?? "")
-      ) {
+    const sortedPaths = Object.keys(files).sort((a, b) => {
+      if (a === "index.html") return -1;
+      if (b === "index.html") return 1;
+      return a.localeCompare(b);
+    });
+
+    for (const rawPath of sortedPaths) {
+      const cleanRelPath = String(rawPath ?? "")
+        .trim()
+        .replace(/\\/g, "/")
+        .replace(/^(?:\.\/)+/, "")
+        .replace(/^\/+/, "");
+      if (!cleanRelPath || cleanRelPath.includes("..")) continue;
+
+      const lower = cleanRelPath.toLowerCase();
+      let content = "";
+      let contentType = "";
+
+      if (lower.endsWith(".html") || lower.endsWith(".htm")) {
+        content = bundleProjectToHtml(files, title, rawPath);
+        contentType = "text/html; charset=utf-8";
+      } else if (lower.endsWith(".js") || lower.endsWith(".mjs")) {
+        content = rewriteLocalModulePathsToRoot(String(files[rawPath] ?? ""), rawPath, files);
+        contentType = "application/javascript; charset=utf-8";
+      } else if (lower.endsWith(".json")) {
+        content = String(files[rawPath] ?? "");
+        contentType = "application/json; charset=utf-8";
+      } else {
+        continue;
+      }
+
+      const sizeCheck = checkBundledHtmlSize(content);
+      if (!sizeCheck.ok) {
         return jsonResponse(
           {
             error: "bundle_too_large",
-            message: `Compiled HTML bundle (${Math.ceil(bundleBytes / 1024)} KB) exceeds the ${Math.round(MAX_BUNDLE_BYTES / 1024 / 1024)} MB storage limit. Reduce or compress embedded assets and try again.`,
-            bundle_bytes: bundleBytes,
-            max_bundle_bytes: MAX_BUNDLE_BYTES,
+            message: `${cleanRelPath}: ${sizeCheck.error}`,
+            bundle_bytes: sizeCheck.bytes,
+            max_bundle_bytes: sizeCheck.maxBytes,
           },
           413,
         );
       }
-      return jsonResponse(
-        { error: "storage_upload_failed", message: `Failed to upload site bundle: ${uploadErr.message}` },
-        500,
-      );
+
+      const objectPath = `${v.slug}/${cleanRelPath}`;
+      if (seenStoragePaths.has(objectPath)) continue;
+      seenStoragePaths.add(objectPath);
+      totalBundleBytes += sizeCheck.bytes;
+      artifacts.push({
+        storagePath: objectPath,
+        content,
+        contentType,
+        bytes: sizeCheck.bytes,
+      });
+    }
+
+    const storagePath = `${v.slug}/index.html`;
+    const bundleBytes = totalBundleBytes;
+    const uploadedPaths: string[] = [];
+
+    for (const artifact of artifacts) {
+      const { error: uploadErr } = await admin.storage
+        .from("published-sites")
+        .upload(
+          artifact.storagePath,
+          new Blob([artifact.content], { type: artifact.contentType }),
+          {
+            upsert: true,
+            contentType: artifact.contentType,
+            cacheControl: "60",
+          },
+        );
+
+      if (uploadErr) {
+        if (v.slug !== existingSite?.slug && uploadedPaths.length > 0) {
+          await removePublishedStoragePaths(admin, uploadedPaths, 2);
+        }
+        const statusCode =
+          (uploadErr as { statusCode?: number; status?: number }).statusCode ??
+          (uploadErr as { status?: number }).status;
+        if (
+          statusCode === 413 ||
+          /maximum allowed size|payload too large|entity too large/i.test(uploadErr.message ?? "")
+        ) {
+          return jsonResponse(
+            {
+              error: "bundle_too_large",
+              message: `Compiled bundle artifact (${Math.ceil(artifact.bytes / 1024)} KB) exceeds the ${Math.round(MAX_BUNDLE_BYTES / 1024 / 1024)} MB storage limit. Reduce or compress embedded assets and try again.`,
+              bundle_bytes: artifact.bytes,
+              max_bundle_bytes: MAX_BUNDLE_BYTES,
+            },
+            413,
+          );
+        }
+        return jsonResponse(
+          { error: "storage_upload_failed", message: `Failed to upload site bundle: ${uploadErr.message}` },
+          500,
+        );
+      }
+
+      uploadedPaths.push(artifact.storagePath);
     }
 
     const nowIso = new Date().toISOString();
@@ -581,7 +879,7 @@ Deno.serve(async (req: Request) => {
 
     if (upsertErr) {
       if (storagePath !== existingSite?.storage_path) {
-        await removePublishedStorageBundle(admin, storagePath, 2);
+        await removePublishedStoragePaths(admin, uploadedPaths, 2);
       }
       if (
         upsertErr.code === "23505" ||
@@ -597,12 +895,28 @@ Deno.serve(async (req: Request) => {
 
     const warnings: string[] = [...scan.warnings];
 
-    // Delete old bundle when project slug is renamed
+    // Delete stale files in current slug (removed pages/scripts) and all files from old slug if renamed
+    const uploadedSet = new Set(uploadedPaths);
+    const stalePaths: string[] = [];
+
+    const currentExisting = await listStorageObjectsUnderPrefix(admin, v.slug);
+    for (const p of currentExisting) {
+      if (!uploadedSet.has(p)) {
+        stalePaths.push(p);
+      }
+    }
+
     if (existingSite?.storage_path && existingSite.storage_path !== storagePath) {
-      const oldRm = await removePublishedStorageBundle(admin, existingSite.storage_path, 3);
+      const oldPrefix = existingSite.slug || existingSite.storage_path.split("/")[0];
+      const oldExisting = oldPrefix ? await listStorageObjectsUnderPrefix(admin, oldPrefix) : [];
+      stalePaths.push(existingSite.storage_path, ...oldExisting);
+    }
+
+    if (stalePaths.length > 0) {
+      const oldRm = await removePublishedStoragePaths(admin, stalePaths, 3);
       if (!oldRm.ok) {
         warnings.push(
-          `Published at https://${v.slug}.openmi.space, but removing the previous bundle (${existingSite.storage_path}) failed: ${oldRm.error}.`,
+          `Published at https://${v.slug}.openmi.space, but removing stale storage artifacts failed: ${oldRm.error}.`,
         );
       }
     }
@@ -632,7 +946,14 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "site_flagged", message: "Flagged sites cannot be modified." }, 403);
     }
 
-    const rm = await removePublishedStorageBundle(admin, site.storage_path, 3);
+    const slugPrefix = site.slug || String(site.storage_path ?? "").split("/")[0];
+    const listedPaths = slugPrefix ? await listStorageObjectsUnderPrefix(admin, slugPrefix) : [];
+    const pathsToDelete = [
+      ...(site.storage_path ? [site.storage_path] : []),
+      ...listedPaths,
+    ];
+
+    const rm = await removePublishedStoragePaths(admin, pathsToDelete, 3);
     if (!rm.ok) {
       return jsonResponse(
         {

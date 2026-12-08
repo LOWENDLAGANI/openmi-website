@@ -76,11 +76,14 @@ export interface StreamBuilderChatOptions {
   onTextDelta?: (delta: string) => void;
   onFileUpdate?: (path: string, content: string) => void;
   onSqlProposal?: (title: string, sql: string) => void;
+  onWarning?: (msg: string, code?: string, truncatedFiles?: string[]) => void;
 }
 
 export async function streamBuilderChat(opts: StreamBuilderChatOptions): Promise<{
   filesUpdated: number;
   sqlProposals: number;
+  truncated: boolean;
+  truncatedFiles: string[];
 }> {
   const resp = await fetch(BUILDER_CHAT_ENDPOINT, {
     method: "POST",
@@ -117,6 +120,8 @@ export async function streamBuilderChat(opts: StreamBuilderChatOptions): Promise
   let buffer = "";
   let filesUpdated = 0;
   let sqlProposals = 0;
+  let truncated = false;
+  let truncatedFiles: string[] = [];
 
   try {
     while (true) {
@@ -148,6 +153,22 @@ export async function streamBuilderChat(opts: StreamBuilderChatOptions): Promise
         } else if (ev.type === "sql_proposal" && typeof ev.sql === "string") {
           sqlProposals += 1;
           opts.onSqlProposal?.(String(ev.title ?? "Database Migration"), ev.sql);
+        } else if (ev.type === "warning" && typeof ev.message === "string") {
+          const warnFiles = Array.isArray(ev.truncated_files) ? ev.truncated_files.map(String) : [];
+          if (ev.code === "output_truncated") {
+            truncated = true;
+            truncatedFiles = warnFiles;
+          }
+          opts.onWarning?.(
+            ev.message,
+            typeof ev.code === "string" ? ev.code : undefined,
+            warnFiles,
+          );
+        } else if (ev.type === "done") {
+          if (ev.truncated === true) truncated = true;
+          if (Array.isArray(ev.truncated_files) && ev.truncated_files.length > 0) {
+            truncatedFiles = ev.truncated_files.map(String);
+          }
         } else if (ev.type === "error") {
           throw new Error(extractApiError(ev, String(ev.code ?? "Generation error")));
         }
@@ -166,7 +187,7 @@ export async function streamBuilderChat(opts: StreamBuilderChatOptions): Promise
     }
   }
 
-  return { filesUpdated, sqlProposals };
+  return { filesUpdated, sqlProposals, truncated, truncatedFiles };
 }
 
 export async function fetchCreditsStatus(accessToken: string): Promise<CreditsStatus> {
@@ -333,6 +354,7 @@ export async function fetchComposioStatus(
   const params = new URLSearchParams({ action: "status" });
   if (projectId) params.set("project_id", projectId);
   const resp = await fetch(`${COMPOSIO_SUPABASE_ENDPOINT}?${params.toString()}`, {
+    cache: "no-store",
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   const json = await resp.json().catch(() => ({}));
@@ -362,8 +384,10 @@ export async function initiateComposioConnect(accessToken: string): Promise<{
 export async function fetchUserSupabaseProjects(accessToken: string): Promise<{
   mock_mode: boolean;
   projects: SupabaseProjectOption[];
+  diagnostic?: string | null;
 }> {
   const resp = await fetch(`${COMPOSIO_SUPABASE_ENDPOINT}?action=projects`, {
+    cache: "no-store",
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   const json = await resp.json().catch(() => ({}));
@@ -375,8 +399,10 @@ export async function bindSupabaseProject(
   accessToken: string,
   payload: {
     project_id: string;
-    supabase_project_ref: string;
-    supabase_project_name: string;
+    manual?: boolean;
+    supabase_url?: string;
+    supabase_project_ref?: string;
+    supabase_project_name?: string;
     supabase_anon_key?: string;
     project_title?: string;
     project_description?: string;
@@ -395,6 +421,22 @@ export async function bindSupabaseProject(
   const json = await resp.json().catch(() => ({}));
   if (!resp.ok) throw new Error(extractApiError(json, "Failed to bind Supabase project"));
   return json;
+}
+
+export async function unbindSupabaseProject(
+  accessToken: string,
+  projectId: string,
+): Promise<void> {
+  const resp = await fetch(COMPOSIO_SUPABASE_ENDPOINT, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ action: "unbind-project", project_id: projectId }),
+  });
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(extractApiError(json, "Failed to unbind Supabase project"));
 }
 
 export async function executeSqlMigration(

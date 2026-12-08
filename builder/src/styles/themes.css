@@ -1137,6 +1137,23 @@ button.file-chip:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.preview-page-select {
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  cursor: pointer;
+  outline: none;
+  max-width: 150px;
+}
+.preview-page-select:hover {
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
 
 .preview-frame-wrap {
   flex: 1;

@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowUp,
+  Check,
   CheckCircle2,
+  Copy,
   Database,
   FileCode2,
   History,
@@ -61,6 +63,7 @@ export function ChatPanel({
   className = "",
 }: ChatPanelProps) {
   const [prompt, setPrompt] = useState("");
+  const [copiedProposalId, setCopiedProposalId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -74,6 +77,18 @@ export function ChatPanel({
     if (!trimmed || isGenerating) return;
     setPrompt("");
     onSendPrompt(trimmed);
+  }
+
+  async function handleCopySql(proposal: SqlProposal) {
+    try {
+      await navigator.clipboard.writeText(proposal.sql);
+      setCopiedProposalId(proposal.id);
+      window.setTimeout(() => {
+        setCopiedProposalId((cur) => (cur === proposal.id ? null : cur));
+      }, 1800);
+    } catch {
+      // ignore clipboard errors in restricted browsers
+    }
   }
 
   return (
@@ -190,6 +205,8 @@ export function ChatPanel({
                   {m.sqlProposals &&
                     m.sqlProposals.map((proposal) => {
                       const lint = lintSqlMigration(proposal.sql);
+                      const isManualBackend = Boolean(backend && backend.connection_id === null);
+                      const isCopied = copiedProposalId === proposal.id;
                       return (
                         <div key={proposal.id} className="sql-card">
                           <div className="sql-card-head">
@@ -197,28 +214,44 @@ export function ChatPanel({
                               <Database size={13} />
                               {proposal.title}
                             </span>
-                            {proposal.status === "applied" ? (
-                              <span className="pill-badge live">
-                                <CheckCircle2 size={11} />
-                                Applied
-                              </span>
-                            ) : (
+                            <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                               <button
                                 type="button"
-                                className="btn btn-sm btn-lime"
-                                disabled={!lint.ok || proposal.status === "applying" || !backend}
-                                onClick={() => onApplySql(m.id, proposal)}
+                                className="btn btn-sm"
+                                onClick={() => handleCopySql(proposal)}
+                                title="Copy SQL to clipboard"
                               >
-                                <Play size={11} />
-                                {proposal.status === "applying" ? "Running…" : "Apply SQL"}
+                                {isCopied ? <Check size={11} /> : <Copy size={11} />}
+                                {isCopied ? "Copied" : "Copy SQL"}
                               </button>
-                            )}
+                              {proposal.status === "applied" ? (
+                                <span className="pill-badge live">
+                                  <CheckCircle2 size={11} />
+                                  Applied
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-lime"
+                                  disabled={!lint.ok || proposal.status === "applying" || !backend || isManualBackend}
+                                  onClick={() => onApplySql(m.id, proposal)}
+                                >
+                                  <Play size={11} />
+                                  {proposal.status === "applying" ? "Running…" : "Apply SQL"}
+                                </button>
+                              )}
+                            </div>
                           </div>
                           <pre>{proposal.sql}</pre>
                           <div className="sql-card-foot">
                             {!backend && (
                               <div className="sql-warn">
                                 Connect a Supabase project in the Database tab to run this migration.
+                              </div>
+                            )}
+                            {isManualBackend && proposal.status !== "applied" && (
+                              <div className="sql-warn">
+                                Manual connection active — copy this SQL into your Supabase SQL Editor, or connect Composio OAuth for 1-click apply.
                               </div>
                             )}
                             {lint.blockedReasons.map((r) => (

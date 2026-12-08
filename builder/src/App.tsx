@@ -96,8 +96,8 @@ function deriveProjectTitle(prompt: string): string {
 
 function stripProtocolBlocks(text: string): string {
   return text
-    .replace(/<<<FILE\s+path="[^"]+">>>[\s\S]*?(?:<<<END_FILE>>>|$)/g, "")
-    .replace(/<<<SQL_MIGRATION\s+title="[^"]+">>>[\s\S]*?(?:<<<END_SQL_MIGRATION>>>|$)/g, "")
+    .replace(/<<<FILE\s+path=["'][^"']+["']\s*>>>[\s\S]*?(?:<<<END_FILE>>>|$)/g, "")
+    .replace(/<<<SQL_MIGRATION\s+title=["'][^"']+["']\s*>>>[\s\S]*?(?:<<<END_SQL_MIGRATION>>>|$)/g, "")
     .trim();
 }
 
@@ -262,6 +262,11 @@ export function App() {
         setView("workspace");
         setBannerToast("Supabase connected via Composio OAuth! Pick a project to bind.");
         window.history.replaceState({}, "", "/build");
+      } else if (supabaseParam === "pending") {
+        setStageTab("database");
+        setView("workspace");
+        setBannerToast("Supabase authorization is still pending. Click Refresh Status in the Database tab.");
+        window.history.replaceState({}, "", "/build");
       } else if (supabaseParam === "error") {
         setStageTab("database");
         setView("workspace");
@@ -302,6 +307,9 @@ export function App() {
         setPublishedProjectIds(new Set(pubRows.map((r) => String(r.project_id))));
       }
 
+      const isSupabaseRedirect =
+        supabaseParam === "connected" || supabaseParam === "pending" || supabaseParam === "error";
+
       if (!dbErr && Array.isArray(dbProjects)) {
         const list = dbProjects as BuilderProject[];
         const dbIds = new Set(list.map((p) => p.id));
@@ -341,9 +349,13 @@ export function App() {
         if (remixedProjectId) {
           setActiveProjectId(remixedProjectId);
           setView("workspace");
-        } else if ((supabaseParam === "connected" || supabaseParam === "error") && list.length > 0) {
-          setActiveProjectId(list[0].id);
-          setView("workspace");
+        } else if (isSupabaseRedirect) {
+          if (list.length > 0) {
+            setActiveProjectId(list[0].id);
+            setView("workspace");
+          } else if (supabaseParam === "connected") {
+            setBannerToast("Supabase connected! Create or open a project to bind your database.");
+          }
         }
         return;
       }
@@ -352,9 +364,13 @@ export function App() {
       try {
         const parsed = readLocalProjects(userId);
         setProjects(parsed);
-        if ((supabaseParam === "connected" || supabaseParam === "error") && parsed.length > 0) {
-          setActiveProjectId(parsed[0].id);
-          setView("workspace");
+        if (isSupabaseRedirect) {
+          if (parsed.length > 0) {
+            setActiveProjectId(parsed[0].id);
+            setView("workspace");
+          } else if (supabaseParam === "connected") {
+            setBannerToast("Supabase connected! Create or open a project to bind your database.");
+          }
         }
       } catch {
         setProjects([]);
@@ -660,6 +676,17 @@ export function App() {
             const proposalsCopy = [...proposals];
             syncAssistantMessage((m) => ({ ...m, sqlProposals: proposalsCopy }));
           },
+          onWarning: (msg, code) => {
+            if (activeProjectIdRef.current === targetProjectId) {
+              setBannerToast(msg);
+            }
+            if (code === "output_truncated") {
+              syncAssistantMessage((m) => {
+                const base = m.content ? `${m.content}\n\n` : "";
+                return { ...m, content: `${base}⚠️ ${msg}` };
+              });
+            }
+          },
         });
 
         if (updatedPaths.length > 0) {
@@ -766,6 +793,7 @@ export function App() {
     function handleMessage(ev: MessageEvent) {
       const data = ev.data;
       if (!data || data.__openmi !== PREVIEW_BRIDGE_SOURCE) return;
+      if (data.type === "navigate") return;
 
       if (Array.isArray(data.batch)) {
         for (const item of data.batch) {

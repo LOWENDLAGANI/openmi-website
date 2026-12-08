@@ -406,6 +406,104 @@ async function recordSiteView(slug: string, request: Request): Promise<void> {
   }).catch(() => null);
 }
 
+const ASSET_MIME_BY_EXT: Record<string, string> = {
+  js: "application/javascript; charset=utf-8",
+  mjs: "application/javascript; charset=utf-8",
+  css: "text/css; charset=utf-8",
+  json: "application/json; charset=utf-8",
+  svg: "image/svg+xml; charset=utf-8",
+  txt: "text/plain; charset=utf-8",
+  xml: "application/xml; charset=utf-8",
+};
+
+export interface PublishedStorageResolution {
+  candidates: string[];
+  isStaticAsset: boolean;
+  contentType: string;
+}
+
+export function resolvePublishedStorageCandidates(
+  storagePath: string,
+  pathname: string,
+): PublishedStorageResolution {
+  const normalizedStorage = String(storagePath ?? "").trim().replace(/^\/+/, "");
+  const parts = normalizedStorage.split("/").filter(Boolean);
+  const slugPrefix = parts.length > 1 ? parts.slice(0, -1).join("/") : (parts[0] ?? "");
+
+  let decodedPath = pathname || "/";
+  try {
+    decodedPath = decodeURIComponent(decodedPath);
+  } catch {
+    // keep raw pathname if malformed percent-encoding
+  }
+
+  if (
+    !slugPrefix ||
+    decodedPath.includes("\0") ||
+    decodedPath.includes("\\") ||
+    decodedPath.split("/").some((seg) => seg === "..")
+  ) {
+    return { candidates: [], isStaticAsset: false, contentType: "text/html; charset=utf-8" };
+  }
+
+  const cleanPath = decodedPath.replace(/^\/+/, "").replace(/\/{2,}/g, "/");
+  if (!cleanPath || cleanPath.toLowerCase() === "index.html") {
+    return {
+      candidates: [normalizedStorage],
+      isStaticAsset: false,
+      contentType: "text/html; charset=utf-8",
+    };
+  }
+
+  const extMatch = /\.([a-z0-9]+)$/i.exec(cleanPath);
+  const ext = extMatch ? extMatch[1].toLowerCase() : "";
+
+  if (ext === "html" || ext === "htm") {
+    return {
+      candidates: Array.from(new Set([`${slugPrefix}/${cleanPath}`, normalizedStorage])),
+      isStaticAsset: false,
+      contentType: "text/html; charset=utf-8",
+    };
+  }
+
+  if (ext && ASSET_MIME_BY_EXT[ext]) {
+    return {
+      candidates: [`${slugPrefix}/${cleanPath}`],
+      isStaticAsset: true,
+      contentType: ASSET_MIME_BY_EXT[ext],
+    };
+  }
+
+  if (STATIC_ASSET_EXT_RE.test(`/${cleanPath}`)) {
+    return {
+      candidates: [`${slugPrefix}/${cleanPath}`],
+      isStaticAsset: true,
+      contentType: "application/octet-stream",
+    };
+  }
+
+  if (decodedPath.endsWith("/")) {
+    const trimmed = cleanPath.replace(/\/+$/, "");
+    return {
+      candidates: Array.from(new Set([`${slugPrefix}/${trimmed}/index.html`, normalizedStorage])),
+      isStaticAsset: false,
+      contentType: "text/html; charset=utf-8",
+    };
+  }
+
+  return {
+    candidates: Array.from(
+      new Set([
+        `${slugPrefix}/${cleanPath}.html`,
+        `${slugPrefix}/${cleanPath}/index.html`,
+        normalizedStorage,
+      ]),
+    ),
+    isStaticAsset: false,
+    contentType: "text/html; charset=utf-8",
+  };
+}
+
 export default async function middleware(
   request: Request,
   context?: { waitUntil?: (p: Promise<unknown>) => void },
@@ -441,17 +539,58 @@ export default async function middleware(
       return renderNotFoundPage(slug);
     }
 
-    // 2. Fetch pre-bundled HTML from public Storage bucket
-    const storageUrl = `${getSupabaseUrl()}/storage/v1/object/public/published-sites/${site.storage_path}`;
-    const bundleResp = await fetchWithRetry(storageUrl, {}, { maxAttempts: 2, timeoutMs: 4000, retryDelayMs: 120 });
-    if (!bundleResp.ok) {
-      if (bundleResp.status === 404 || bundleResp.status === 400) {
-        return renderNotFoundPage(slug);
-      }
-      return renderTemporaryErrorPage(slug);
+    // 2. Resolve storage path candidate(s) for multi-page HTML & static JS/JSON/CSS assets
+    const resolved = resolvePublishedStorageCandidates(site.storage_path, url.pathname);
+    if (resolved.candidates.length === 0) {
+      return resolved.isStaticAsset
+        ? new Response("Not Found", { status: 404 })
+        : renderNotFoundPage(slug);
     }
 
-    const rawHtml = await bundleResp.text();
+    let matchedResp: Response | null = null;
+    for (const candidatePath of resolved.candidates) {
+      const storageUrl = `${getSupabaseUrl()}/storage/v1/object/public/published-sites/${candidatePath}`;
+      const resp = await fetchWithRetry(storageUrl, {}, { maxAttempts: 2, timeoutMs: 4000, retryDelayMs: 120 });
+      if (resp.ok) {
+        matchedResp = resp;
+        break;
+      }
+      try {
+        await resp.body?.cancel();
+      } catch {
+        // ignore
+      }
+      if (resp.status !== 404 && resp.status !== 400) {
+        return renderTemporaryErrorPage(slug);
+      }
+    }
+
+    if (!matchedResp) {
+      return resolved.isStaticAsset
+        ? new Response("Not Found", {
+            status: 404,
+            headers: {
+              "Content-Type": "text/plain; charset=utf-8",
+              "X-Content-Type-Options": "nosniff",
+            },
+          })
+        : renderNotFoundPage(slug);
+    }
+
+    if (resolved.isStaticAsset) {
+      const assetBody = await matchedResp.arrayBuffer();
+      return new Response(assetBody, {
+        status: 200,
+        headers: {
+          "Content-Type": resolved.contentType,
+          "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "no-referrer",
+        },
+      });
+    }
+
+    const rawHtml = await matchedResp.text();
     const finalHtml = injectRemixBadge(rawHtml, site.slug, site.remix_enabled !== false);
 
     // 3. Fire-and-forget view count increment for non-bot document GET requests

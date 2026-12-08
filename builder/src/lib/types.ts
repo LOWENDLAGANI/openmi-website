@@ -91,6 +91,7 @@ export interface SupabaseProjectOption {
 
 export interface ProjectBackendBinding {
   project_id: string;
+  connection_id?: string | null;
   supabase_project_ref: string;
   supabase_project_name: string;
   supabase_url: string;
