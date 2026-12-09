@@ -273,7 +273,7 @@ function initRepoAnalyzer() {
         : "3/3 free web chats complete.";
     card.innerHTML = `
       <div class="analyzer-convert-head">
-        <span class="chat-convert-title">&#10022; ${escapeHtml(headline)}</span>
+        <span class="chat-convert-title"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:-2px;margin-right:4px;"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg>${escapeHtml(headline)}</span>
         <span class="chat-convert-reset">Resets in ${escapeHtml(formatResetCountdown(state.reset_at))}</span>
       </div>
       <p class="chat-convert-text">
@@ -394,7 +394,7 @@ function initRepoAnalyzer() {
     const avatar = document.createElement("div");
     avatar.className = "chat-msg-avatar";
     avatar.setAttribute("aria-hidden", "true");
-    avatar.innerHTML = "&#10022;";
+    avatar.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg>`;
     botRow.appendChild(avatar);
 
     const botBubble = document.createElement("div");

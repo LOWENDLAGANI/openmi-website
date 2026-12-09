@@ -44,19 +44,22 @@
 
         <nav class="side-nav">
           <div class="side-nav-label">Console</div>
-          <a href="/dashboard" class="side-link is-active">Overview</a>
+          <a href="/dashboard" class="side-link is-active" aria-current="page">Overview</a>
           <a href="/build" class="side-link">Build App</a>
 
           <div class="side-nav-label" style="margin-top:8px;">Account</div>
           <a href="/provider" class="side-link">Providers (BYOK)</a>
           <a href="/pay" class="side-link">Passes &amp; Billing</a>
-          <a href="/advertise" class="side-link">Advertise</a>
+          <a href="/receipt" class="side-link">Receipt</a>
           <a href="/settings" class="side-link">Settings</a>
 
           <div class="side-nav-label" style="margin-top:8px;">App &amp; Help</div>
           <a href="/download" class="side-link">Download Openmi</a>
           <a href="/support" class="side-link">Contact Support</a>
           <a href="/" class="side-link">Home</a>
+
+          <div class="side-nav-label" style="margin-top:8px;">More</div>
+          <a href="/advertise" class="side-link">Advertise</a>
         </nav>
       </div>
 
@@ -94,7 +97,7 @@
       <section id="signed-out-section" class="signed-out-card hidden">
         <div>
           <h2>Sign in to view your usage &amp; quotas</h2>
-          <p>Check your quota remaining, Quota status, and Rewards balance.</p>
+          <p>Check your remaining quota, quota status, and rewards balance.</p>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
           <a href="/login?next=/dashboard" class="btn btn-primary">Sign in to Console</a>

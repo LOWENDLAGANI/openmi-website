@@ -29,6 +29,7 @@
   </script>
   <meta name="description" content="Sponsor Openmi and reach developers across desktop, Android, and terminal workspaces. Simple 7, 14, and 30-day sponsor slots." />
   <link rel="stylesheet" href="/site.css" />
+  <link rel="stylesheet" href="/currency.css" />
   <style>
     .adv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 20px 0; }
     .pkg-card { border: 1px solid var(--border-strong); border-radius: 12px; padding: 18px; background: var(--surface); display: flex; flex-direction: column; gap: 8px; }
@@ -38,6 +39,64 @@
     .cli-preview .p-pink { color: #ffb5d8; font-weight: 700; }
     .cli-preview .p-lime { color: #c6ff4d; font-weight: 700; }
     .cli-preview .p-muted { color: #9898a2; }
+    .adv-thinking-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 8px;
+      padding: 9px 12px;
+      background: #1b1b20;
+      border: 1px solid #2a2a33;
+      border-radius: 8px;
+      line-height: 1.5;
+    }
+    .adv-thinking-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .adv-thinking-sep {
+      width: 1px;
+      height: 13px;
+      background: #3a3a46;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .adv-thinking-sponsor {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 6px;
+      min-width: 0;
+      word-break: break-word;
+    }
+    .adv-spinner {
+      width: 14px;
+      height: 14px;
+      color: #ffb5d8;
+      animation: adv-spin 0.85s linear infinite;
+      flex-shrink: 0;
+      display: block;
+    }
+    @keyframes adv-spin {
+      to { transform: rotate(360deg); }
+    }
+    .adv-check-icon {
+      width: 12px;
+      height: 12px;
+      color: #c6ff4d;
+      vertical-align: -1.5px;
+      margin-right: 3px;
+      flex-shrink: 0;
+    }
+    .adv-head-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
     .adv-form { display: flex; flex-direction: column; gap: 14px; margin-top: 20px; border: 1px solid var(--border-strong); border-radius: 12px; padding: 20px; background: var(--surface); }
     .adv-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
     .adv-field { display: flex; flex-direction: column; gap: 6px; }
@@ -53,11 +112,16 @@
   <div id="openmi-nav"></div>
 
   <main class="container" style="max-width:860px;padding:40px 20px 64px;">
-    <span class="badge" style="margin-bottom:10px;display:inline-block;">Sponsorship</span>
-    <h1 style="margin:0 0 10px;">Advertise inside Openmi</h1>
-    <p class="muted" style="margin:0 0 20px;max-width:680px;">
-      Show your tool on the Openmi welcome screen and thinking bar.
-    </p>
+    <div class="adv-head-row">
+      <div>
+        <span class="badge" style="margin-bottom:10px;display:inline-block;">Sponsorship</span>
+        <h1 style="margin:0 0 10px;">Advertise inside Openmi</h1>
+        <p class="muted" style="margin:0 0 20px;max-width:680px;">
+          Show your tool on the Openmi welcome screen and thinking bar.
+        </p>
+      </div>
+      <div id="country-selector-slot"></div>
+    </div>
 
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:24px 0 8px;">
       <h2 style="font-size:16px;margin:0;">Live Preview</h2>
@@ -94,15 +158,27 @@
       <!-- Placement 2: Thinking / Activity Bar -->
       <div id="mock-thinking" style="display:none;">
         <div style="margin-bottom:8px;"><span class="p-lime">&gt;</span> <span>Refactor the auth middleware and add unit tests</span></div>
-        <div class="p-muted" style="margin-bottom:12px;font-size:12px;">  ✓ Read src/auth.ts · ✓ Updated src/auth.ts</div>
-        <div style="padding:8px 10px;background:#1b1b20;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-          <span class="p-pink" id="mock-spinner">⠋</span>
-          <span class="p-muted"> Thinking...  │  </span>
-          <span class="p-pink">Sponsor: </span>
-          <span class="p-lime" data-prev-brand>YourBrand</span>
-          <span class="p-muted"> — </span>
-          <span data-prev-tagline>Ship faster with our developer API (free tier included)</span>
-          <span class="p-muted"> (<span data-prev-url>https://yourbrand.dev</span>)</span>
+        <div class="p-muted" style="margin-bottom:12px;font-size:12px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;">
+          <span><svg class="adv-check-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.5 10.5L8.2 14.2L15.8 6.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Read src/auth.ts</span>
+          <span>&middot;</span>
+          <span><svg class="adv-check-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.5 10.5L8.2 14.2L15.8 6.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Updated src/auth.ts</span>
+        </div>
+        <div class="adv-thinking-bar">
+          <span class="adv-thinking-status">
+            <svg class="adv-spinner" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="2.6" />
+              <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
+            </svg>
+            <span class="p-muted">Thinking...</span>
+          </span>
+          <span class="adv-thinking-sep" aria-hidden="true"></span>
+          <span class="adv-thinking-sponsor">
+            <span class="p-pink">Sponsor:</span>
+            <span class="p-lime" data-prev-brand>YourBrand</span>
+            <span class="p-muted">&mdash;</span>
+            <span data-prev-tagline>Ship faster with our developer API (free tier included)</span>
+            <span class="p-pink" data-prev-domain>yourbrand.dev</span>
+          </span>
         </div>
       </div>
     </div>
@@ -151,7 +227,7 @@
 
       <div class="adv-row">
         <div class="adv-field">
-          <label for="adv-amount">Amount Paid (MYR)</label>
+          <label for="adv-amount" id="adv-amount-label">Amount Paid (MYR)</label>
           <input id="adv-amount" class="adv-input" type="number" step="0.01" min="0.01" value="25.00" required />
         </div>
         <div class="adv-field">
@@ -180,10 +256,14 @@
       </a>
       <div class="footer-links">
         <a href="/download">Download</a>
-        <a href="/dashboard">Dashboard</a>
+        <a href="/waitlist">Windows App Waitlist</a>
         <a href="/pay">Passes</a>
         <a href="/advertise">Advertise</a>
         <a href="/support">Support</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="/refund-policy">Refund Policy</a>
+        <a href="https://github.com/LOWENDLAGANI/Openmi-cli" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
     </div>
   </footer>
@@ -191,6 +271,16 @@
   <script src="/site.js"></script>
   <script type="module">
     import { mountTurnstile, getTurnstileToken, resetTurnstile } from "/turnstile.js?v=20261205a";
+    import {
+      initCurrency,
+      getCurrencyState,
+      convertFromMyr,
+      convertToMyr,
+      formatFromMyr,
+      isZeroDecimalCurrency,
+      mountCountrySelector,
+      subscribeCurrency,
+    } from "/currency.js";
 
     const SPONSORS_ENDPOINT = "https://umjlmqeghfrfpduhkits.supabase.co/functions/v1/sponsors";
     const $ = (id) => document.getElementById(id);
@@ -201,28 +291,57 @@
       { id: "30d", name: "30-Day Sponsor", days: 30, price_myr: 80 },
     ];
 
+    function formatDomainLabel(rawUrl) {
+      const cleaned = String(rawUrl || "").trim();
+      if (!cleaned) return "yourbrand.dev";
+      try {
+        const parsed = new URL(/^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`);
+        const host = parsed.hostname.replace(/^www\./i, "");
+        const path = parsed.pathname && parsed.pathname !== "/" ? parsed.pathname.replace(/\/+$/, "") : "";
+        return host + (path.length <= 20 ? path : "");
+      } catch {
+        return cleaned.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+      }
+    }
+
     function renderPackages() {
       const grid = $("pkg-grid");
       const sel = $("adv-pkg");
+      const amountEl = $("adv-amount");
+      const amountLabel = $("adv-amount-label");
       const current = sel.value || "7d";
+      const currState = getCurrencyState();
+      const activeCurr = currState.currency || "MYR";
+
       grid.innerHTML = packages
-        .map(
-          (p) => `
+        .map((p) => {
+          const priceLabel = formatFromMyr(p.price_myr, activeCurr).text;
+          return `
         <div class="pkg-card ${p.id === current ? "is-selected" : ""}" data-pkg="${p.id}" style="cursor:pointer;">
           <strong>${p.name}</strong>
-          <div class="pkg-price">RM ${Number(p.price_myr).toFixed(2)}</div>
+          <div class="pkg-price">${priceLabel}</div>
           <div class="muted" style="font-size:13px;">${p.days} days</div>
-        </div>`,
-        )
+        </div>`;
+        })
         .join("");
 
       sel.innerHTML = packages
-        .map((p) => `<option value="${p.id}">${p.name} (RM ${Number(p.price_myr).toFixed(2)})</option>`)
+        .map((p) => {
+          const priceLabel = formatFromMyr(p.price_myr, activeCurr).text;
+          return `<option value="${p.id}">${p.name} (${priceLabel})</option>`;
+        })
         .join("");
       sel.value = current;
 
       const activePkg = packages.find((p) => p.id === sel.value) || packages[0];
-      if (activePkg) $("adv-amount").value = Number(activePkg.price_myr).toFixed(2);
+      if (activePkg && amountEl) {
+        const conv = convertFromMyr(activePkg.price_myr, activeCurr);
+        const isZeroDec = isZeroDecimalCurrency(conv.currency);
+        if (amountLabel) amountLabel.textContent = `Amount Paid (${conv.currency})`;
+        amountEl.step = isZeroDec ? "1" : "0.01";
+        amountEl.min = isZeroDec ? "1" : "0.01";
+        amountEl.value = isZeroDec ? String(Math.round(conv.amount)) : conv.amount.toFixed(2);
+      }
 
       grid.querySelectorAll("[data-pkg]").forEach((card) => {
         card.addEventListener("click", () => {
@@ -236,9 +355,11 @@
       const brand = $("adv-brand").value.trim() || "YourBrand";
       const tagline = $("adv-tagline").value.trim() || "Ship faster with our developer API (free tier included)";
       const url = $("adv-url").value.trim() || "https://yourbrand.dev";
+      const domainLabel = formatDomainLabel(url);
       document.querySelectorAll("[data-prev-brand]").forEach((el) => (el.textContent = brand));
       document.querySelectorAll("[data-prev-tagline]").forEach((el) => (el.textContent = tagline));
       document.querySelectorAll("[data-prev-url]").forEach((el) => (el.textContent = url));
+      document.querySelectorAll("[data-prev-domain]").forEach((el) => (el.textContent = domainLabel));
     }
 
     const tabWelcome = $("tab-welcome");
@@ -255,18 +376,16 @@
     tabWelcome.addEventListener("click", () => setPreviewTab("welcome"));
     tabThinking.addEventListener("click", () => setPreviewTab("thinking"));
 
-    const spinFrames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
-    let spinIdx = 0;
-    setInterval(() => {
-      spinIdx = (spinIdx + 1) % spinFrames.length;
-      const el = $("mock-spinner");
-      if (el) el.textContent = spinFrames[spinIdx];
-    }, 120);
-
     ["adv-brand", "adv-tagline", "adv-url"].forEach((id) => $(id).addEventListener("input", updatePreview));
     $("adv-pkg").addEventListener("change", renderPackages);
 
+    const countrySlot = $("country-selector-slot");
+    if (countrySlot) {
+      mountCountrySelector(countrySlot, () => renderPackages());
+    }
+    subscribeCurrency(() => renderPackages());
     renderPackages();
+    initCurrency().then(() => renderPackages()).catch(() => {});
     mountTurnstile("turnstile-advertise");
 
     fetch(SPONSORS_ENDPOINT)
@@ -298,13 +417,18 @@
       statusEl.className = "adv-status";
 
       try {
+        const currState = getCurrencyState();
+        const localAmount = Number($("adv-amount").value);
+        const conv = convertFromMyr(1, currState.currency);
+        const amountMyr = Math.round(convertToMyr(localAmount, conv.currency) * 100) / 100;
+
         const fd = new FormData();
         fd.append("brand_name", $("adv-brand").value.trim());
         fd.append("tagline", $("adv-tagline").value.trim());
         fd.append("url", $("adv-url").value.trim());
         fd.append("contact_email", $("adv-email").value.trim());
         fd.append("package_id", $("adv-pkg").value);
-        fd.append("amount_myr", $("adv-amount").value);
+        fd.append("amount_myr", Number.isFinite(amountMyr) && amountMyr > 0 ? amountMyr.toFixed(2) : $("adv-amount").value);
         fd.append("reference", $("adv-ref").value.trim());
         fd.append("receipt", file);
         fd.append("turnstile_token", getTurnstileToken("turnstile-advertise"));

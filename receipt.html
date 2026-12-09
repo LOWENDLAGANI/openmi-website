@@ -12,6 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/dashboard.css" />
   <link rel="stylesheet" href="/currency.css" />
   <link rel="stylesheet" href="/nav.css" />
   <style>
@@ -304,10 +305,43 @@
     }
   </style>
 </head>
-<body>
+<body class="has-sidebar">
   <div id="openmi-nav"></div>
 
-  <main class="receipt-shell">
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Console navigation">
+      <div class="sidebar-top">
+        <a href="/" class="brand-link">
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M54.3 11.2A37.5 38.8 0 1 0 54.3 88.8A37.5 38.8 0 1 0 54.3 11.2ZM54.3 23.4A21.7 26.6 0 1 1 54.3 76.6A21.7 26.6 0 1 1 54.3 23.4Z"/><rect x="8" y="36.2" width="78" height="13.8"/></svg></span>
+          <div>
+            <div class="brand-title">Openmi</div>
+            <div class="brand-sub">Developer Console</div>
+          </div>
+        </a>
+
+        <nav class="side-nav">
+          <div class="side-nav-label">Console</div>
+          <a href="/dashboard" class="side-link">Overview</a>
+          <a href="/build" class="side-link">Build App</a>
+
+          <div class="side-nav-label" style="margin-top:8px;">Account</div>
+          <a href="/provider" class="side-link">Providers (BYOK)</a>
+          <a href="/pay" class="side-link">Passes &amp; Billing</a>
+          <a href="/receipt" class="side-link is-active" aria-current="page">Receipt</a>
+          <a href="/settings" class="side-link">Settings</a>
+
+          <div class="side-nav-label" style="margin-top:8px;">App &amp; Help</div>
+          <a href="/download" class="side-link">Download Openmi</a>
+          <a href="/support" class="side-link">Contact Support</a>
+          <a href="/" class="side-link">Home</a>
+
+          <div class="side-nav-label" style="margin-top:8px;">More</div>
+          <a href="/advertise" class="side-link">Advertise</a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="receipt-shell" style="width:100%;">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
       <div id="country-selector-slot"></div>
       <div id="account-bar" class="hidden" style="display:inline-flex;align-items:center;gap:8px;">
@@ -423,7 +457,8 @@
         <a href="/privacy" style="color:var(--ink-secondary);text-decoration:underline;">Privacy Policy</a>
       </span>
     </footer>
-  </main>
+    </main>
+  </div>
 
   <script type="module" src="/pay.js?v=20261205a"></script>
   <script src="/nav.js"></script>

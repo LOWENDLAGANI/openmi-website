@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Analytics } from "@vercel/analytics/react";
-import { Code2, Database, Eye, LogIn, MessageSquare, Sparkles } from "lucide-react";
+import { ArrowLeft, Code2, Database, Eye, LogIn, MessageSquare, Sparkles } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import {
   executeSqlMigration,
@@ -1040,11 +1040,32 @@ export function App() {
     await supabase.auth.signOut();
   }
 
+  const authTopBar = (
+    <header className="auth-topbar">
+      <a href="/" className="auth-brand" aria-label="Openmi Home">
+        <span className="auth-brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 100 100" fill="currentColor">
+            <path fillRule="evenodd" d="M54.3 11.2A37.5 38.8 0 1 0 54.3 88.8A37.5 38.8 0 1 0 54.3 11.2ZM54.3 23.4A21.7 26.6 0 1 1 54.3 76.6A21.7 26.6 0 1 1 54.3 23.4Z" />
+            <rect x="8" y="36.2" width="78" height="13.8" />
+          </svg>
+        </span>
+        <span className="auth-brand-title">Openmi</span>
+      </a>
+      <a href="/" className="auth-back-link">
+        <ArrowLeft size={15} />
+        <span>Home</span>
+      </a>
+    </header>
+  );
+
   if (!authReady) {
     return (
       <div className="auth-gate">
-        <div className="auth-card">
-          <p style={{ margin: 0, color: "var(--muted)" }}>Loading Openmi Builder…</p>
+        {authTopBar}
+        <div className="auth-gate-body">
+          <div className="auth-card">
+            <p style={{ margin: 0, color: "var(--muted)" }}>Loading Openmi Builder…</p>
+          </div>
         </div>
       </div>
     );
@@ -1054,19 +1075,22 @@ export function App() {
     const nextUrl = encodeURIComponent(window.location.pathname + window.location.search);
     return (
       <div className="auth-gate">
-        <div className="auth-card">
-          <Sparkles size={32} style={{ color: "var(--pink)", marginBottom: 12 }} />
-          <h1 style={{ fontSize: 26, fontWeight: 700, letterSpacing: "-0.02em", margin: "0 0 10px" }}>
-            Openmi Builder
-          </h1>
-          <p style={{ margin: "0 0 22px", fontSize: 14, color: "var(--muted)", lineHeight: 1.55 }}>
-            Sign in with your Openmi account to generate live apps with your 1M free starter quota, publish to{" "}
-            <code>&lt;slug&gt;.openmi.space</code>, or remix community apps.
-          </p>
-          <a href={`/login?next=${nextUrl}`} className="btn btn-primary" style={{ width: "100%" }}>
-            <LogIn size={15} />
-            Sign in to Build
-          </a>
+        {authTopBar}
+        <div className="auth-gate-body">
+          <div className="auth-card">
+            <Sparkles size={32} style={{ color: "var(--pink)", marginBottom: 12 }} />
+            <h1 style={{ fontSize: 26, fontWeight: 700, letterSpacing: "-0.02em", margin: "0 0 10px" }}>
+              Openmi Builder
+            </h1>
+            <p style={{ margin: "0 0 22px", fontSize: 14, color: "var(--muted)", lineHeight: 1.55 }}>
+              Sign in with your Openmi account to generate live apps with your 1M free starter quota, publish to{" "}
+              <code>&lt;slug&gt;.openmi.space</code>, or remix community apps.
+            </p>
+            <a href={`/login?next=${nextUrl}`} className="btn btn-primary" style={{ width: "100%" }}>
+              <LogIn size={15} />
+              Sign in to Build
+            </a>
+          </div>
         </div>
       </div>
     );

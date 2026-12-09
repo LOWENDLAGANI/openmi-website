@@ -2,16 +2,16 @@
   const DEFAULT_VERSION = "1.0.0";
 
   const TABS = [
-    { label: "Build App", href: "/build", match: ["/build"] },
-    { label: "Try Live", href: "/try", match: ["/try", "/analyze"] },
-    { label: "Dashboard", href: "/dashboard", match: ["/dashboard"] },
+    { label: "Home", href: "/", match: ["/"] },
+    { label: "Try", href: "/try", match: ["/try", "/analyze"] },
+    { label: "Build", href: "/build", match: ["/build"] },
     { label: "Download", href: "/download", match: ["/download"] },
+    { label: "Passes", href: "/pay", match: ["/pay", "/pricing"] },
+    { label: "Dashboard", href: "/dashboard", match: ["/dashboard"] },
     { label: "BYOK", href: "/provider", match: ["/provider"] },
-    { label: "Passes", href: "/pay", match: ["/pay"] },
     { label: "Receipt", href: "/receipt", match: ["/receipt"] },
     { label: "Settings", href: "/settings", match: ["/settings"] },
-    { label: "Support", href: "/support", match: ["/support"] },
-    { label: "Advertise", href: "/advertise", match: ["/advertise"] }
+    { label: "Support", href: "/support", match: ["/support"] }
   ];
 
   const SIDEBAR_GROUPS = [
@@ -19,17 +19,17 @@
       label: "Explore",
       items: [
         { label: "Home", href: "/", match: ["/"] },
-        { label: "Build App", href: "/build", match: ["/build"] },
         { label: "Try Live", href: "/try", match: ["/try", "/analyze"] },
-        { label: "Dashboard", href: "/dashboard", match: ["/dashboard"] },
-        { label: "Download", href: "/download", match: ["/download"] }
+        { label: "Build App", href: "/build", match: ["/build"] },
+        { label: "Download", href: "/download", match: ["/download"] },
+        { label: "Passes & Billing", href: "/pay", match: ["/pay", "/pricing"] }
       ]
     },
     {
       label: "Account",
       items: [
+        { label: "Dashboard", href: "/dashboard", match: ["/dashboard"] },
         { label: "Providers (BYOK)", href: "/provider", match: ["/provider"] },
-        { label: "Passes & Billing", href: "/pay", match: ["/pay"] },
         { label: "Receipt", href: "/receipt", match: ["/receipt"] },
         { label: "Settings", href: "/settings", match: ["/settings"] }
       ]
@@ -42,6 +42,57 @@
       ]
     }
   ];
+
+  const CONSOLE_SIDEBAR_GROUPS = [
+    {
+      label: "Console",
+      items: [
+        { label: "Overview", href: "/dashboard", match: ["/dashboard"] },
+        { label: "Build App", href: "/build", match: ["/build"] }
+      ]
+    },
+    {
+      label: "Account",
+      items: [
+        { label: "Providers (BYOK)", href: "/provider", match: ["/provider"] },
+        { label: "Passes & Billing", href: "/pay", match: ["/pay", "/pricing"] },
+        { label: "Receipt", href: "/receipt", match: ["/receipt"] },
+        { label: "Settings", href: "/settings", match: ["/settings"] }
+      ]
+    },
+    {
+      label: "App & Help",
+      items: [
+        { label: "Download Openmi", href: "/download", match: ["/download"] },
+        { label: "Contact Support", href: "/support", match: ["/support"] },
+        { label: "Home", href: "/", match: ["/"] }
+      ]
+    },
+    {
+      label: "More",
+      items: [
+        { label: "Advertise", href: "/advertise", match: ["/advertise"] }
+      ]
+    }
+  ];
+
+  const FOOTER_LINKS = [
+    { label: "Download", href: "/download" },
+    { label: "Windows App Waitlist", href: "/waitlist" },
+    { label: "Passes", href: "/pay" },
+    { label: "Advertise", href: "/advertise" },
+    { label: "Support", href: "/support" },
+    { label: "Privacy", href: "/privacy" },
+    { label: "Terms", href: "/terms" },
+    { label: "Refund Policy", href: "/refund-policy" },
+    { label: "GitHub", href: "https://github.com/LOWENDLAGANI/Openmi-cli", external: true }
+  ];
+
+  const LOGO_SVG =
+    `<svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">` +
+      `<path fill-rule="evenodd" d="M54.3 11.2A37.5 38.8 0 1 0 54.3 88.8A37.5 38.8 0 1 0 54.3 11.2ZM54.3 23.4A21.7 26.6 0 1 1 54.3 76.6A21.7 26.6 0 1 1 54.3 23.4Z"/>` +
+      `<rect x="8" y="36.2" width="78" height="13.8"/>` +
+    `</svg>`;
 
   function normalizePath(pathname) {
     if (!pathname) return "/";
@@ -83,8 +134,46 @@
       .catch(() => {});
   }
 
+  function renderConsoleSidebarNav(current) {
+    const sideNav = document.querySelector(".sidebar .side-nav");
+    if (!sideNav) return;
+    sideNav.innerHTML = CONSOLE_SIDEBAR_GROUPS.map((group, idx) => {
+      const labelStyle = idx > 0 ? ' style="margin-top:8px;"' : "";
+      const linksHtml = group.items.map((item) => {
+        const isActive = isRouteActive(current, item.match);
+        const cls = isActive ? "side-link is-active" : "side-link";
+        const aria = isActive ? ' aria-current="page"' : "";
+        return `<a href="${item.href}" class="${cls}"${aria}>${item.label}</a>`;
+      }).join("");
+      return `<div class="side-nav-label"${labelStyle}>${group.label}</div>${linksHtml}`;
+    }).join("");
+  }
+
+  function renderUnifiedFooters(initialLabel) {
+    const linksHtml = FOOTER_LINKS.map((link) => {
+      const extra = link.external ? ' target="_blank" rel="noopener noreferrer"' : "";
+      return `<a href="${link.href}"${extra}>${link.label}</a>`;
+    }).join("");
+
+    document.querySelectorAll("footer.site-footer").forEach((footer) => {
+      let inner = footer.querySelector(".footer-inner");
+      if (!inner) {
+        inner = document.createElement("div");
+        inner.className = "container footer-inner";
+        footer.appendChild(inner);
+      }
+      inner.innerHTML =
+        `<a href="/" class="brand-link" style="font-size:14px;">` +
+          `<span class="brand-mark" style="width:28px;height:28px;font-size:13px;" aria-hidden="true">${LOGO_SVG}</span>` +
+          `<span>Openmi</span>` +
+          `<span class="openmi-version-badge" data-openmi-version>${initialLabel}</span>` +
+        `</a>` +
+        `<div class="footer-links">${linksHtml}</div>`;
+    });
+  }
+
   function injectExtraVersionBadges(initialLabel) {
-    // Append version badge to custom console sidebars (dashboard, provider, settings)
+    // Append version badge to custom console sidebars (dashboard, provider, receipt, settings)
     const customSidebar = document.querySelector(".sidebar");
     if (customSidebar && !customSidebar.querySelector("[data-openmi-version]")) {
       const foot = document.createElement("div");
@@ -92,17 +181,6 @@
       foot.innerHTML = `<span class="openmi-version-badge" data-openmi-version>${initialLabel}</span>`;
       customSidebar.appendChild(foot);
     }
-
-    // Append version badge to page footers alongside the brand link
-    document.querySelectorAll(".site-footer .footer-inner .brand-link").forEach((brandLink) => {
-      if (brandLink.parentElement && !brandLink.parentElement.querySelector("[data-openmi-version]")) {
-        const badge = document.createElement("span");
-        badge.className = "openmi-version-badge";
-        badge.setAttribute("data-openmi-version", "");
-        badge.textContent = initialLabel;
-        brandLink.appendChild(badge);
-      }
-    });
   }
 
   function renderNav() {
@@ -119,12 +197,6 @@
       const aria = isActive ? ' aria-current="page"' : "";
       return `<a href="${tab.href}" class="${cls}"${aria}>${tab.label}</a>`;
     }).join("");
-
-    const LOGO_SVG =
-      `<svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">` +
-        `<path fill-rule="evenodd" d="M54.3 11.2A37.5 38.8 0 1 0 54.3 88.8A37.5 38.8 0 1 0 54.3 11.2ZM54.3 23.4A21.7 26.6 0 1 1 54.3 76.6A21.7 26.6 0 1 1 54.3 23.4Z"/>` +
-        `<rect x="8" y="36.2" width="78" height="13.8"/>` +
-      `</svg>`;
 
     const topbarHtml =
       `<header class="openmi-topbar">` +
@@ -169,9 +241,12 @@
             `<span class="openmi-version-badge" data-openmi-version>${initialLabel}</span>` +
           `</div>` +
         `</aside>`;
+    } else {
+      renderConsoleSidebarNav(current);
     }
 
     mount.innerHTML = topbarHtml + sidebarHtml;
+    renderUnifiedFooters(initialLabel);
     injectExtraVersionBadges(initialLabel);
     syncVersionFromConfig();
 

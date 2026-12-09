@@ -101,7 +101,7 @@
 
   const ideButtons = document.querySelectorAll("[data-ide]");
   const ideTipBox = document.getElementById("ide-tip-box");
-  if (ideButtons.length && ideTipBox) {
+  if (ideButtons.length) {
     ideButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
         const key = btn.getAttribute("data-ide");
@@ -110,7 +110,7 @@
           b.classList.toggle("is-active", active);
           b.setAttribute("aria-pressed", String(active));
         });
-        if (ideTips[key]) {
+        if (ideTipBox && ideTips[key]) {
           ideTipBox.innerHTML = ideTips[key];
         }
       });

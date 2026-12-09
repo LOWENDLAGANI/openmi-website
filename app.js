@@ -140,6 +140,10 @@ $("btn-github").addEventListener("click", () => startOAuth("github"));
 
 $("toggle-mode").addEventListener("click", () => {
   isSignUpMode = !isSignUpMode;
+  const titleEl = $("card-title");
+  if (titleEl && !isCliFlow) {
+    titleEl.textContent = isSignUpMode ? "Create your Openmi account" : "Sign in to Openmi";
+  }
   $("email-submit").textContent = isSignUpMode ? "Create Account" : "Sign in with Email";
   $("mode-prompt").textContent = isSignUpMode
     ? "Already have an account?"

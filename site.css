@@ -354,6 +354,8 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  max-width: 100%;
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: 12px;
@@ -376,11 +378,14 @@ button {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: 1 1 auto;
   min-width: 0;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   touch-action: pan-x pan-y;
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(20, 20, 23, 0.22) transparent;
+  padding: 2px 4px 3px 0;
   font-family: var(--font-mono);
   font-size: 14px;
   color: var(--ink);
@@ -388,7 +393,20 @@ button {
 }
 
 .cmd-text::-webkit-scrollbar {
-  display: none;
+  height: 4px;
+}
+
+.cmd-text::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.cmd-text::-webkit-scrollbar-thumb {
+  background: rgba(20, 20, 23, 0.2);
+  border-radius: 999px;
+}
+
+.cmd-text::-webkit-scrollbar-thumb:hover {
+  background: rgba(20, 20, 23, 0.35);
 }
 
 .cmd-prompt {
@@ -598,8 +616,16 @@ button {
 }
 
 .tui-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  vertical-align: middle;
   color: var(--pink);
   font-weight: 600;
+}
+
+.tui-brand svg {
+  flex-shrink: 0;
 }
 
 .tui-meta {
@@ -925,12 +951,16 @@ button {
   display: flex;
   flex-direction: column;
   gap: 28px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .setup-step {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .setup-step + .setup-step {
@@ -1067,6 +1097,8 @@ button {
   display: none;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .method-panel.is-active {

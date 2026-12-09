@@ -237,11 +237,16 @@ function renderPlans(plans, paymentLink, paused) {
   if (grid) {
     grid.innerHTML = freeCard + passCard + ultraCard;
 
-    // Clicking a pass button pre-selects that plan and opens the 3-second Sociabuzz confirmation modal
+    // Clicking a pass button requires authentication, then opens the Sociabuzz confirmation modal
     grid.querySelectorAll("[data-select-plan]").forEach((el) => {
       el.addEventListener("click", (e) => {
         e.preventDefault();
         const planId = el.getAttribute("data-select-plan");
+        if (!currentSession?.access_token) {
+          const next = planId ? `/pay?plan=${encodeURIComponent(planId)}` : "/pay";
+          window.location.href = `/login?next=${encodeURIComponent(next)}`;
+          return;
+        }
         const select = $("plan-select");
         if (select && planId) {
           select.value = planId;
@@ -279,9 +284,52 @@ function renderPlans(plans, paymentLink, paused) {
 }
 
 let pendingCheckoutUrl = "";
+let pendingPlanId = "";
 let payCountdownTimer = null;
+let payCountdownRemaining = 0;
 let currentIntentCode = "";
+let requiresIntentCode = false;
+let intentLoading = false;
+let intentFailed = false;
 let awaitingCheckoutReturn = false;
+
+function syncPayModalControls() {
+  const continueBtn = $("pay-modal-continue");
+  const copyBtn = $("pay-intent-copy");
+
+  if (copyBtn) {
+    if (intentFailed) {
+      copyBtn.disabled = false;
+      copyBtn.textContent = "Retry";
+    } else {
+      copyBtn.disabled = !currentIntentCode;
+      if (!currentIntentCode) copyBtn.textContent = "Copy Code";
+    }
+  }
+
+  if (!continueBtn) return;
+
+  if (payCountdownRemaining > 0) {
+    continueBtn.disabled = true;
+    continueBtn.textContent = `Continue (${payCountdownRemaining}s)`;
+    return;
+  }
+
+  if (requiresIntentCode && intentLoading) {
+    continueBtn.disabled = true;
+    continueBtn.textContent = "Generating code…";
+    return;
+  }
+
+  if (requiresIntentCode && !currentIntentCode) {
+    continueBtn.disabled = true;
+    continueBtn.textContent = "Code required";
+    return;
+  }
+
+  continueBtn.disabled = false;
+  continueBtn.textContent = "Continue";
+}
 
 function closePayConfirmModal() {
   if (payCountdownTimer) {
@@ -289,7 +337,12 @@ function closePayConfirmModal() {
     payCountdownTimer = null;
   }
   pendingCheckoutUrl = "";
+  pendingPlanId = "";
+  payCountdownRemaining = 0;
   currentIntentCode = "";
+  requiresIntentCode = false;
+  intentLoading = false;
+  intentFailed = false;
   $("pay-confirm-modal")?.classList.add("hidden");
 }
 
@@ -301,14 +354,19 @@ async function fetchPaymentIntentCode(planId) {
   if (!box || !codeEl) return;
 
   const isMyr = (getCurrencyState()?.currency || "MYR").toUpperCase() === "MYR";
+  const supportedIntentPlans = new Set(["pass-15", "pass-30", "ultra-30", "wallet-topup"]);
 
   if (!isMyr) {
+    requiresIntentCode = false;
+    intentLoading = false;
+    intentFailed = false;
     box.classList.add("hidden");
     currentIntentCode = "";
     if (bodyEl) {
       bodyEl.innerHTML =
         "Please enter the exact amount in your local currency. Once the transaction is complete, submit your receipt or proof of payment on this page for manual verification. This process typically takes between 10 minutes and 24 hours.";
     }
+    syncPayModalControls();
     return;
   }
 
@@ -317,17 +375,24 @@ async function fetchPaymentIntentCode(planId) {
       "Paste your unique payment code below into the <strong>Sociabuzz Message</strong> box so your MYR purchase activates <strong>automatically</strong> after payment. If you forget the code or it doesn't activate within a minute, you can still upload your receipt below for manual review.";
   }
 
-  const supportedIntentPlans = new Set(["pass-15", "pass-30", "ultra-30", "wallet-topup"]);
   if (!currentSession?.access_token || !supportedIntentPlans.has(planId)) {
+    requiresIntentCode = false;
+    intentLoading = false;
+    intentFailed = false;
     box.classList.add("hidden");
     currentIntentCode = "";
+    syncPayModalControls();
     return;
   }
 
+  requiresIntentCode = true;
+  intentLoading = true;
+  intentFailed = false;
+  currentIntentCode = "";
   box.classList.remove("hidden");
   codeEl.textContent = "Generating…";
   if (copyBtn) copyBtn.textContent = "Copy Code";
-  currentIntentCode = "";
+  syncPayModalControls();
 
   try {
     const res = await fetch(PAYMENTS_ENDPOINT, {
@@ -342,32 +407,58 @@ async function fetchPaymentIntentCode(planId) {
     if (res.ok && data?.intent?.code) {
       currentIntentCode = data.intent.code;
       codeEl.textContent = currentIntentCode;
+      intentFailed = false;
     } else {
-      box.classList.add("hidden");
+      intentFailed = true;
+      codeEl.textContent = "Failed to generate code";
     }
   } catch {
-    box.classList.add("hidden");
+    intentFailed = true;
+    codeEl.textContent = "Network error — retry";
+  } finally {
+    intentLoading = false;
+    syncPayModalControls();
   }
 }
 
 $("pay-intent-copy")?.addEventListener("click", async () => {
+  if (intentFailed && pendingPlanId) {
+    fetchPaymentIntentCode(pendingPlanId);
+    return;
+  }
   if (!currentIntentCode) return;
   const copyBtn = $("pay-intent-copy");
   try {
-    await navigator.clipboard.writeText(currentIntentCode);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(currentIntentCode);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = currentIntentCode;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
     if (copyBtn) {
       copyBtn.textContent = "Copied!";
       setTimeout(() => {
-        if (copyBtn) copyBtn.textContent = "Copy Code";
+        if (copyBtn && currentIntentCode) copyBtn.textContent = "Copy Code";
       }, 2000);
     }
   } catch {
-    // Fallback if clipboard API is blocked
     if (copyBtn) copyBtn.textContent = currentIntentCode;
   }
 });
 
 function openPayConfirmModal(url, planId = "") {
+  if (!currentSession?.access_token) {
+    const next = planId ? `/pay?plan=${encodeURIComponent(planId)}` : "/pay";
+    window.location.href = `/login?next=${encodeURIComponent(next)}`;
+    return;
+  }
+
   const modal = $("pay-confirm-modal");
   const continueBtn = $("pay-modal-continue");
   if (!modal || !continueBtn) {
@@ -381,22 +472,20 @@ function openPayConfirmModal(url, planId = "") {
   }
 
   pendingCheckoutUrl = url;
-  let remaining = 3;
-  continueBtn.disabled = true;
-  continueBtn.textContent = `Continue (${remaining}s)`;
+  pendingPlanId = planId;
+  payCountdownRemaining = 3;
   modal.classList.remove("hidden");
+  syncPayModalControls();
   fetchPaymentIntentCode(planId);
 
   payCountdownTimer = setInterval(() => {
-    remaining -= 1;
-    if (remaining <= 0) {
+    payCountdownRemaining -= 1;
+    if (payCountdownRemaining <= 0) {
+      payCountdownRemaining = 0;
       clearInterval(payCountdownTimer);
       payCountdownTimer = null;
-      continueBtn.disabled = false;
-      continueBtn.textContent = "Continue";
-    } else {
-      continueBtn.textContent = `Continue (${remaining}s)`;
     }
+    syncPayModalControls();
   }, 1000);
 }
 
@@ -415,6 +504,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 $("pay-modal-continue")?.addEventListener("click", () => {
+  if (requiresIntentCode && !currentIntentCode) return;
   const url = pendingCheckoutUrl;
   const codeToCopy = currentIntentCode;
   if (codeToCopy) {
