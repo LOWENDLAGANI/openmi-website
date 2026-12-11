@@ -129,9 +129,9 @@ function renderSettings(s) {
   $("llm-base-url").value = s.llm_base_url || "";
   $("llm-default-model").value = s.llm_default_model || "";
   $("free-starter-quota").value = s.free_starter_quota ?? 1000000;
-  $("pass-15-quota").value = s.pass_15_quota ?? 2500000;
-  $("pass-30-quota").value = s.pass_30_quota ?? 5000000;
-  $("ultra-30-quota").value = s.ultra_30_quota ?? 15000000;
+  $("pass-15-quota").value = s.pass_15_quota ?? 25000000;
+  $("pass-30-quota").value = s.pass_30_quota ?? 50000000;
+  $("ultra-30-quota").value = s.ultra_30_quota ?? 200000000;
   $("coin-quota-units").value = s.coin_quota_units ?? 250000;
   $("default-token-multiplier").value = s.default_token_multiplier ?? 1.0;
   $("free-rpm").value = s.free_rpm ?? 30;

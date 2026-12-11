@@ -22,7 +22,7 @@ const DEFAULT_PLANS = [
     name: "30-day pass",
     price_myr: 29,
     days: 30,
-    bundle_units: 5_000_000,
+    bundle_units: 50_000_000,
     upfront_credit: 0,
   },
   {
@@ -30,7 +30,7 @@ const DEFAULT_PLANS = [
     name: "15-day pass",
     price_myr: 14.99,
     days: 15,
-    bundle_units: 2_500_000,
+    bundle_units: 25_000_000,
     upfront_credit: 0,
   },
   {
@@ -38,7 +38,7 @@ const DEFAULT_PLANS = [
     name: "Ultra",
     price_myr: 89,
     days: 30,
-    bundle_units: 15_000_000,
+    bundle_units: 200_000_000,
     upfront_credit: 0,
   },
 ];
@@ -191,7 +191,7 @@ function renderPlans(plans, paymentLink, paused) {
     </article>
   `;
 
-  const passBundleLabel = is15Day ? "2.5M tokens (15d)" : "5M tokens (30d)";
+  const passBundleLabel = is15Day ? "25M tokens (15d)" : "50M tokens (30d)";
 
   const passCard = `
     <article class="plan-card is-popular">
@@ -228,7 +228,7 @@ function renderPlans(plans, paymentLink, paused) {
       </div>
       ${ultraCta}
       ${renderFeatureList([
-        "15M tokens (30d)",
+        "200M tokens (30d)",
         "Unlimited turns",
         "Priority frontier models",
         "One-time · stacks",

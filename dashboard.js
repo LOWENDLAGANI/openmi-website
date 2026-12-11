@@ -129,7 +129,7 @@ function renderCredits(c) {
   const hasPaid = Boolean(c.has_paid);
   const starterQuota = Number(c.free_starter_quota ?? 1_000_000);
   const quotaUsed = Number(c.daily_quota_used ?? 0);
-  const quotaLimit = Number(c.daily_quota_limit ?? (isUltra ? 15_000_000 : isPaid ? 5_000_000 : 0));
+  const quotaLimit = Number(c.daily_quota_limit ?? (isUltra ? 200_000_000 : isPaid ? 50_000_000 : 0));
   const passRemaining = Number(c.pass_quota_remaining ?? Math.max(0, quotaLimit - quotaUsed));
   const passTotal = Number(c.pass_quota_total ?? quotaLimit);
   const quotaWallet = Number(c.quota_wallet ?? 0);
