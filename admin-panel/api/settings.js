@@ -3,10 +3,10 @@ import { getSupabaseConfig, maskApiKey, readBody, requireAdminAuth, sendJson, su
 const DEFAULT_PAYMENT_LINK = "https://sociabuzz.com/minetallestmc/tribe";
 
 const DEFAULT_MODELS = [
-  { id: "openmi-default", label: "Openmi Default", context_window: 128000, credit_cost: 3, token_multiplier: 1.0, paid_only: false },
-  { id: "openai/gpt-4o-mini", label: "GPT-4o Mini", context_window: 128000, credit_cost: 2, token_multiplier: 1.0, paid_only: false },
-  { id: "openai/gpt-4o", label: "GPT-4o", context_window: 128000, credit_cost: 3, token_multiplier: 8.0, paid_only: true },
-  { id: "anthropic/claude-3.5-sonnet", label: "Claude 3.5 Sonnet", context_window: 200000, credit_cost: 3, token_multiplier: 10.0, paid_only: true },
+  { id: "openmi-default", label: "Openmi Default", context_window: 128000, credit_cost: 3, token_multiplier: 1.0, paid_only: false, ultra_only: false },
+  { id: "openai/gpt-4o-mini", label: "GPT-4o Mini", context_window: 128000, credit_cost: 2, token_multiplier: 1.0, paid_only: false, ultra_only: false },
+  { id: "openai/gpt-4o", label: "GPT-4o", context_window: 128000, credit_cost: 3, token_multiplier: 8.0, paid_only: true, ultra_only: false },
+  { id: "anthropic/claude-3.5-sonnet", label: "Claude 3.5 Sonnet", context_window: 200000, credit_cost: 3, token_multiplier: 10.0, paid_only: true, ultra_only: false },
 ];
 
 async function fetchRow() {
@@ -86,7 +86,8 @@ function normalizeModels(list, existing = []) {
         typeof m.token_multiplier === "number" && Number.isFinite(m.token_multiplier) && m.token_multiplier >= 0
           ? Number(m.token_multiplier)
           : 1.0,
-      paid_only: Boolean(m.paid_only),
+      paid_only: Boolean(m.ultra_only) || Boolean(m.paid_only),
+      ultra_only: Boolean(m.ultra_only),
     }));
 }
 

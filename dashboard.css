@@ -404,6 +404,12 @@ body {
   border: 1px solid var(--pink-border);
 }
 
+.badge-ultra {
+  background: #f3e8ff;
+  color: #6b21a8;
+  border: 1px solid #d8b4fe;
+}
+
 .badge-danger {
   background: var(--danger-bg);
   color: var(--danger);

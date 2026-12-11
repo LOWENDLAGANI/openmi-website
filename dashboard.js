@@ -273,7 +273,8 @@ function renderCredits(c) {
 function renderModels() {
   const tbody = $("models-tbody");
   const q = ($("model-search").value || "").trim().toLowerCase();
-  const isPaid = Boolean(currentCredits?.is_paid) || (Boolean(currentCredits?.has_paid) && Number(currentCredits?.quota_wallet ?? 0) > 0);
+  const isUltra = Boolean(currentCredits?.is_ultra);
+  const isPaid = isUltra || Boolean(currentCredits?.is_paid) || (Boolean(currentCredits?.has_paid) && Number(currentCredits?.quota_wallet ?? 0) > 0);
   const aiOnline = currentCredits ? currentCredits.ai_enabled !== false : true;
   const activeModel = null;
 
@@ -297,6 +298,8 @@ function renderModels() {
         availHtml = `<span class="badge badge-danger">Service Paused</span>`;
       } else if (activeModel && activeModel === m.id) {
         availHtml = `<span class="badge badge-paid">Active Pass</span>`;
+      } else if (m.ultra_only && !isUltra) {
+        availHtml = `<span class="badge badge-ultra">Ultra Only</span> <a href="/pay" class="link-btn" style="margin-left:6px;">Upgrade</a>`;
       } else if (m.paid_only && !isPaid) {
         availHtml = `<span class="badge badge-warn">Paid Only</span> <a href="/pay" class="link-btn" style="margin-left:6px;">Unlock</a>`;
       } else {

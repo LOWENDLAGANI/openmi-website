@@ -88,7 +88,8 @@ function renderSettings(s) {
   state.models = (s.models || []).map((m) => ({
     ...m,
     token_multiplier: typeof m.token_multiplier === "number" && Number.isFinite(m.token_multiplier) ? m.token_multiplier : 1,
-    paid_only: Boolean(m.paid_only),
+    paid_only: Boolean(m.ultra_only) || Boolean(m.paid_only),
+    ultra_only: Boolean(m.ultra_only),
     fallbacks: (Array.isArray(m.fallbacks) ? m.fallbacks : []).slice(0, 10).map((fb, fbIdx) => ({
       ...fb,
       api_key: "",
@@ -345,6 +346,7 @@ function renderModels() {
   state.models.forEach((m, idx) => {
     if (!Array.isArray(m.fallbacks)) m.fallbacks = [];
     const fbCount = m.fallbacks.length;
+    const minPlan = m.ultra_only ? "ultra" : m.paid_only ? "paid" : "free";
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td><input type="text" class="input mono" data-field="id" value="${escapeAttr(m.id)}" placeholder="provider/model-id" /></td>
@@ -363,12 +365,18 @@ function renderModels() {
       </td>
       <td><input type="number" min="1000" step="1000" class="input mono" style="width:105px;" data-field="context_window" value="${Number(m.context_window) || 128000}" /></td>
       <td><input type="number" min="0" step="0.1" class="input mono" style="width:72px;" data-field="token_multiplier" value="${Number(m.token_multiplier ?? 1)}" /></td>
-      <td style="text-align:center;"><input type="checkbox" data-field="paid_only" ${m.paid_only ? "checked" : ""} aria-label="Paid only" /></td>
+      <td>
+        <select class="select" data-field="min_plan" aria-label="Minimum plan" style="width:112px;">
+          <option value="free" ${minPlan === "free" ? "selected" : ""}>Free</option>
+          <option value="paid" ${minPlan === "paid" ? "selected" : ""}>Paid+</option>
+          <option value="ultra" ${minPlan === "ultra" ? "selected" : ""}>Ultra Only</option>
+        </select>
+      </td>
       <td class="col-actions"><button type="button" class="btn btn-sm btn-danger-ghost" data-remove="${idx}">Remove</button></td>
     `;
 
-    tr.querySelectorAll("input").forEach((inp) => {
-      const eventName = inp.type === "checkbox" ? "change" : "input";
+    tr.querySelectorAll("input, select").forEach((inp) => {
+      const eventName = inp.tagName === "SELECT" || inp.type === "checkbox" ? "change" : "input";
       inp.addEventListener(eventName, () => {
         const field = inp.dataset.field;
         if (field === "context_window") {
@@ -376,8 +384,10 @@ function renderModels() {
         } else if (field === "token_multiplier") {
           const v = Number(inp.value);
           state.models[idx][field] = Number.isFinite(v) && v >= 0 ? v : 1;
-        } else if (field === "paid_only") {
-          state.models[idx][field] = Boolean(inp.checked);
+        } else if (field === "min_plan") {
+          const val = inp.value;
+          state.models[idx].ultra_only = val === "ultra";
+          state.models[idx].paid_only = val === "paid" || val === "ultra";
         } else if (field === "display_name") {
           state.models[idx].display_name = inp.value;
           state.models[idx].label = inp.value.trim() || state.models[idx].id;
@@ -1151,7 +1161,7 @@ document.querySelectorAll(".preset-btn").forEach((btn) => {
 });
 
 $("add-model-btn").addEventListener("click", () => {
-  state.models.push({ id: "", label: "", context_window: 128000, token_multiplier: 1, paid_only: false, fallbacks: [] });
+  state.models.push({ id: "", label: "", context_window: 128000, token_multiplier: 1, paid_only: false, ultra_only: false, fallbacks: [] });
   renderModels();
 });
 
