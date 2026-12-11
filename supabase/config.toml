@@ -6,3 +6,6 @@ verify_jwt = false
 
 [functions.builder-chat]
 verify_jwt = false
+
+[functions.account-delete]
+verify_jwt = false

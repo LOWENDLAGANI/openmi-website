@@ -843,6 +843,10 @@ Deno.serve(async (req: Request) => {
 
   // ── CONNECT (Initiate Composio OAuth) ──
   if (action === "connect") {
+    const rl = await checkRateLimit("composio_connect", auth.userId, 15, 3600);
+    if (!rl.allowed) {
+      return jsonResponse({ error: "rate_limited", message: "Too many connection attempts. Please wait and try again." }, 429);
+    }
     const entityId = `openmi_${auth.userId}`;
     const nowIso = new Date().toISOString();
 
@@ -974,6 +978,10 @@ Deno.serve(async (req: Request) => {
 
   // ── BIND PROJECT (Composio OAuth or Manual URL + Anon Key) ──
   if (action === "bind-project") {
+    const rl = await checkRateLimit("composio_bind", auth.userId, 30, 3600);
+    if (!rl.allowed) {
+      return jsonResponse({ error: "rate_limited", message: "Too many project bind attempts. Please wait and try again." }, 429);
+    }
     const projectId = String(body.project_id ?? "").trim();
     const isManual = body.manual === true;
 
@@ -1514,6 +1522,10 @@ Deno.serve(async (req: Request) => {
 
   // ── DISCONNECT ──
   if (action === "disconnect") {
+    const rl = await checkRateLimit("composio_disconnect", auth.userId, 15, 3600);
+    if (!rl.allowed) {
+      return jsonResponse({ error: "rate_limited", message: "Too many disconnect requests. Please wait and try again." }, 429);
+    }
     const nowIso = new Date().toISOString();
     const entityId = `openmi_${auth.userId}`;
     const authConfigId = (Deno.env.get("COMPOSIO_SUPABASE_AUTH_CONFIG_ID") ?? "").trim();

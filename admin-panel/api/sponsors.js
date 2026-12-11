@@ -22,7 +22,7 @@ async function signReceiptUrl(supabaseUrl, receiptPath, expiresIn = 600) {
 
 export default async function handler(req, res) {
   try {
-    if (!requireAdminAuth(req, res)) return;
+    if (!(await requireAdminAuth(req, res))) return;
     const { url: supabaseUrl } = getSupabaseConfig();
 
     if (req.method === "GET") {

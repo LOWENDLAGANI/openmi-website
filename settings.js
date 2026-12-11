@@ -399,6 +399,71 @@ for (const id of ["btn-signout", "btn-account-signout"]) {
   });
 }
 
+$("btn-signout-all")?.addEventListener("click", async () => {
+  const btn = $("btn-signout-all");
+  btn.disabled = true;
+  btn.textContent = "Signing out…";
+  try {
+    const { error } = await supabase.auth.signOut({ scope: "global" });
+    if (error) throw error;
+    window.location.reload();
+  } catch (err) {
+    showBanner(err?.message || "Failed to sign out of all devices.", "error");
+    btn.disabled = false;
+    btn.textContent = "Sign out all devices";
+  }
+});
+
+$("delete-account-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!currentSession?.access_token) {
+    showBanner("Please sign in again before deleting your account.", "error");
+    return;
+  }
+  const input = $("delete-confirm-input");
+  const typed = String(input?.value || "").trim();
+  if (typed !== "DELETE") {
+    showBanner('Please type "DELETE" in uppercase to confirm permanent account deletion.', "error");
+    return;
+  }
+
+  const btn = $("btn-delete-account");
+  const prevText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Deleting account…";
+  try {
+    const resp = await fetch(`${SUPABASE_URL}/functions/v1/account-delete`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${currentSession.access_token}`,
+        apikey: SUPABASE_ANON_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ confirm: "DELETE" }),
+    });
+    const payload = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(payload?.message || payload?.error || `Deletion failed (HTTP ${resp.status})`);
+    }
+
+    try {
+      await supabase.auth.signOut({ scope: "local" });
+      const uid = currentSession.user?.id || "";
+      if (uid) {
+        localStorage.removeItem(`openmi_builder_local_projects_v2_${uid}`);
+      }
+    } catch (_) {
+      // ignore local cleanup errors
+    }
+
+    window.location.replace("/?account_deleted=1");
+  } catch (err) {
+    showBanner(err?.message || "Account deletion failed. Please contact support@openmi.space.", "error");
+    btn.disabled = false;
+    btn.textContent = prevText;
+  }
+});
+
 // Boot: let Supabase process any OAuth callback params before cleaning the URL.
 const { data } = await supabase.auth.getSession();
 consumeRedirectFeedback();

@@ -392,7 +392,69 @@ Deno.serve(async (req: Request) => {
     (settings?.llm_default_model as string | undefined)?.trim() ||
     (settings?.default_model as string | undefined)?.trim() ||
     (tier.isPaid ? DEFAULT_PAID_MODEL : DEFAULT_FREE_MODEL);
-  const model = requestedModel || defaultModel;
+
+  let model = defaultModel;
+  if (requestedModel) {
+    const catalog = Array.isArray(settings?.models)
+      ? (settings.models as Array<{
+          id?: string;
+          enabled?: boolean;
+          paid_only?: boolean;
+          ultra_only?: boolean;
+        }>)
+      : [];
+
+    if (catalog.length > 0) {
+      const entry = catalog.find(
+        (m) => m && typeof m.id === "string" && m.id.trim() === requestedModel && m.enabled !== false,
+      );
+      if (!entry) {
+        return jsonResponse(
+          { error: "invalid_model", message: `Model "${requestedModel}" is not available in the Openmi catalog.` },
+          400,
+        );
+      }
+      if (entry.ultra_only && !tier.isUltra) {
+        return jsonResponse(
+          {
+            error: "ultra_required",
+            message: `Model "${requestedModel}" requires an Ultra Pass.`,
+            upgrade_url: "/pay",
+          },
+          402,
+        );
+      }
+      if (entry.paid_only && !tier.isPaid) {
+        return jsonResponse(
+          {
+            error: "paid_required",
+            message: `Model "${requestedModel}" requires an active Paid Pass.`,
+            upgrade_url: "/pay",
+          },
+          402,
+        );
+      }
+      model = entry.id!.trim();
+    } else {
+      // Fallback when catalog is empty: only allow the server's default or built-in tier models
+      const allowedDefaults = new Set(
+        tier.isPaid
+          ? [defaultModel, DEFAULT_FREE_MODEL, DEFAULT_PAID_MODEL]
+          : [defaultModel, DEFAULT_FREE_MODEL],
+      );
+      if (!allowedDefaults.has(requestedModel)) {
+        return jsonResponse(
+          {
+            error: "invalid_model",
+            message: `Model "${requestedModel}" is not permitted for your current plan.`,
+            upgrade_url: "/pay",
+          },
+          403,
+        );
+      }
+      model = requestedModel;
+    }
+  }
 
   const systemPrompt = buildSystemPrompt(wantsFullstack, body.supabase_backend);
   const filesContext = formatFilesContext(body.files ?? {});

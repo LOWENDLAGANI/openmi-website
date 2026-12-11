@@ -22,7 +22,7 @@ async function fetchAllAuthUsers() {
 
 export default async function handler(req, res) {
   try {
-    if (!requireAdminAuth(req, res)) return;
+    if (!(await requireAdminAuth(req, res))) return;
     if (req.method === "GET") {
       const [rawUsers, creditRows] = await Promise.all([
         fetchAllAuthUsers(),
@@ -132,10 +132,66 @@ export default async function handler(req, res) {
       }
 
       if (body.action === "delete_user") {
+        // Best-effort purge of user-owned Supabase Storage objects (published sites & receipts)
+        // before deleting auth.users (which cascades Postgres rows).
+        const storageCleanupErrors = [];
+        const purgeBucketObjects = async (bucket, paths) => {
+          for (const rawPath of paths) {
+            const encodedPath = String(rawPath || "")
+              .split("/")
+              .filter(Boolean)
+              .map((seg) => encodeURIComponent(seg))
+              .join("/");
+            if (!encodedPath) continue;
+            try {
+              await supabaseFetch(`/storage/v1/object/${bucket}/${encodedPath}`, {
+                method: "DELETE",
+              });
+            } catch (delErr) {
+              if (delErr?.status !== 404 && !/not\s*found|no such/i.test(delErr?.message || "")) {
+                storageCleanupErrors.push(`${bucket}/${rawPath}: ${delErr?.message || "delete failed"}`);
+              }
+            }
+          }
+        };
+
+        try {
+          const sites = await supabaseFetch(
+            `/rest/v1/published_sites?user_id=eq.${encodeURIComponent(userId)}&select=storage_path`,
+          );
+          if (Array.isArray(sites)) {
+            await purgeBucketObjects(
+              "published-sites",
+              sites.map((s) => s?.storage_path).filter(Boolean),
+            );
+          }
+        } catch (err) {
+          storageCleanupErrors.push(`published-sites lookup: ${err?.message || "failed"}`);
+        }
+
+        try {
+          const receipts = await supabaseFetch(
+            `/rest/v1/payment_requests?user_id=eq.${encodeURIComponent(userId)}&select=receipt_path`,
+          );
+          if (Array.isArray(receipts)) {
+            await purgeBucketObjects(
+              "receipts",
+              receipts.map((r) => r?.receipt_path).filter(Boolean),
+            );
+          }
+        } catch (err) {
+          storageCleanupErrors.push(`receipts lookup: ${err?.message || "failed"}`);
+        }
+
         await supabaseFetch(`/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
           method: "DELETE",
         });
-        return sendJson(res, 200, { ok: true, user_id: userId, deleted: true });
+        return sendJson(res, 200, {
+          ok: true,
+          user_id: userId,
+          deleted: true,
+          ...(storageCleanupErrors.length ? { storage_warnings: storageCleanupErrors } : {}),
+        });
       }
 
       if (body.action === "set_ban") {

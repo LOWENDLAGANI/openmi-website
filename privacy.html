@@ -35,7 +35,7 @@
       <div class="container">
         <div class="section-kicker">Legal</div>
         <h1>Privacy Policy</h1>
-        <p class="legal-meta">Effective date: November 27, 2026 &middot; Applies to Openmi and www.openmi.space</p>
+        <p class="legal-meta">Effective date: December 11, 2026 &middot; Applies to Openmi (Web, Android, Desktop/CLI) and www.openmi.space</p>
         <div class="legal-tabs">
           <a href="/privacy" class="btn btn-primary btn-sm">Privacy Policy</a>
           <a href="/terms" class="btn btn-secondary btn-sm">Terms of Service</a>
@@ -48,58 +48,80 @@
       <div class="container">
         <article class="legal-card">
           <p>
-            This Privacy Policy explains how <strong>Openmi</strong> (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;) collects, uses, and protects information when you use the Openmi applications (desktop, Android, and terminal), website, and Developer Console at <strong>www.openmi.space</strong>.
+            This Privacy Policy explains how <strong>Openmi</strong> (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;) collects, uses, retains, and protects information when you use the Openmi applications (desktop, Android, and terminal), website, web builder, and Developer Console at <strong>www.openmi.space</strong> and published subdomains (<code>*.openmi.space</code>).
           </p>
 
           <h2>1. Information We Collect</h2>
           <ul>
-            <li><strong>Account &amp; Authentication Data:</strong> Your email address, authentication identifiers, and device-login sessions managed through Supabase Auth.</li>
-            <li><strong>Usage &amp; Quota Telemetry:</strong> Pass bundle and Quota wallet usage, input/output token counts, lifetime AI token totals, credit and Wallet Coin ledger entries, and referral/invite code activity.</li>
-            <li><strong>Payment Verification Records:</strong> Paid passes are processed externally through <strong>Sociabuzz</strong>. We do <em>not</em> collect or store your credit card numbers or banking credentials. When you submit payment proof on <code>/pay</code>, we store your Sociabuzz transaction reference, optional supporter note, and uploaded receipt file (PNG, JPEG, WEBP, or PDF up to 5 MB) solely to verify and activate your pass.</li>
-            <li><strong>BYOK (Bring Your Own Key) Configuration:</strong> If you configure your own third-party AI provider API keys via <code>/provider</code> or your local Openmi configuration, those keys are used only to authenticate requests to your chosen provider.</li>
-            <li><strong>Browser Storage:</strong> We use essential authentication session storage and local preferences (such as your selected country/currency display preference in <code>localStorage</code>). We do not use third-party advertising trackers.</li>
+            <li><strong>Account &amp; Authentication Data:</strong> Your email address, user UUID, OAuth provider identifiers (Google or GitHub), password hash (if set), and device-login sessions managed through Supabase Auth.</li>
+            <li><strong>Usage, Builder &amp; Quota Data:</strong> Pass bundle and Quota wallet usage, input/output token counts, credit and Wallet Coin ledger entries, referral/invite code activity, web builder projects/versions/chat messages, and published site metadata.</li>
+            <li><strong>Payment Verification Records:</strong> Paid passes are processed externally through <strong>Sociabuzz</strong>. We do <em>not</em> collect, process, or store your credit card numbers, CVVs, or banking credentials. When you submit payment proof on <code>/pay</code> or in-app, we store your Sociabuzz transaction reference, optional supporter note, and uploaded receipt file (PNG, JPEG, WEBP, or PDF up to 5 MB) in a private storage bucket solely to verify and activate your pass.</li>
+            <li><strong>BYOK (Bring Your Own Key) &amp; Integrations:</strong> If you configure your own third-party AI provider API keys via <code>/provider</code>, those keys are encrypted at rest with AES-256-GCM and used only to authenticate requests to your chosen provider. If you connect a personal Supabase project via Composio in the Web Builder, we store your Composio connection ID, selected project URL/ref, and public anon key (never your service-role key).</li>
+            <li><strong>Security &amp; Network Metadata:</strong> IP addresses are processed temporarily in Upstash Redis (60 seconds to 1 hour) for rate limiting, brute-force lockout, bot protection (Cloudflare Turnstile), and view-count deduplication.</li>
+            <li><strong>Browser Storage &amp; Advertising:</strong> We use essential authentication storage and local preferences (such as currency selection and offline builder cache in <code>localStorage</code>) plus 48-hour demo cookies on <code>/try</code>. Free-tier and public pages display sandboxed third-party banner ads via <strong>Adsterra</strong> (hidden for active Paid/Ultra pass holders on the dashboard) and privacy-focused page analytics via <strong>Vercel Analytics</strong>.</li>
           </ul>
 
           <h2>2. Local Files, Prompts &amp; AI Processing</h2>
           <ul>
-            <li><strong>Local-First Agent:</strong> Openmi runs locally on your device (Windows, Linux, macOS, Android, and terminal). Exact-byte undo checkpoints and workspace files remain on your device.</li>
-            <li><strong>Prompt &amp; Context Transmission:</strong> Only the prompts, file snippets, or tool outputs you explicitly send during a session are transmitted to AI model providers to generate responses.</li>
-            <li><strong>Managed vs. BYOK Routing:</strong> Requests using Openmi managed passes/Quota are routed through Openmi&rsquo;s backend to upstream AI model providers. Requests using BYOK are sent to your configured third-party provider under that provider&rsquo;s own privacy policy.</li>
+            <li><strong>Local-First Agent:</strong> Openmi CLI and Openmi Android run locally on your device (Windows, Linux, macOS, Android, and terminal). Exact-byte undo checkpoints and workspace files remain on your device unless you include them in a prompt.</li>
+            <li><strong>Prompt &amp; Context Transmission:</strong> Only the prompts, file snippets, or tool outputs you explicitly send during a session are transmitted over TLS to AI model providers to generate responses.</li>
+            <li><strong>Managed vs. BYOK Routing:</strong> Requests using Openmi managed passes/Quota are routed through Openmi&rsquo;s backend to upstream AI model providers. Requests using BYOK are routed to your configured third-party provider under that provider&rsquo;s own privacy policy.</li>
           </ul>
 
           <h2>3. How We Use Information</h2>
           <ul>
-            <li>Authenticate your account and pair devices via <code>openmi login</code>.</li>
-            <li>Enforce starter quota limits, pass bundles, Quota wallet balances, and referral anti-abuse rules.</li>
-            <li>Verify Sociabuzz payment receipts and activate 15-day or 30-day Paid/Ultra Passes and Quota top-ups.</li>
+            <li>Authenticate your account, enforce email verification, and pair devices via <code>openmi login</code>.</li>
+            <li>Enforce starter quota limits, pass bundles, Quota wallet balances, rate limits, and anti-abuse rules.</li>
+            <li>Verify Sociabuzz payment receipts, send transactional billing emails, and activate Paid/Ultra Passes and Quota top-ups.</li>
+            <li>Host user-published web builder sites on <code>*.openmi.space</code> and enforce moderation/takedown policies.</li>
             <li>Maintain service reliability, prevent fraud or abuse, and troubleshoot technical issues.</li>
           </ul>
 
           <h2>4. Third-Party Infrastructure &amp; Subprocessors</h2>
-          <p>We rely on trusted infrastructure providers to operate Openmi:</p>
+          <p>We rely on the following infrastructure and service providers to operate Openmi (data may be processed in Singapore, the United States, or other regions where these subprocessors operate):</p>
           <ul>
-            <li><strong>Supabase:</strong> Authentication, database storage, and backend edge functions.</li>
-            <li><strong>Vercel:</strong> Hosting for the Openmi web console and static assets.</li>
-            <li><strong>Sociabuzz:</strong> External payment processing for Paid Passes.</li>
+            <li><strong>Supabase:</strong> Authentication, PostgreSQL database, private/public file storage, and backend Edge Functions.</li>
+            <li><strong>Vercel (incl. Vercel Analytics):</strong> Web hosting, Edge Middleware routing for <code>*.openmi.space</code>, and aggregated site analytics.</li>
+            <li><strong>Upstash (Redis):</strong> Short-lived rate limiting, login lockout, and view-count deduplication.</li>
+            <li><strong>Cloudflare Turnstile:</strong> Bot and abuse prevention on signup, device login, forms, and publishing.</li>
+            <li><strong>Resend:</strong> Transactional billing, receipt, and waitlist notification emails.</li>
+            <li><strong>Sociabuzz:</strong> External payment processing for Paid/Ultra Passes (card/bank details remain exclusively with Sociabuzz and its payment partners).</li>
+            <li><strong>Composio:</strong> Optional OAuth integration for Paid users connecting their own Supabase project in the Web Builder.</li>
+            <li><strong>Geo-IP &amp; Exchange Rate APIs (<code>ipwho.is</code>, <code>api.country.is</code>, <code>open.er-api.com</code>):</strong> Approximate country detection and live currency conversion for local pricing display.</li>
+            <li><strong>Adsterra:</strong> Sandboxed banner advertisements shown on public and free-tier web pages.</li>
             <li><strong>Upstream AI Model Providers:</strong> Processing prompts for managed models available in the Openmi catalog.</li>
           </ul>
 
           <h2>5. Data Retention &amp; Deletion</h2>
+          <ul>
+            <li><strong>Self-Service Account Deletion:</strong> You can permanently delete your account at any time from <a href="/settings#danger-zone">Account Settings &rarr; Delete Account</a> or by emailing <a href="mailto:support@openmi.space">support@openmi.space</a> (processed within 30 days).</li>
+            <li><strong>What Is Deleted:</strong> Account deletion permanently removes your authentication record, cascades deletion of your web builder projects, versions, chat history, and database connections, and purges your uploaded files in Supabase Storage (<code>published-sites</code> and <code>receipts</code>).</li>
+            <li><strong>Retention Windows:</strong> Active account data is retained while your account remains active. Rate-limit IP keys in Upstash expire automatically within 60 seconds to 1 hour. Minimal financial/ledger records required for accounting, tax compliance, or fraud prevention may be retained for up to 7 years where required by law. Waitlist emails are deleted upon request or launch completion.</li>
+          </ul>
+
+          <h2>6. International &amp; Regional Privacy Rights</h2>
+          <p>Depending on where you live, you may have specific legal rights over your personal data:</p>
+          <ul>
+            <li><strong>European Union (GDPR) &amp; United Kingdom (UK GDPR):</strong> We process your data based on contract performance (providing Openmi), legitimate interests (security and fraud prevention), legal obligations, or consent. You have the right to access, rectify, erase, restrict, object to processing, and request data portability, and to lodge a complaint with your local supervisory authority (or the UK ICO).</li>
+            <li><strong>Malaysia (PDPA 2010):</strong> You have the right to request access to and correction of your personal data and to withdraw consent for non-essential processing.</li>
+            <li><strong>Indonesia (UU PDP — Law No. 27/2022):</strong> You have the right to obtain information about processing, correct errors, withdraw consent, and request erasure of your personal data.</li>
+            <li><strong>Brazil (LGPD):</strong> You have the rights listed under Article 18 of the LGPD (confirmation of processing, access, correction, anonymization/deletion, portability, and revocation of consent).</li>
+            <li><strong>Canada (PIPEDA &amp; Provincial Laws — AB, BC, Qu&eacute;bec Law 25):</strong> You may request access to, correction of, or withdrawal of consent for your personal information, and information on cross-border data transfers.</li>
+            <li><strong>United States (CCPA / CPRA):</strong> California residents may request disclosure or deletion of personal information collected and opt out of cross-context behavioral advertising (or upgrade to an ad-free pass).</li>
+          </ul>
+          <p>To exercise any of these rights, use <a href="/settings">Account Settings</a> or email <a href="mailto:support@openmi.space">support@openmi.space</a>.</p>
+
+          <h2>7. Security</h2>
           <p>
-            We retain account, usage ledger, and payment verification records for as long as your account is active or as needed to prevent abuse, resolve billing disputes, and comply with legal obligations. You may manage your account or request deletion through <a href="/settings">Account Settings</a> or by contacting us via our official repository.
+            All traffic between Openmi clients, <code>www.openmi.space</code>, and our backend is encrypted in transit using TLS. Data at rest is encrypted by Supabase, and BYOK provider keys are encrypted with AES-256-GCM. While we apply defense-in-depth technical safeguards, no internet service can guarantee absolute security.
           </p>
 
-          <h2>6. Security</h2>
-          <p>
-            All traffic between Openmi, <code>www.openmi.space</code>, and our backend is encrypted in transit using TLS. While we apply reasonable technical safeguards, no internet service can guarantee absolute security.
-          </p>
-
-          <h2>7. Changes to This Policy</h2>
+          <h2>8. Changes to This Policy</h2>
           <p>
             We may update this Privacy Policy from time to time. Material updates will be reflected by the effective date at the top of this page. Continued use of Openmi after changes take effect constitutes acceptance of the updated policy.
           </p>
 
-          <h2>8. Contact</h2>
+          <h2>9. Contact</h2>
           <p>
             For privacy questions or data requests, email us at <a href="mailto:support@openmi.space">support@openmi.space</a>, visit our <a href="/support">Support page</a>, or join our <a href="https://discord.gg/wa8KH3wtW" target="_blank" rel="noopener noreferrer">Discord server</a>.
           </p>

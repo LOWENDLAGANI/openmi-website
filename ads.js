@@ -75,6 +75,9 @@
     iframe.scrolling = "no";
     iframe.setAttribute("loading", "lazy");
     iframe.setAttribute("title", "Advertisement");
+    // Isolate third-party ad scripts in an opaque origin (no allow-same-origin)
+    // so they cannot access window.parent.localStorage or Supabase Auth tokens.
+    iframe.setAttribute("sandbox", "allow-scripts allow-popups allow-popups-to-escape-sandbox");
     iframe.style.border = "0";
     iframe.style.width = "100%";
     iframe.style.maxWidth = cfg.width + "px";

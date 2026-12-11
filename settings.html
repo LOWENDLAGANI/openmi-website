@@ -324,8 +324,9 @@
               <span class="meta-value" id="meta-created-at">—</span>
             </div>
           </div>
-          <div style="margin-top:16px;">
+          <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
             <button type="button" class="btn btn-secondary" id="btn-account-signout">Sign out</button>
+            <button type="button" class="btn btn-secondary" id="btn-signout-all">Sign out all devices</button>
           </div>
         </section>
 
@@ -423,11 +424,32 @@
             </form>
           </div>
         </section>
+
+        <!-- Danger Zone: Self-Service Account Deletion -->
+        <section class="panel" id="danger-zone" aria-labelledby="danger-zone-heading" style="border-color:rgba(220,38,38,0.35);">
+          <div class="panel-head">
+            <div>
+              <h2 id="danger-zone-heading" style="color:#dc2626;">Delete Account</h2>
+              <p class="panel-sub" style="margin:4px 0 0;font-size:13px;color:var(--ink-muted);">
+                Permanently delete your Openmi account, web builder projects, published sites, and uploaded receipts. This action cannot be undone.
+              </p>
+            </div>
+          </div>
+          <form id="delete-account-form" style="padding:16px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;" autocomplete="off">
+            <div class="field" style="flex:1;min-width:220px;">
+              <label for="delete-confirm-input">Type <code>DELETE</code> to confirm</label>
+              <input id="delete-confirm-input" type="text" placeholder="DELETE" required />
+            </div>
+            <button type="submit" class="btn btn-sm" id="btn-delete-account" style="background:#dc2626;color:#fff;border:1px solid #dc2626;">
+              Permanently Delete Account
+            </button>
+          </form>
+        </section>
       </div>
     </main>
   </div>
 
-  <script type="module" src="/settings.js?v=20261203a"></script>
+  <script type="module" src="/settings.js?v=20261211a"></script>
   <script src="/nav.js"></script>
   <script src="/guard.js" defer></script>
 </body>

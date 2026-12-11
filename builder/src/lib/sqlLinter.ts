@@ -135,6 +135,8 @@ const BLOCKED_SQL_PATTERNS: Array<{ pattern: RegExp; reason: string }> = [
   { pattern: /(?:^|;)\s*UPDATE\s+(?!SET\b)/i, reason: "Data UPDATE statements are blocked in migrations." },
   { pattern: /(?:^|;)\s*(?:GRANT|REVOKE)\b/i, reason: "GRANT and REVOKE privilege changes are blocked." },
   { pattern: /\bSECURITY\s+DEFINER\b/i, reason: "SECURITY DEFINER functions are blocked for safety." },
+  { pattern: /(?:^|;)\s*DO\s+(?:\$[^$]*\$|')/i, reason: "Anonymous DO code blocks are blocked in migrations for safety." },
+  { pattern: /\bEXECUTE\s+(?:FORMAT\s*\(|'|\$)/i, reason: "Dynamic SQL EXECUTE statements are blocked in migrations for safety." },
   { pattern: /\b(?:DISABLE|NO\s+FORCE)\s+ROW\s+LEVEL\s+SECURITY\b/i, reason: "Disabling Row-Level Security is blocked." },
   { pattern: /\bDROP\s+POLICY\b/i, reason: "Dropping RLS policies is blocked for safety." },
   {

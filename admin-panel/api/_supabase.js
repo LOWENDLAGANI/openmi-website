@@ -1,8 +1,15 @@
 import crypto from "node:crypto";
+import {
+  checkAdminLoginLockout,
+  clearAdminLoginFailures,
+  getRequestIp,
+  recordAdminLoginFailure,
+} from "./_upstash.js";
 
 const DEFAULT_SUPABASE_URL = "https://umjlmqeghfrfpduhkits.supabase.co";
 const SESSION_COOKIE_NAME = "openmi_admin_session";
 const SESSION_TTL_SECONDS = 12 * 60 * 60; // 12 hours
+const HEADER_AUTH_FAIL_DELAY_MS = 350;
 
 export function getAdminPassphrase() {
   return (process.env.ADMIN_PASSPHRASE || "").trim();
@@ -71,7 +78,8 @@ export function isAdminAuthenticated(req) {
   const passphrase = getAdminPassphrase();
   if (!passphrase) return false;
 
-  // 1. Check signed HttpOnly session cookie
+  // Check signed HttpOnly session cookie (header passphrase auth is handled
+  // exclusively inside requireAdminAuth with Upstash brute-force lockout).
   const cookies = parseCookies(req);
   const raw = cookies[SESSION_COOKIE_NAME];
   if (raw) {
@@ -92,38 +100,63 @@ export function isAdminAuthenticated(req) {
     }
   }
 
-  // 2. Optional header auth for automated scripts (X-Admin-Passphrase or Bearer)
-  const headerPass = String(req.headers?.["x-admin-passphrase"] || "").trim();
-  if (headerPass && verifyPassphrase(headerPass, passphrase)) {
-    return true;
-  }
-  const auth = String(req.headers?.authorization || "").trim();
-  if (auth.startsWith("Bearer ")) {
-    const token = auth.slice(7).trim();
-    if (token && verifyPassphrase(token, passphrase)) {
-      return true;
-    }
-  }
-
   return false;
 }
 
-export function requireAdminAuth(req, res) {
-  if (!getAdminPassphrase()) {
+function extractHeaderPassphrase(req) {
+  const headerPass = String(req.headers?.["x-admin-passphrase"] || "").trim();
+  if (headerPass) return headerPass;
+  const auth = String(req.headers?.authorization || "").trim();
+  if (auth.startsWith("Bearer ")) {
+    const token = auth.slice(7).trim();
+    if (token) return token;
+  }
+  return "";
+}
+
+export async function requireAdminAuth(req, res) {
+  const passphrase = getAdminPassphrase();
+  if (!passphrase) {
     sendJson(res, 503, {
       error: "ADMIN_PASSPHRASE is not configured in Vercel Project Settings.",
       code: "passphrase_not_configured",
     });
     return false;
   }
-  if (!isAdminAuthenticated(req)) {
-    sendJson(res, 401, {
-      error: "Admin passphrase required.",
-      code: "unauthorized",
-    });
-    return false;
+
+  if (isAdminAuthenticated(req)) {
+    return true;
   }
-  return true;
+
+  // Optional header auth for automated scripts — enforces the same Upstash IP
+  // lockout and failure delay as POST /api/auth so brute-forcing is blocked.
+  const candidate = extractHeaderPassphrase(req);
+  if (candidate) {
+    const clientIp = getRequestIp(req);
+    const lockout = await checkAdminLoginLockout(clientIp);
+    if (lockout.locked) {
+      res.setHeader("Retry-After", String(lockout.retryAfterSecs));
+      sendJson(res, 429, {
+        error: `Too many failed attempts. Locked for ${Math.ceil(lockout.retryAfterSecs / 60)} min.`,
+        code: "rate_limited",
+      });
+      return false;
+    }
+
+    if (verifyPassphrase(candidate, passphrase)) {
+      await clearAdminLoginFailures(clientIp);
+      return true;
+    }
+
+    await recordAdminLoginFailure(clientIp);
+    await new Promise((resolve) => setTimeout(resolve, HEADER_AUTH_FAIL_DELAY_MS));
+  }
+
+  sendJson(res, 401, {
+    error: "Admin passphrase required.",
+    code: "unauthorized",
+  });
+  return false;
 }
 
 export function getSupabaseConfig() {

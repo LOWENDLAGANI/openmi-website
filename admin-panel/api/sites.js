@@ -1,11 +1,14 @@
 import { requireAdminAuth, readBody, sendJson, supabaseFetch } from "./_supabase.js";
 
 export default async function handler(req, res) {
-  if (!requireAdminAuth(req, res)) return;
+  if (!(await requireAdminAuth(req, res))) return;
 
   try {
     if (req.method === "GET") {
-      const q = String(req.query?.q || "").trim().toLowerCase();
+      const q = String(req.query?.q || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-]/g, "");
       let path =
         "/rest/v1/published_sites?select=id,project_id,user_id,slug,title,bundle_bytes,is_published,is_flagged,flag_reason,remix_enabled,remix_count,views_count,published_at,updated_at&order=updated_at.desc&limit=200";
       if (q) {

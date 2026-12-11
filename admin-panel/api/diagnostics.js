@@ -227,12 +227,45 @@ async function checkEdgeFunctionAuthGuard(url, apiKey) {
   return result("warn", `credits answered HTTP ${resp.status}`, "Unexpected status for an unauthenticated request — check the function logs.");
 }
 
+function isBlockedPrivateHost(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return "Invalid URL format";
+  }
+  if (parsed.protocol !== "https:") {
+    return "URL must start with https://";
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (
+    !host ||
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host === "::1" ||
+    host === "0.0.0.0" ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^169\.254\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
+    /^100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\./.test(host) ||
+    /^(fc|fd|fe80)/i.test(host)
+  ) {
+    return "Private, loopback, or link-local hosts are not allowed";
+  }
+  return null;
+}
+
 async function checkRedis(redisUrl, redisToken) {
   if (!redisUrl || !redisToken) {
     return result("skip", "Not configured", "Optional. Sets UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN for rate limits, concurrency caps and admin login lockout.");
   }
-  if (!/^https:\/\//i.test(redisUrl)) {
-    return result("fail", "Redis URL must start with https://", "Copy the REST URL from the Upstash console (not the redis:// TCP URL).");
+  const redisErr = isBlockedPrivateHost(redisUrl);
+  if (redisErr) {
+    return result("fail", `Redis URL rejected: ${redisErr}`, "Copy the public https:// REST URL from the Upstash console.");
   }
   const resp = await fetch(redisUrl.replace(/\/+$/, ""), {
     method: "POST",
@@ -310,8 +343,9 @@ async function checkLlmProvider({ baseUrl, apiKey, defaultModel }) {
   if (!apiKey) {
     return result("fail", "No API key configured", "Save an LLM API key in Provider settings or set the LLM_API_KEY secret on the chat Edge Function.");
   }
-  if (!/^https:\/\//i.test(baseUrl)) {
-    return result("fail", "LLM base URL must be an https:// URL");
+  const llmUrlErr = isBlockedPrivateHost(baseUrl);
+  if (llmUrlErr) {
+    return result("fail", `LLM base URL rejected: ${llmUrlErr}`);
   }
   const root = baseUrl.replace(/\/+$/, "");
   const resp = await fetch(`${root}/models`, {
@@ -363,7 +397,7 @@ function checkEnvPresence() {
 
 export default async function handler(req, res) {
   try {
-    if (!requireAdminAuth(req, res)) return;
+    if (!(await requireAdminAuth(req, res))) return;
 
     if (req.method !== "GET" && req.method !== "POST") {
       return sendJson(res, 405, { error: "Method not allowed" });

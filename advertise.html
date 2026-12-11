@@ -304,6 +304,15 @@
       }
     }
 
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
     function renderPackages() {
       const grid = $("pkg-grid");
       const sel = $("adv-pkg");
@@ -316,11 +325,15 @@
       grid.innerHTML = packages
         .map((p) => {
           const priceLabel = formatFromMyr(p.price_myr, activeCurr).text;
+          const safeId = escapeHtml(p.id);
+          const safeName = escapeHtml(p.name);
+          const safeDays = escapeHtml(p.days);
+          const safePrice = escapeHtml(priceLabel);
           return `
-        <div class="pkg-card ${p.id === current ? "is-selected" : ""}" data-pkg="${p.id}" style="cursor:pointer;">
-          <strong>${p.name}</strong>
-          <div class="pkg-price">${priceLabel}</div>
-          <div class="muted" style="font-size:13px;">${p.days} days</div>
+        <div class="pkg-card ${p.id === current ? "is-selected" : ""}" data-pkg="${safeId}" style="cursor:pointer;">
+          <strong>${safeName}</strong>
+          <div class="pkg-price">${safePrice}</div>
+          <div class="muted" style="font-size:13px;">${safeDays} days</div>
         </div>`;
         })
         .join("");
@@ -328,7 +341,7 @@
       sel.innerHTML = packages
         .map((p) => {
           const priceLabel = formatFromMyr(p.price_myr, activeCurr).text;
-          return `<option value="${p.id}">${p.name} (${priceLabel})</option>`;
+          return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${escapeHtml(priceLabel)})</option>`;
         })
         .join("");
       sel.value = current;

@@ -493,6 +493,15 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "check-slug") {
+      const clientIp = getClientIp(req);
+      const slugCheckRl = await checkRateLimit("check_slug_ip", clientIp, 60, 60);
+      if (!slugCheckRl.allowed) {
+        return jsonResponse(
+          { available: false, error: "Too many slug checks. Please wait a moment and try again." },
+          429,
+        );
+      }
+
       const rawSlug = url.searchParams.get("slug") ?? "";
       const projectId = url.searchParams.get("project_id") ?? "";
       const v = validateSlug(rawSlug);

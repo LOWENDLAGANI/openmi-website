@@ -1,7 +1,7 @@
 import { requireAdminAuth, readBody, sendJson, supabaseFetch } from "./_supabase.js";
 
 export default async function handler(req, res) {
-  if (!requireAdminAuth(req, res)) return;
+  if (!(await requireAdminAuth(req, res))) return;
 
   try {
     if (req.method === "GET") {

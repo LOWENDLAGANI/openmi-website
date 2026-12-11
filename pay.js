@@ -160,13 +160,16 @@ function renderPlans(plans, paymentLink, paused) {
     });
   }
 
+  const safePaymentLink = /^https?:\/\//i.test(String(paymentLink || "").trim())
+    ? String(paymentLink).trim()
+    : "#";
   const passCta = paused
     ? `<button type="button" class="btn btn-secondary plan-cta" disabled>Paused</button>`
-    : `<a href="${escapeHtml(paymentLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-featured plan-cta" data-select-plan="${escapeHtml(activePass.id)}">Buy ${activePass.days}d Pass</a>`;
+    : `<a href="${escapeHtml(safePaymentLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-featured plan-cta" data-select-plan="${escapeHtml(activePass.id)}">Buy ${escapeHtml(activePass.days)}d Pass</a>`;
 
   const ultraCta = paused
     ? `<button type="button" class="btn btn-secondary plan-cta" disabled>Paused</button>`
-    : `<a href="${escapeHtml(paymentLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary plan-cta" data-select-plan="${escapeHtml(ultra30.id)}">Buy Ultra</a>`;
+    : `<a href="${escapeHtml(safePaymentLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary plan-cta" data-select-plan="${escapeHtml(ultra30.id)}">Buy Ultra</a>`;
 
   const freeCard = `
     <article class="plan-card">
@@ -580,8 +583,12 @@ function renderRequests(requests) {
         r.status === "converted"
           ? "Converted to Quota tokens"
           : r.status;
-      const receiptLink = r.receipt_url
-        ? `<a href="${escapeHtml(r.receipt_url)}" target="_blank" rel="noopener noreferrer" class="link-btn">View receipt</a>`
+      const safeReceiptUrl =
+        r.receipt_url && /^https?:\/\//i.test(String(r.receipt_url).trim())
+          ? String(r.receipt_url).trim()
+          : "";
+      const receiptLink = safeReceiptUrl
+        ? `<a href="${escapeHtml(safeReceiptUrl)}" target="_blank" rel="noopener noreferrer" class="link-btn">View receipt</a>`
         : "";
       const noteLine = r.decision_note
         ? `<div class="muted">Operator note: ${escapeHtml(r.decision_note)}</div>`
