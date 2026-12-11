@@ -372,7 +372,6 @@ async function checkLlmProvider({ baseUrl, apiKey, defaultModel }) {
 
 function checkEnvPresence() {
   const required = [];
-  if (!env("ADMIN_PASSPHRASE")) required.push("ADMIN_PASSPHRASE");
   if (!env("SUPABASE_SERVICE_ROLE_KEY")) required.push("SUPABASE_SERVICE_ROLE_KEY");
   const optionalMissing = [];
   if (!env("SUPABASE_URL")) optionalMissing.push("SUPABASE_URL (using built-in default)");

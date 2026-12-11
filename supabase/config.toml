@@ -1,3 +1,8 @@
+# Shared Openmi Supabase project.
+# All SQL migrations are owned by LOWENDLAGANI/Openmi-cli (`supabase/migrations/`).
+# This repo only hosts website-specific Edge Functions (builder & account deletion).
+project_id = "umjlmqeghfrfpduhkits"
+
 [functions.composio-supabase]
 verify_jwt = false
 
@@ -9,3 +14,4 @@ verify_jwt = false
 
 [functions.account-delete]
 verify_jwt = false
+

@@ -32,15 +32,24 @@ for (const entry of readdirSync(rootDir)) {
 const versionFile = join(rootDir, "version.json");
 if (existsSync(versionFile)) {
   cpSync(versionFile, join(distDir, "version.json"));
-  const { version } = JSON.parse(readFileSync(versionFile, "utf8"));
+  const { version, cli, android } = JSON.parse(readFileSync(versionFile, "utf8"));
+  const resolvedCli = cli || version;
   const distNavPath = join(distDir, "nav.js");
-  if (version && existsSync(distNavPath)) {
-    const navSrc = readFileSync(distNavPath, "utf8");
-    const stamped = navSrc.replace(
-      /const DEFAULT_VERSION = "[^"]+";/,
-      `const DEFAULT_VERSION = ${JSON.stringify(String(version))};`,
-    );
-    writeFileSync(distNavPath, stamped, "utf8");
+  if (existsSync(distNavPath)) {
+    let navSrc = readFileSync(distNavPath, "utf8");
+    if (resolvedCli) {
+      navSrc = navSrc.replace(
+        /const DEFAULT_VERSION = "[^"]+";/,
+        `const DEFAULT_VERSION = ${JSON.stringify(String(resolvedCli))};`,
+      );
+    }
+    if (android) {
+      navSrc = navSrc.replace(
+        /const DEFAULT_ANDROID_VERSION = "[^"]+";/,
+        `const DEFAULT_ANDROID_VERSION = ${JSON.stringify(String(android))};`,
+      );
+    }
+    writeFileSync(distNavPath, navSrc, "utf8");
   }
 }
 

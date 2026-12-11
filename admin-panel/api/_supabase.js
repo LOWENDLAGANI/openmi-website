@@ -15,6 +15,17 @@ export function getAdminPassphrase() {
   return (process.env.ADMIN_PASSPHRASE || "").trim();
 }
 
+function getSessionSigningSecret() {
+  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  if (serviceRoleKey) {
+    return crypto
+      .createHmac("sha256", serviceRoleKey)
+      .update("openmi-admin-session-v1", "utf8")
+      .digest("hex");
+  }
+  return getAdminPassphrase();
+}
+
 function sha256Buf(str) {
   return crypto.createHash("sha256").update(String(str), "utf8").digest();
 }
@@ -22,6 +33,53 @@ function sha256Buf(str) {
 export function verifyPassphrase(candidate, expected) {
   if (!candidate || !expected) return false;
   return crypto.timingSafeEqual(sha256Buf(candidate), sha256Buf(expected));
+}
+
+/**
+ * Verifies an operator passphrase against the single ADMIN_PASSPHRASE secret
+ * stored in Supabase (via the `mobile-admin` Edge Function). Falls back to
+ * `process.env.ADMIN_PASSPHRASE` only if the Edge Function is unreachable or
+ * SUPABASE_SERVICE_ROLE_KEY is not configured.
+ */
+export async function verifyAdminPassphrase(candidate = "") {
+  const url = (process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, "");
+  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+
+  if (serviceRoleKey) {
+    try {
+      const resp = await fetch(`${url}/functions/v1/mobile-admin`, {
+        method: "POST",
+        headers: {
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          action: "verify_passphrase",
+          passphrase: String(candidate || ""),
+        }),
+      });
+      if (resp.ok) {
+        const data = await resp.json().catch(() => null);
+        if (data && typeof data.configured === "boolean") {
+          return {
+            configured: data.configured,
+            valid: Boolean(data.valid),
+            source: "supabase",
+          };
+        }
+      }
+    } catch {
+      // Fall through to optional local env fallback below.
+    }
+  }
+
+  const localPass = getAdminPassphrase();
+  return {
+    configured: Boolean(localPass),
+    valid: Boolean(localPass && candidate && verifyPassphrase(candidate, localPass)),
+    source: "env",
+  };
 }
 
 function signTokenPayload(payload, secret) {
@@ -46,11 +104,13 @@ function isSecureRequest(req) {
   return proto === "https" || process.env.VERCEL === "1" || process.env.NODE_ENV === "production";
 }
 
-export function buildSessionCookie(passphrase, req) {
+export function buildSessionCookie(reqOrUnused, maybeReq) {
+  const req = maybeReq || reqOrUnused;
+  const secret = getSessionSigningSecret();
   const expiresMs = Date.now() + SESSION_TTL_SECONDS * 1000;
   const nonce = crypto.randomBytes(16).toString("base64url");
   const payload = `v1.${expiresMs}.${nonce}`;
-  const sig = signTokenPayload(payload, passphrase);
+  const sig = signTokenPayload(payload, secret);
   const parts = [
     `${SESSION_COOKIE_NAME}=${payload}.${sig}`,
     "Path=/",
@@ -75,8 +135,8 @@ export function buildClearSessionCookie(req) {
 }
 
 export function isAdminAuthenticated(req) {
-  const passphrase = getAdminPassphrase();
-  if (!passphrase) return false;
+  const secret = getSessionSigningSecret();
+  if (!secret) return false;
 
   // Check signed HttpOnly session cookie (header passphrase auth is handled
   // exclusively inside requireAdminAuth with Upstash brute-force lockout).
@@ -88,7 +148,7 @@ export function isAdminAuthenticated(req) {
       const expiresMs = Number(parts[1]);
       if (Number.isFinite(expiresMs) && expiresMs > Date.now()) {
         const payload = `${parts[0]}.${parts[1]}.${parts[2]}`;
-        const expectedSig = signTokenPayload(payload, passphrase);
+        const expectedSig = signTokenPayload(payload, secret);
         const actualSig = parts[3];
         if (
           expectedSig.length === actualSig.length &&
@@ -115,15 +175,6 @@ function extractHeaderPassphrase(req) {
 }
 
 export async function requireAdminAuth(req, res) {
-  const passphrase = getAdminPassphrase();
-  if (!passphrase) {
-    sendJson(res, 503, {
-      error: "ADMIN_PASSPHRASE is not configured in Vercel Project Settings.",
-      code: "passphrase_not_configured",
-    });
-    return false;
-  }
-
   if (isAdminAuthenticated(req)) {
     return true;
   }
@@ -143,7 +194,16 @@ export async function requireAdminAuth(req, res) {
       return false;
     }
 
-    if (verifyPassphrase(candidate, passphrase)) {
+    const check = await verifyAdminPassphrase(candidate);
+    if (!check.configured) {
+      sendJson(res, 503, {
+        error: "ADMIN_PASSPHRASE is not configured in Supabase Secrets.",
+        code: "passphrase_not_configured",
+      });
+      return false;
+    }
+
+    if (check.valid) {
       await clearAdminLoginFailures(clientIp);
       return true;
     }

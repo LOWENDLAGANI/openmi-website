@@ -1,5 +1,6 @@
 (function () {
-  const DEFAULT_VERSION = "1.0.0";
+  const DEFAULT_VERSION = "0.3.23";
+  const DEFAULT_ANDROID_VERSION = "1.4.3";
 
   const TABS = [
     { label: "Home", href: "/", match: ["/"] },
@@ -115,11 +116,17 @@
     return `v${clean || DEFAULT_VERSION}`;
   }
 
-  function applyVersion(versionText) {
+  function applyVersion(versionText, androidVersionText) {
     const label = formatVersion(versionText);
     document.querySelectorAll("[data-openmi-version]").forEach((el) => {
       el.textContent = label;
     });
+    if (androidVersionText) {
+      const androidLabel = formatVersion(androidVersionText);
+      document.querySelectorAll("[data-openmi-android-version]").forEach((el) => {
+        el.textContent = androidLabel;
+      });
+    }
   }
 
   function syncVersionFromConfig() {
@@ -127,8 +134,8 @@
     fetch("/version.json", { cache: "no-cache" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data && data.version) {
-          applyVersion(data.version);
+        if (data && (data.cli || data.version || data.android)) {
+          applyVersion(data.cli || data.version || DEFAULT_VERSION, data.android || DEFAULT_ANDROID_VERSION);
         }
       })
       .catch(() => {});

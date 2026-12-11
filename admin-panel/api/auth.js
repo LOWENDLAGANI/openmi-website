@@ -1,11 +1,10 @@
 import {
   buildClearSessionCookie,
   buildSessionCookie,
-  getAdminPassphrase,
   isAdminAuthenticated,
   readBody,
   sendJson,
-  verifyPassphrase,
+  verifyAdminPassphrase,
 } from "./_supabase.js";
 import {
   checkAdminLoginLockout,
@@ -18,12 +17,15 @@ const FAIL_DELAY_MS = 350;
 
 export default async function handler(req, res) {
   try {
-    const passphrase = getAdminPassphrase();
-
     if (req.method === "GET") {
+      const authenticated = isAdminAuthenticated(req);
+      if (authenticated) {
+        return sendJson(res, 200, { configured: true, authenticated: true });
+      }
+      const status = await verifyAdminPassphrase("");
       return sendJson(res, 200, {
-        configured: Boolean(passphrase),
-        authenticated: Boolean(passphrase && isAdminAuthenticated(req)),
+        configured: status.configured,
+        authenticated: false,
       });
     }
 
@@ -39,13 +41,6 @@ export default async function handler(req, res) {
         return sendJson(res, 200, { ok: true, authenticated: false });
       }
 
-      if (!passphrase) {
-        return sendJson(res, 503, {
-          error: "ADMIN_PASSPHRASE is not configured in Vercel Project Settings.",
-          code: "passphrase_not_configured",
-        });
-      }
-
       const clientIp = getRequestIp(req);
       const lockout = await checkAdminLoginLockout(clientIp);
       if (lockout.locked) {
@@ -56,14 +51,21 @@ export default async function handler(req, res) {
       }
 
       const candidate = String(body.passphrase || "").trim();
-      if (!verifyPassphrase(candidate, passphrase)) {
+      const check = await verifyAdminPassphrase(candidate);
+      if (!check.configured) {
+        return sendJson(res, 503, {
+          error: "ADMIN_PASSPHRASE is not configured in Supabase Secrets.",
+          code: "passphrase_not_configured",
+        });
+      }
+      if (!check.valid) {
         await recordAdminLoginFailure(clientIp);
         await new Promise((resolve) => setTimeout(resolve, FAIL_DELAY_MS));
         return sendJson(res, 401, { error: "Invalid passphrase." });
       }
 
       await clearAdminLoginFailures(clientIp);
-      res.setHeader("Set-Cookie", buildSessionCookie(passphrase, req));
+      res.setHeader("Set-Cookie", buildSessionCookie(req));
       return sendJson(res, 200, { ok: true, authenticated: true });
     }
 

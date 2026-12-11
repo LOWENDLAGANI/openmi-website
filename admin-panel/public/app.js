@@ -1278,7 +1278,7 @@ async function bootAuth() {
   try {
     const status = await api("/api/auth");
     if (!status.configured) {
-      showAuthGate("ADMIN_PASSPHRASE is not configured in Vercel Project Settings.");
+      showAuthGate("ADMIN_PASSPHRASE is not configured in Supabase Secrets.");
       return;
     }
     if (status.authenticated) {
