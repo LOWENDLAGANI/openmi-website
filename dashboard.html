@@ -150,20 +150,20 @@
           <div class="pass-strip-left">
             <div class="pass-strip-title">
               <span id="quick-login-heading">Quick Login Code</span>
-              <span class="badge badge-free mono" id="quick-login-timer">30s</span>
+              <span class="badge badge-free mono" id="quick-login-timer">One-time</span>
             </div>
             <div class="pass-strip-sub" id="quick-login-desc">
-              Enter this code on <span class="mono">/login</span> from another device to sign in without a password. Rotates every 30s.
+              Generate a one-time code to sign in on <span class="mono">/login</span> from another device without a password. Expires in 5 minutes or once used.
             </div>
             <div class="quick-login-progress-track" aria-hidden="true">
-              <div class="quick-login-progress-fill" id="quick-login-bar" style="width:100%"></div>
+              <div class="quick-login-progress-fill" id="quick-login-bar" style="width:0%"></div>
             </div>
           </div>
           <div class="quick-login-right">
             <div class="quick-login-code mono" id="quick-login-code" aria-live="polite">••••-••••</div>
             <div class="quick-login-actions">
               <button type="button" class="btn btn-primary btn-sm" id="btn-copy-quick-code" disabled>Copy</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-rotate-quick-code" title="Generate a new code now">Rotate</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-generate-quick-code" title="Generate a one-time login code">Generate Code</button>
             </div>
           </div>
         </section>
@@ -302,7 +302,7 @@
     <script src="/ads.js" defer></script>
   </div>
 
-  <script type="module" src="/dashboard.js?v=20261212a"></script>
+  <script type="module" src="/dashboard.js?v=20261212b"></script>
   <script src="/nav.js"></script>
   <script src="/guard.js" defer></script>
 </body>

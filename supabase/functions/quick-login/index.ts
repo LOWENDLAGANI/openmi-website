@@ -1,13 +1,13 @@
 // Supabase Edge Function: quick-login
-// Cross-device web sign-in via rotating 30-second codes displayed on /dashboard.
+// Cross-device web sign-in via one-time-use expiring codes generated on /dashboard.
 //
 // Endpoints:
 //   POST /functions/v1/quick-login/issue  (Authorization: Bearer <user_jwt>)
-//     -> Issues a fresh 8-char code (XXXX-XXXX) that rotates every 30s (with 10s grace window).
+//     -> Issues a fresh 8-char one-time code (XXXX-XXXX) valid for 5 minutes and invalidates any previous unused code.
 //
 //   POST /functions/v1/quick-login/exchange  (Public, IP rate-limited)
 //     -> Body: { "code": "XXXX-XXXX" }
-//     -> Atomically consumes the code and returns a one-time Supabase magiclink token_hash
+//     -> Atomically consumes the code (one-time use) and returns a one-time Supabase magiclink token_hash
 //        that the client exchanges via supabase.auth.verifyOtp({ token_hash, type: "magiclink" }).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -18,8 +18,7 @@ import { checkRateLimit, getClientIp } from "../_shared/rate_limit.ts";
 // 32-character unambiguous alphabet (omits 0, O, 1, I) -> 32^8 = ~1.1 trillion combinations
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const CODE_LENGTH = 8;
-const ROTATION_SECONDS = 30;
-const GRACE_SECONDS = 10;
+const CODE_TTL_SECONDS = 300; // 5 minutes
 
 function generateRawCode(): string {
   const bytes = new Uint8Array(CODE_LENGTH);
@@ -78,7 +77,7 @@ Deno.serve(async (req: Request) => {
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, "");
 
-  // Route 1: Issue a fresh 30-second rotating code for the authenticated user
+  // Route 1: Issue a fresh one-time-use expiring code for the authenticated user
   if (path.endsWith("/issue") || (path.endsWith("/quick-login") && req.method === "GET")) {
     if (req.method !== "POST" && req.method !== "GET") {
       return jsonResponse({ error: "method_not_allowed", message: "Use GET or POST." }, 405);
@@ -96,12 +95,12 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const rl = await checkRateLimit("quick_login_issue", auth.userId, 12, 60);
+    const rl = await checkRateLimit("quick_login_issue", auth.userId, 10, 60);
     if (!rl.allowed) {
       return jsonResponse(
         {
           error: "rate_limited",
-          message: "Too many code refresh requests. Please wait a moment.",
+          message: "Too many code generation requests. Please wait a moment.",
           retry_after: rl.retryAfterSec,
         },
         429,
@@ -109,29 +108,13 @@ Deno.serve(async (req: Request) => {
     }
 
     const nowMs = Date.now();
-    const nowIso = new Date(nowMs).toISOString();
-    const rotatesAtIso = new Date(nowMs + ROTATION_SECONDS * 1000).toISOString();
-    const expiresAtIso = new Date(nowMs + (ROTATION_SECONDS + GRACE_SECONDS) * 1000).toISOString();
+    const expiresAtIso = new Date(nowMs + CODE_TTL_SECONDS * 1000).toISOString();
 
-    // Best-effort cleanup of expired or already-used rows for this user
+    // Invalidate all previous codes for this user so only the newly issued one-time code is valid
     await admin
       .from("quick_login_codes")
       .delete()
-      .eq("user_id", auth.userId)
-      .or(`expires_at.lt.${nowIso},used_at.not.is.null`);
-
-    // Keep at most 1 previous active code (for the 10s grace window) before inserting the new one
-    const { data: existingRows } = await admin
-      .from("quick_login_codes")
-      .select("id")
-      .eq("user_id", auth.userId)
-      .is("used_at", null)
-      .order("created_at", { ascending: false });
-
-    if (existingRows && existingRows.length > 1) {
-      const staleIds = existingRows.slice(1).map((r) => r.id);
-      await admin.from("quick_login_codes").delete().in("id", staleIds);
-    }
+      .eq("user_id", auth.userId);
 
     // Generate and insert a unique code (retry once on astronomically unlikely hash collision)
     let rawCode = "";
@@ -160,13 +143,12 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({
       ok: true,
       code: formatCode(rawCode),
-      rotates_in_seconds: ROTATION_SECONDS,
-      rotates_at: rotatesAtIso,
+      expires_in_seconds: CODE_TTL_SECONDS,
       expires_at: expiresAtIso,
     });
   }
 
-  // Route 2: Exchange a rotating code for a one-time Supabase magiclink token_hash
+  // Route 2: Exchange a one-time code for a Supabase magiclink token_hash
   if (path.endsWith("/exchange")) {
     if (req.method !== "POST") {
       return jsonResponse({ error: "method_not_allowed", message: "Only POST is allowed." }, 405);
@@ -203,7 +185,7 @@ Deno.serve(async (req: Request) => {
     const codeHash = await sha256Hex(normalized);
     const nowIso = new Date().toISOString();
 
-    // Atomically mark the code as used if it is still valid and unused
+    // Atomically mark the code as used if it is still valid and unused (strict one-time use)
     const { data: claimed, error: claimErr } = await admin
       .from("quick_login_codes")
       .update({ used_at: nowIso })
@@ -217,7 +199,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(
         {
           error: "invalid_or_expired_code",
-          message: "Code is invalid or expired. Check your Dashboard for the latest code.",
+          message: "Code is invalid, already used, or expired. Generate a new code from your Dashboard.",
         },
         401,
       );

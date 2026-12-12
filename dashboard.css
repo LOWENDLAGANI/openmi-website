@@ -923,6 +923,12 @@ body {
   user-select: all;
 }
 
+.quick-login-code.is-expired {
+  color: var(--muted, #71717a);
+  opacity: 0.72;
+  user-select: none;
+}
+
 .quick-login-actions {
   display: flex;
   gap: 8px;

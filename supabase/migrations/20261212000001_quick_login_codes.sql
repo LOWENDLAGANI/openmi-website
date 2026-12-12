@@ -1,6 +1,6 @@
--- Rotating 30-second quick login codes displayed on the signed-in Dashboard
+-- One-time-use expiring quick login codes generated on the signed-in Dashboard
 -- so users can log in on another device from /login without entering a password.
--- Codes are stored as SHA-256 hashes, single-use, and expire after 40s (30s rotation + 10s grace).
+-- Codes are stored as SHA-256 hashes, single-use, and expire after 5 minutes.
 
 create table if not exists public.quick_login_codes (
     id bigserial primary key,
@@ -25,4 +25,4 @@ grant select, insert, update, delete on public.quick_login_codes to service_role
 grant usage, select on sequence public.quick_login_codes_id_seq to service_role;
 
 comment on table public.quick_login_codes is
-    'Short-lived (30s rotating + 10s grace) single-use hashed quick-login codes for cross-device web sign-in.';
+    'One-time-use expiring (5 min) hashed quick-login codes for cross-device web sign-in.';
