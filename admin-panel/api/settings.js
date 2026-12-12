@@ -3,10 +3,10 @@ import { getSupabaseConfig, maskApiKey, readBody, requireAdminAuth, sendJson, su
 const DEFAULT_PAYMENT_LINK = "https://sociabuzz.com/minetallestmc/tribe";
 
 const DEFAULT_MODELS = [
-  { id: "openmi-default", label: "Openmi Default", context_window: 128000, credit_cost: 3, token_multiplier: 1.0, paid_only: false, ultra_only: false },
-  { id: "openai/gpt-4o-mini", label: "GPT-4o Mini", context_window: 128000, credit_cost: 2, token_multiplier: 1.0, paid_only: false, ultra_only: false },
-  { id: "openai/gpt-4o", label: "GPT-4o", context_window: 128000, credit_cost: 3, token_multiplier: 8.0, paid_only: true, ultra_only: false },
-  { id: "anthropic/claude-3.5-sonnet", label: "Claude 3.5 Sonnet", context_window: 200000, credit_cost: 3, token_multiplier: 10.0, paid_only: true, ultra_only: false },
+  { id: "openmi-default", label: "Openmi Default", context_window: 128000, credit_cost: 3, token_multiplier: 1.0, paid_only: false, ultra_only: false, supports_vision: true },
+  { id: "openai/gpt-4o-mini", label: "GPT-4o Mini", context_window: 128000, credit_cost: 2, token_multiplier: 1.0, paid_only: false, ultra_only: false, supports_vision: true },
+  { id: "openai/gpt-4o", label: "GPT-4o", context_window: 128000, credit_cost: 3, token_multiplier: 8.0, paid_only: true, ultra_only: false, supports_vision: true },
+  { id: "anthropic/claude-3.5-sonnet", label: "Claude 3.5 Sonnet", context_window: 200000, credit_cost: 3, token_multiplier: 10.0, paid_only: true, ultra_only: false, supports_vision: true },
 ];
 
 async function fetchRow() {
@@ -64,6 +64,15 @@ function normalizeModels(list, existing = []) {
           };
         });
 
+      const supportsVision =
+        typeof m.supports_vision === "boolean"
+          ? m.supports_vision
+          : m.supports_vision === null
+            ? undefined
+            : typeof prev?.supports_vision === "boolean"
+              ? prev.supports_vision
+              : undefined;
+
       return {
         id,
         label: String(m.label || m.display_name || m.id).trim(),
@@ -72,6 +81,7 @@ function normalizeModels(list, existing = []) {
         base_url: /^https?:\/\//i.test(baseUrl) ? baseUrl : "",
         api_key: apiKey,
         fallbacks,
+        ...(supportsVision !== undefined ? { supports_vision: supportsVision } : {}),
         _rest: m,
       };
     })

@@ -339,7 +339,7 @@ function renderModels() {
   const tbody = $("models-tbody");
   tbody.innerHTML = "";
   if (state.models.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="10" class="empty-cell">No models configured. Click "+ Add Model".</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="11" class="empty-cell">No models configured. Click "+ Add Model".</td></tr>`;
     return;
   }
 
@@ -347,6 +347,7 @@ function renderModels() {
     if (!Array.isArray(m.fallbacks)) m.fallbacks = [];
     const fbCount = m.fallbacks.length;
     const minPlan = m.ultra_only ? "ultra" : m.paid_only ? "paid" : "free";
+    const visionVal = m.supports_vision === true ? "yes" : m.supports_vision === false ? "no" : "auto";
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td><input type="text" class="input mono" data-field="id" value="${escapeAttr(m.id)}" placeholder="provider/model-id" /></td>
@@ -372,6 +373,13 @@ function renderModels() {
           <option value="ultra" ${minPlan === "ultra" ? "selected" : ""}>Ultra Only</option>
         </select>
       </td>
+      <td>
+        <select class="select" data-field="supports_vision" aria-label="Supports vision" style="width:88px;">
+          <option value="auto" ${visionVal === "auto" ? "selected" : ""}>Auto</option>
+          <option value="yes" ${visionVal === "yes" ? "selected" : ""}>Yes</option>
+          <option value="no" ${visionVal === "no" ? "selected" : ""}>No</option>
+        </select>
+      </td>
       <td class="col-actions"><button type="button" class="btn btn-sm btn-danger-ghost" data-remove="${idx}">Remove</button></td>
     `;
 
@@ -388,6 +396,9 @@ function renderModels() {
           const val = inp.value;
           state.models[idx].ultra_only = val === "ultra";
           state.models[idx].paid_only = val === "paid" || val === "ultra";
+        } else if (field === "supports_vision") {
+          const val = inp.value;
+          state.models[idx].supports_vision = val === "yes" ? true : val === "no" ? false : null;
         } else if (field === "display_name") {
           state.models[idx].display_name = inp.value;
           state.models[idx].label = inp.value.trim() || state.models[idx].id;
@@ -441,7 +452,7 @@ function renderModels() {
           `).join("");
 
       fbTr.innerHTML = `
-        <td colspan="10">
+        <td colspan="11">
           <div class="fallbacks-box">
             <div class="fallbacks-head">
               <div>
