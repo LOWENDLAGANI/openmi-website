@@ -11,6 +11,7 @@
   const BAIT_SCRIPT_MARKER = "OpenmiAds";
   const ADSTERRA_URL = "https://bauval.org/22/8fb24c62ba068f85c4fc3ad80acd1f06";
   const GOOGLE_ADS_URL = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js";
+  const GUARD_CONFIG_ENDPOINT = "https://umjlmqeghfrfpduhkits.supabase.co/functions/v1/cli-auth/config";
 
   const SCORE_THRESHOLD = 2;
   const INITIAL_DELAY_MS = 300;
@@ -533,12 +534,32 @@
     }
   }
 
+  async function isAdblockGuardEnabled() {
+    const result = await fetchWithTimeout(GUARD_CONFIG_ENDPOINT, {
+      method: "GET",
+      cache: "no-store",
+    });
+    if (!result.ok || !result.res || !result.res.ok) {
+      return true;
+    }
+    try {
+      const data = await result.res.json();
+      return data?.adblock_guard_enabled !== false;
+    } catch (_) {
+      return true;
+    }
+  }
+
   async function runGuard() {
     if (isLocked || checkInFlight) return;
     checkInFlight = true;
     try {
       await waitForVisible();
-      await sleep(INITIAL_DELAY_MS);
+      const [guardEnabled] = await Promise.all([
+        isAdblockGuardEnabled(),
+        sleep(INITIAL_DELAY_MS),
+      ]);
+      if (!guardEnabled) return;
       await waitForVisible();
 
       const confirmed = await detectConfirmedAdblock();

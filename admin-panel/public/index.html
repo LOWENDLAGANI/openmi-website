@@ -59,6 +59,14 @@
             <span class="toggle-track"></span>
           </label>
         </div>
+        <div class="status-switch" id="adblock-switch-wrap" title="Toggle ad blocker popup gate across the website">
+          <span class="status-dot" id="adblock-status-dot"></span>
+          <span class="status-label" id="adblock-status-label">Adblock…</span>
+          <label class="toggle" aria-label="Toggle website ad blocker popup gate">
+            <input type="checkbox" id="adblock-guard-enabled-toggle" />
+            <span class="toggle-track"></span>
+          </label>
+        </div>
         <button type="button" class="btn btn-secondary" id="refresh-btn">Refresh</button>
         <button type="button" class="btn btn-secondary" id="lock-btn">Lock</button>
       </div>
@@ -73,6 +81,13 @@
         Cloudflare Turnstile widgets and server-side verification are bypassed across the website (testing mode). Remember to re-enable it when finished.
       </div>
       <button type="button" class="btn btn-sm btn-primary" id="reenable-captcha-btn">Re-enable CAPTCHA</button>
+    </div>
+    <div id="adblock-disabled-banner" class="alert alert-warning hidden" role="status">
+      <div>
+        <strong>Website Ad Blocker Gate is currently DISABLED.</strong>
+        Visitors with an active ad blocker are allowed to access the website without seeing the blocking popup.
+      </div>
+      <button type="button" class="btn btn-sm btn-primary" id="reenable-adblock-btn">Re-enable Adblock Gate</button>
     </div>
 
     <section class="summary-strip" aria-label="Overview metrics">

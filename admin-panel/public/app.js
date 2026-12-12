@@ -123,6 +123,21 @@ function renderSettings(s) {
     captchaBanner.classList.toggle("hidden", captchaEnabled);
   }
 
+  const adblockGuardEnabled = s.adblock_guard_enabled !== false;
+  const adblockToggle = $("adblock-guard-enabled-toggle");
+  const adblockWrap = $("adblock-switch-wrap");
+  const adblockLabel = $("adblock-status-label");
+  if (adblockToggle && adblockWrap && adblockLabel) {
+    adblockToggle.checked = adblockGuardEnabled;
+    adblockWrap.classList.toggle("is-online", adblockGuardEnabled);
+    adblockWrap.classList.toggle("is-paused", !adblockGuardEnabled);
+    adblockLabel.textContent = adblockGuardEnabled ? "Adblock Gate On" : "Adblock Gate Off";
+  }
+  const adblockBanner = $("adblock-disabled-banner");
+  if (adblockBanner) {
+    adblockBanner.classList.toggle("hidden", adblockGuardEnabled);
+  }
+
   $("metric-ai").textContent = s.ai_enabled ? "Online" : "Paused";
   $("metric-ai").style.color = s.ai_enabled ? "var(--ok)" : "var(--danger)";
   $("metric-key").textContent = s.has_api_key ? s.llm_api_key_masked : "Not set (env fallback)";
@@ -1055,6 +1070,39 @@ $("captcha-enabled-toggle")?.addEventListener("change", (e) => {
 
 $("reenable-captcha-btn")?.addEventListener("click", () => {
   setCaptchaEnabled(true);
+});
+
+async function setAdblockGuardEnabled(adblock_guard_enabled) {
+  const toggle = $("adblock-guard-enabled-toggle");
+  const btn = $("reenable-adblock-btn");
+  if (toggle) toggle.disabled = true;
+  if (btn) btn.disabled = true;
+  try {
+    const updated = await api("/api/settings", {
+      method: "POST",
+      body: JSON.stringify({ adblock_guard_enabled }),
+    });
+    renderSettings(updated);
+    showToast(
+      adblock_guard_enabled
+        ? "Website Ad Blocker Gate is now ENABLED"
+        : "Website Ad Blocker Gate is now DISABLED",
+    );
+  } catch (err) {
+    if (toggle) toggle.checked = !adblock_guard_enabled;
+    showToast(err.message, true);
+  } finally {
+    if (toggle) toggle.disabled = false;
+    if (btn) btn.disabled = false;
+  }
+}
+
+$("adblock-guard-enabled-toggle")?.addEventListener("change", (e) => {
+  setAdblockGuardEnabled(e.target.checked);
+});
+
+$("reenable-adblock-btn")?.addEventListener("click", () => {
+  setAdblockGuardEnabled(true);
 });
 
 $("save-provider-btn").addEventListener("click", async () => {
