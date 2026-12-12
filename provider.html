@@ -247,10 +247,20 @@
 
       <div id="status-banner" class="alert hidden" role="status"></div>
 
+      <section class="card" style="background:#fff;border:1px solid #e5e5e7;border-radius:14px;padding:18px 20px;margin-bottom:16px;">
+        <h2 style="margin:0 0 6px;font-size:16px;color:#141417;">Supported BYOK Providers</h2>
+        <p style="margin:0 0 12px;font-size:13.5px;color:#4a4a52;line-height:1.55;">
+          Openmi supports <strong>OpenAI</strong>, <strong>Anthropic</strong>, <strong>Google Gemini</strong>, <strong>OpenRouter</strong>, <strong>Groq</strong>, <strong>DeepSeek</strong>, and <strong>Ollama / custom OpenAI-compatible</strong> endpoints.
+        </p>
+        <p style="margin:0;font-size:13px;color:#4a4a52;background:#f4ffdb;border:1px solid #a6dd2c;border-radius:10px;padding:10px 12px;">
+          <strong>Local-first CLI users:</strong> You do not need to upload API keys to Openmi's cloud. Set <code>OPENAI_API_KEY</code>, <code>ANTHROPIC_API_KEY</code>, <code>GEMINI_API_KEY</code>, or configure <code>~/.openmi/config.toml</code> locally. <a href="/docs#byok" style="color:#2c4a06;font-weight:600;">Read local BYOK docs &rarr;</a>
+        </p>
+      </section>
+
       <section id="signed-out-section" class="signed-out-card hidden">
         <div>
-          <h2>Sign in to add your own API keys</h2>
-          <p>Encrypted with AES-256-GCM and synced to <code>/model</code>.</p>
+          <h2>Sign in to sync encrypted keys across Web &amp; Android</h2>
+          <p>Optional cloud sync: keys are encrypted with AES-256-GCM and available in <code>/model</code>.</p>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
           <a href="/login?next=/provider" class="btn btn-primary">Sign in to Console</a>

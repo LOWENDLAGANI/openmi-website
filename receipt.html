@@ -342,16 +342,15 @@
     </aside>
 
     <main class="receipt-shell" style="width:100%;">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-      <div id="country-selector-slot"></div>
-      <div id="account-bar" class="hidden" style="display:inline-flex;align-items:center;gap:8px;">
-        <span class="muted" id="user-email"></span>
-        <button type="button" class="link-btn" id="btn-signout" style="margin-left:0;">Sign out</button>
-      </div>
-    </div>
-
-    <div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:4px;">
       <h1 style="margin:0;font-size:24px;font-weight:700;letter-spacing:-0.025em;color:var(--ink);">Proof of Payment</h1>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div id="country-selector-slot"></div>
+        <div id="account-bar" class="hidden" style="display:inline-flex;align-items:center;gap:8px;">
+          <span class="muted" id="user-email"></span>
+          <button type="button" class="link-btn" id="btn-signout" style="margin-left:0;">Sign out</button>
+        </div>
+      </div>
     </div>
 
     <div id="status-msg" class="status-msg hidden" role="alert"></div>

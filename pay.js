@@ -139,14 +139,9 @@ function renderPlans(plans, paymentLink, paused) {
         </button>
         <button type="button" role="tab" aria-selected="${!is15Day}" class="billing-switch-btn${!is15Day ? " is-active" : ""}" data-pass-toggle="pass-30">
           30-day pass
-          ${savingsFormatted ? `<span class="billing-save-note">Save ${escapeHtml(savingsFormatted)}</span>` : ""}
         </button>
       </div>
-      <p class="billing-switch-caption">${
-        savingsFormatted
-          ? `30-day Paid Pass saves ${escapeHtml(savingsFormatted)} vs two 15-day passes.`
-          : "Choose a 15-day or 30-day Paid Pass."
-      }</p>
+      <p class="billing-switch-caption">Choose a 15-day or 30-day one-time pass. No auto-renewal.</p>
     `;
 
     switchSlot.querySelectorAll("[data-pass-toggle]").forEach((btn) => {
@@ -185,13 +180,13 @@ function renderPlans(plans, paymentLink, paused) {
       <a href="/dashboard" class="btn btn-secondary plan-cta">Start free</a>
       ${renderFeatureList([
         "1M starter tokens (one-time)",
-        "Unlimited turns",
-        "Free models & BYOK",
+        "Gemini 2.5 Flash, GPT-4.1 Mini, DeepSeek V3",
+        "Unlimited local & cloud BYOK (0 quota used)",
       ])}
     </article>
   `;
 
-  const passBundleLabel = is15Day ? "25M tokens (15d)" : "50M tokens (30d)";
+  const passBundleLabel = is15Day ? "25M weighted tokens (15d)" : "50M weighted tokens (30d)";
 
   const passCard = `
     <article class="plan-card is-popular">
@@ -208,9 +203,9 @@ function renderPlans(plans, paymentLink, paused) {
       ${passCta}
       ${renderFeatureList([
         passBundleLabel,
-        "Unlimited turns",
-        "All frontier models",
-        "One-time · stacks",
+        "Claude Sonnet 4.5, GPT-4.1, Gemini 2.5 Pro, DeepSeek R1",
+        "Works on Terminal CLI, Android & Web Studio",
+        "One-time · stacks with existing balance",
       ])}
     </article>
   `;
@@ -228,10 +223,10 @@ function renderPlans(plans, paymentLink, paused) {
       </div>
       ${ultraCta}
       ${renderFeatureList([
-        "200M tokens (30d)",
-        "Unlimited turns",
-        "Priority frontier models",
-        "One-time · stacks",
+        "200M weighted tokens (30d)",
+        "Claude Sonnet 4.5, GPT-4.1, Gemini 2.5 Pro, DeepSeek R1",
+        "Higher concurrency & priority routing",
+        "One-time · stacks with existing balance",
       ])}
     </article>
   `;

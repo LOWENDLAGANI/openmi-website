@@ -1042,19 +1042,27 @@ export function App() {
 
   const authTopBar = (
     <header className="auth-topbar">
-      <a href="/" className="auth-brand" aria-label="Openmi Home">
-        <span className="auth-brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 100 100" fill="currentColor">
-            <path fillRule="evenodd" d="M54.3 11.2A37.5 38.8 0 1 0 54.3 88.8A37.5 38.8 0 1 0 54.3 11.2ZM54.3 23.4A21.7 26.6 0 1 1 54.3 76.6A21.7 26.6 0 1 1 54.3 23.4Z" />
-            <rect x="8" y="36.2" width="78" height="13.8" />
-          </svg>
-        </span>
-        <span className="auth-brand-title">Openmi</span>
-      </a>
-      <a href="/" className="auth-back-link">
-        <ArrowLeft size={15} />
-        <span>Home</span>
-      </a>
+      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+        <a href="/" className="auth-back-link">
+          <ArrowLeft size={15} />
+          <span>Home</span>
+        </a>
+        <a href="/" className="auth-brand" aria-label="Openmi Home">
+          <span className="auth-brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 100 100" fill="currentColor">
+              <path fillRule="evenodd" d="M54.3 11.2A37.5 38.8 0 1 0 54.3 88.8A37.5 38.8 0 1 0 54.3 11.2ZM54.3 23.4A21.7 26.6 0 1 1 54.3 76.6A21.7 26.6 0 1 1 54.3 23.4Z" />
+              <rect x="8" y="36.2" width="78" height="13.8" />
+            </svg>
+          </span>
+          <span className="auth-brand-title">Openmi</span>
+        </a>
+      </div>
+      <nav style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 13.5, fontWeight: 500 }}>
+        <a href="/download" style={{ color: "inherit", textDecoration: "none" }}>Download</a>
+        <a href="/docs" style={{ color: "inherit", textDecoration: "none" }}>Docs</a>
+        <a href="/try" style={{ color: "inherit", textDecoration: "none" }}>Try</a>
+        <a href="/pay" style={{ color: "inherit", textDecoration: "none" }}>Passes</a>
+      </nav>
     </header>
   );
 
@@ -1072,24 +1080,111 @@ export function App() {
   }
 
   if (!session) {
-    const nextUrl = encodeURIComponent(window.location.pathname + window.location.search);
+    const starterExamples = [
+      {
+        title: "SaaS Waitlist & Pricing",
+        desc: "Modern landing page with interactive pricing toggle, feature grid, and waitlist form.",
+        prompt: "Build a clean SaaS landing page with a hero, interactive monthly/annual pricing toggle, and email waitlist form."
+      },
+      {
+        title: "Personal Expense Tracker",
+        desc: "Local-first budget dashboard with category filters, charts, and CSV export.",
+        prompt: "Build a responsive personal expense tracker with category filters, monthly totals, and CSV export."
+      },
+      {
+        title: "Developer Portfolio & Docs",
+        desc: "Minimal portfolio with project cards, live search, and dark/light theme toggle.",
+        prompt: "Build a minimalist developer portfolio with filterable project cards, blog posts, and a dark/light toggle."
+      }
+    ];
+
+    const goToLoginWithPrompt = (promptText: string) => {
+      const target = promptText.trim()
+        ? `/build?prompt=${encodeURIComponent(promptText.trim())}`
+        : window.location.pathname + window.location.search;
+      window.location.href = `/login?next=${encodeURIComponent(target)}`;
+    };
+
     return (
       <div className="auth-gate">
         {authTopBar}
-        <div className="auth-gate-body">
-          <div className="auth-card">
-            <Sparkles size={32} style={{ color: "var(--pink)", marginBottom: 12 }} />
-            <h1 style={{ fontSize: 26, fontWeight: 700, letterSpacing: "-0.02em", margin: "0 0 10px" }}>
-              Openmi Builder
-            </h1>
-            <p style={{ margin: "0 0 22px", fontSize: 14, color: "var(--muted)", lineHeight: 1.55 }}>
-              Sign in with your Openmi account to generate live apps with your 1M free starter quota, publish to{" "}
-              <code>&lt;slug&gt;.openmi.space</code>, or remix community apps.
+        <div className="auth-gate-body" style={{ padding: "32px 20px" }}>
+          <div className="auth-card" style={{ maxWidth: 760, width: "100%", textAlign: "left" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+              <Sparkles size={24} style={{ color: "var(--pink)" }} />
+              <h1 style={{ fontSize: 26, fontWeight: 700, letterSpacing: "-0.02em", margin: 0 }}>
+                Openmi Web Builder
+              </h1>
+            </div>
+            <p style={{ margin: "0 0 18px", fontSize: 14, color: "var(--muted)", lineHeight: 1.55 }}>
+              Describe an app to generate live React/HTML code and publish to <code>&lt;slug&gt;.openmi.space</code>. Explore templates below — sign in only when you click Generate &amp; Deploy.
             </p>
-            <a href={`/login?next=${nextUrl}`} className="btn btn-primary" style={{ width: "100%" }}>
-              <LogIn size={15} />
-              Sign in to Build
-            </a>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const formData = new FormData(e.currentTarget);
+                goToLoginWithPrompt(String(formData.get("guestPrompt") || ""));
+              }}
+              style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 22 }}
+            >
+              <textarea
+                id="guest-builder-prompt"
+                name="guestPrompt"
+                rows={3}
+                placeholder="Describe the web app you want to build..."
+                style={{
+                  width: "100%",
+                  padding: "12px 14px",
+                  borderRadius: 12,
+                  border: "1px solid var(--border, #d9d9d9)",
+                  fontFamily: "inherit",
+                  fontSize: 14,
+                  resize: "vertical",
+                  boxSizing: "border-box"
+                }}
+              />
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                <button type="submit" className="btn btn-primary">
+                  <LogIn size={15} />
+                  Generate &amp; Deploy (Sign in)
+                </button>
+                <a href="/try" className="btn btn-secondary">
+                  Or try GitHub Repo Chat &rarr;
+                </a>
+              </div>
+            </form>
+
+            <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)", marginBottom: 10 }}>
+              Example &amp; Remix Previews
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }}>
+              {starterExamples.map((ex) => (
+                <button
+                  key={ex.title}
+                  type="button"
+                  onClick={() => {
+                    const el = document.getElementById("guest-builder-prompt") as HTMLTextAreaElement | null;
+                    if (el) {
+                      el.value = ex.prompt;
+                      el.focus();
+                    }
+                  }}
+                  style={{
+                    textAlign: "left",
+                    padding: 14,
+                    borderRadius: 12,
+                    border: "1px solid var(--border, #e5e5e7)",
+                    background: "var(--surface-subtle, #f9f9fb)",
+                    cursor: "pointer",
+                    fontFamily: "inherit"
+                  }}
+                >
+                  <div style={{ fontWeight: 600, fontSize: 13.5, marginBottom: 4 }}>{ex.title}</div>
+                  <div style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.45 }}>{ex.desc}</div>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>

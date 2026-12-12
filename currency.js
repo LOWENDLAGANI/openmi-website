@@ -580,7 +580,7 @@ export function isZeroDecimalCurrency(currencyCode) {
 
 export function formatMoney(amount, currencyCode) {
   const curr = String(currencyCode || "MYR").toUpperCase();
-  const isZeroDec = ZERO_DECIMAL_CURRENCIES.has(curr);
+  const isZeroDec = ZERO_DECIMAL_CURRENCIES.has(curr) || (curr === "USD" && Number(amount || 0) >= 1);
   const value = isZeroDec ? Math.round(Number(amount || 0)) : Number(amount || 0);
 
   if (curr === "MYR") {

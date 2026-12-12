@@ -261,6 +261,47 @@ body.has-auto-sidebar {
   white-space: nowrap;
 }
 
+.openmi-sidebar-auth {
+  margin-top: 12px;
+  padding: 10px 8px 0;
+  border-top: 1px solid #ECECEF;
+}
+
+.openmi-side-auth-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid #E2E4E9;
+  background: #F9F9FB;
+  color: #141417;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.openmi-side-auth-link:hover {
+  background: #FFF2F8;
+  border-color: #F497C4;
+  text-decoration: none;
+}
+
+/* Keep console .app-shell full-width so .sidebar stays pinned to the left edge */
+body.has-sidebar {
+  margin: 0 !important;
+  padding: 0 !important;
+  max-width: none !important;
+}
+
+body.has-sidebar .app-shell {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+
 /* ── Mobile Breakpoint: Top Nav Pills Only, No Sidebar ── */
 @media (max-width: 760px) {
   .openmi-topbar {

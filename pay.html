@@ -1037,19 +1037,17 @@
       </div>
     </section>
 
-    <div data-adsterra-banner></div>
-    <footer style="margin-top:8px;padding-top:14px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--ink-muted);">
-    <script src="/ads.js" defer></script>
-      <span>Final &amp; non-refundable.</span>
-      <span style="display:flex;gap:12px;flex-wrap:wrap;">
-        <a href="/receipt" style="color:var(--pink-ink);text-decoration:underline;">Receipt</a>
-        <a href="/support" style="color:var(--pink-ink);text-decoration:underline;">Support</a>
-        <a href="/refund-policy" style="color:var(--ink-secondary);text-decoration:underline;">Refunds</a>
-        <a href="/terms" style="color:var(--ink-secondary);text-decoration:underline;">Terms</a>
-        <a href="/privacy" style="color:var(--ink-secondary);text-decoration:underline;">Privacy</a>
-      </span>
-    </footer>
+    <section class="pay-card" style="margin-top:8px;">
+      <h2 style="margin:0 0 6px;font-size:15px;">How Token Limits &amp; Model Weights Work</h2>
+      <p class="muted" style="margin:0;font-size:13px;line-height:1.55;">
+        Every pass grants a weighted token budget across Terminal, Android, and Web. Standard fast models (e.g. <code>gpt-4.1-mini</code>, <code>gemini-2.5-flash</code>, <code>deepseek-v3</code>) count at <strong>1x</strong> weight, while heavy reasoning/frontier models (e.g. <code>claude-sonnet-4.5</code>, <code>gpt-4.1</code>, <code>gemini-2.5-pro</code>) use higher multipliers based on provider cost. Using your own API key (<a href="/provider" style="color:var(--pink-ink);text-decoration:underline;">BYOK</a>) uses <strong>0 Openmi tokens</strong>.
+      </p>
+    </section>
   </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner"></div>
+  </footer>
 
   <!-- Sociabuzz payment instructions modal -->
   <div id="pay-confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pay-modal-title">

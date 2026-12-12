@@ -20,7 +20,7 @@
     { "source": "/refund-policy", "destination": "/refund-policy.html" },
     { "source": "/support", "destination": "/support.html" },
     { "source": "/waitlist", "destination": "/waitlist.html" },
-    { "source": "/advertise", "destination": "/advertise.html" },
+    { "source": "/docs", "destination": "/docs.html" },
     { "source": "/features/tui", "destination": "/features/tui.html" },
     { "source": "/features/undo-checkpoints", "destination": "/features/undo-checkpoints.html" },
     { "source": "/features/headless-ci", "destination": "/features/headless-ci.html" },

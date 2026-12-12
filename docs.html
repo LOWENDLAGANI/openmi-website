@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="theme-color" content="#FFB5D8" />
+  <meta name="description" content="Openmi documentation — Quickstart for CLI & Android, core commands, OPENMI.md/AGENTS.md guides, PathGuard permissions, MCP servers, and local-first BYOK." />
+  <title>Documentation — Openmi</title>
+  <link rel="canonical" href="https://www.openmi.space/docs" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/site.css?v=20261212" />
+  <link rel="stylesheet" href="/nav.css" />
+  <style>
+    .docs-layout {
+      display: grid;
+      grid-template-columns: 220px minmax(0, 1fr);
+      gap: 32px;
+      padding: 36px 0 56px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .docs-layout { grid-template-columns: 1fr; }
+      .docs-toc { position: static !important; }
+    }
+    .docs-toc {
+      position: sticky;
+      top: 24px;
+      background: #ffffff;
+      border: 1px solid #e5e5e7;
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .docs-toc-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #6e6e77;
+      margin-bottom: 4px;
+    }
+    .docs-toc a {
+      font-size: 13.5px;
+      color: #4a4a52;
+      text-decoration: none;
+      padding: 5px 8px;
+      border-radius: 8px;
+    }
+    .docs-toc a:hover {
+      background: #fff0f7;
+      color: #141417;
+    }
+    .docs-content {
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+    .docs-section {
+      background: #ffffff;
+      border: 1px solid #e5e5e7;
+      border-radius: 16px;
+      padding: 24px 26px;
+    }
+    .docs-section h2 {
+      margin: 0 0 10px;
+      font-size: 21px;
+      letter-spacing: -0.02em;
+      color: #141417;
+    }
+    .docs-section h3 {
+      margin: 18px 0 8px;
+      font-size: 15.5px;
+      color: #141417;
+    }
+    .docs-section p, .docs-section li {
+      color: #4a4a52;
+      font-size: 14.5px;
+      line-height: 1.65;
+    }
+    .docs-pre {
+      background: #141417;
+      color: #f3f3f7;
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12.5px;
+      line-height: 1.55;
+      overflow-x: auto;
+      margin: 10px 0;
+    }
+    .docs-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 13.5px;
+    }
+    .docs-table th, .docs-table td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid #e5e5e7;
+    }
+    .docs-table th {
+      color: #141417;
+      font-weight: 600;
+      background: #f9f9fb;
+    }
+  </style>
+</head>
+<body>
+  <div id="openmi-nav"></div>
+
+  <main>
+    <div class="container">
+      <div class="docs-layout">
+        <aside class="docs-toc" aria-label="Documentation sections">
+          <div class="docs-toc-title">On this page</div>
+          <a href="#quickstart">Quickstart (CLI &amp; Android)</a>
+          <a href="#commands">Core CLI Commands</a>
+          <a href="#project-guides">OPENMI.md &amp; AGENTS.md</a>
+          <a href="#permissions">PathGuard &amp; Permissions</a>
+          <a href="#mcp">MCP Server Setup</a>
+          <a href="#byok">Local-First BYOK</a>
+        </aside>
+
+        <div class="docs-content">
+          <header>
+            <div class="section-kicker">Documentation</div>
+            <h1 class="section-title" style="font-size:clamp(28px,4vw,38px);margin-bottom:8px;">Openmi Docs</h1>
+            <p class="hero-subtitle" style="margin:0;text-align:left;max-width:720px;">
+              Everything you need to install, configure, and run Openmi across Terminal, Android, and Web.
+            </p>
+          </header>
+
+          <section class="docs-section" id="quickstart">
+            <h2>1. Quickstart (CLI &amp; Android)</h2>
+            <h3>Terminal CLI (macOS, Linux, Windows, Termux)</h3>
+            <pre class="docs-pre">npm install -g @minetallestmc/openmi
+
+# Option A: Use your own API key locally (no account required)
+export OPENAI_API_KEY="sk-..."
+openmi
+
+# Option B: Sign in to Openmi Cloud for 1M free starter tokens
+openmi login
+openmi</pre>
+            <h3>Android App</h3>
+            <p>
+              Download the latest signed APK directly from GitHub Releases and install it on Android 10+:
+            </p>
+            <p>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/openmi-android.apk" class="btn btn-hero" style="margin-right:8px;">Download openmi-android.apk</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Verify SHA256SUMS.txt</a>
+            </p>
+          </section>
+
+          <section class="docs-section" id="commands">
+            <h2>2. Core CLI Commands</h2>
+            <table class="docs-table">
+              <thead>
+                <tr><th>Command</th><th>Description</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>/plan</code></td><td>Switch to planning mode to map changes before writing any files.</td></tr>
+                <tr><td><code>/diff</code></td><td>Inspect unified diffs of all file edits made in the current session.</td></tr>
+                <tr><td><code>/undo [file|run_id]</code></td><td>Restore exact pre-edit bytes from automatic pre-write checkpoints (UTF-8 BOM / CRLF safe).</td></tr>
+                <tr><td><code>/model [name]</code></td><td>Switch active LLM model or provider mid-session.</td></tr>
+                <tr><td><code>openmi run "..." --json</code></td><td>Run headlessly in CI/CD with structured JSONL output and deterministic exit codes.</td></tr>
+              </tbody>
+            </table>
+          </section>
+
+          <section class="docs-section" id="project-guides">
+            <h2>3. OPENMI.md &amp; AGENTS.md Project Guides</h2>
+            <p>
+              Place an <code>OPENMI.md</code> or <code>AGENTS.md</code> file at the root of your repository to give Openmi persistent instructions about your stack, build commands, coding conventions, and safety rules. Both <code>Openmi-cli</code> and <code>Openmi-Android</code> load these files automatically when starting a session.
+            </p>
+          </section>
+
+          <section class="docs-section" id="permissions">
+            <h2>4. PathGuard &amp; Permission Modes</h2>
+            <p>
+              <code>PathGuard</code> confines file reads and writes to your active workspace root and blocks path traversal outside the repository. Press <code>Shift+Tab</code> in the TUI or pass <code>--permission</code> to switch modes:
+            </p>
+            <ul>
+              <li><code>read-only</code> — Inspect files, search code, and plan changes without modifying disk or running mutating commands.</li>
+              <li><code>ask</code> — Prompt for confirmation before file writes or shell commands (recommended default).</li>
+              <li><code>trusted</code> — Auto-approve workspace edits and commands for fast iteration or headless CI (<code>--yes</code>).</li>
+            </ul>
+          </section>
+
+          <section class="docs-section" id="mcp">
+            <h2>5. MCP Server Setup</h2>
+            <p>
+              Openmi supports stdio Model Context Protocol (MCP) servers. Add servers under <code>[mcp.servers.&lt;name&gt;]</code> in <code>~/.openmi/config.toml</code> or your project's <code>.openmi/config.toml</code>:
+            </p>
+            <pre class="docs-pre">[mcp.servers.filesystem]
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-filesystem", "."]
+
+[mcp.servers.github]
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-github"]
+env = { GITHUB_PERSONAL_ACCESS_TOKEN = "${GITHUB_TOKEN}" }</pre>
+          </section>
+
+          <section class="docs-section" id="byok">
+            <h2>6. Local-First BYOK Configuration</h2>
+            <p>
+              You never need an Openmi Cloud account to use Openmi CLI. Set a provider environment variable or configure <code>~/.openmi/config.toml</code> locally — your API keys stay on your machine and are never uploaded to Openmi's servers.
+            </p>
+            <pre class="docs-pre"># Supported environment variables (auto-detected)
+export OPENAI_API_KEY="sk-..."
+export ANTHROPIC_API_KEY="sk-ant-..."
+export GEMINI_API_KEY="AIza..."
+export OPENROUTER_API_KEY="sk-or-..."
+export GROQ_API_KEY="gsk_..."
+export DEEPSEEK_API_KEY="sk-..."
+
+# Or configure ~/.openmi/config.toml
+[provider]
+name = "openai"          # openai | anthropic | gemini | openrouter | groq | deepseek | ollama
+model = "gpt-4.1"
+api_key_env = "OPENAI_API_KEY"</pre>
+            <p>
+              Want to sync encrypted keys across Web Studio and Android? You can optionally manage cloud BYOK keys in <a href="/provider">Providers (BYOK)</a>.
+            </p>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner"></div>
+  </footer>
+
+  <script src="/site.js"></script>
+  <script src="/nav.js"></script>
+  <script src="/guard.js" defer></script>
+</body>
+</html>
