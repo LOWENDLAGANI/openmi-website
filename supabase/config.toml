@@ -15,3 +15,7 @@ verify_jwt = false
 [functions.account-delete]
 verify_jwt = false
 
+[functions.quick-login]
+verify_jwt = false
+
+

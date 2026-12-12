@@ -13,6 +13,7 @@ const CREDITS_ENDPOINT = `${SUPABASE_URL}/functions/v1/credits`;
 const MODELS_ENDPOINT = `${SUPABASE_URL}/functions/v1/models`;
 const REDEEM_ENDPOINT = `${SUPABASE_URL}/functions/v1/redeem`;
 const REFERRALS_ENDPOINT = `${SUPABASE_URL}/functions/v1/referrals`;
+const QUICK_LOGIN_ISSUE_ENDPOINT = `${SUPABASE_URL}/functions/v1/quick-login/issue`;
 const REF_STORAGE_KEY = "openmi_pending_ref_code";
 
 // Preserve legacy `/?code=XXXX-XXXX` links by forwarding directly to `/verify`.
@@ -427,6 +428,131 @@ async function loadReferrals() {
   }
 }
 
+let quickLoginCode = "";
+let quickLoginRotatesAt = 0;
+let quickLoginDurationMs = 30_000;
+let quickLoginInFlight = false;
+let quickLoginRetryAfter = 0;
+let quickLoginTickerId = null;
+
+function stopQuickLoginCode() {
+  if (quickLoginTickerId) {
+    clearInterval(quickLoginTickerId);
+    quickLoginTickerId = null;
+  }
+  quickLoginCode = "";
+  quickLoginRotatesAt = 0;
+  quickLoginRetryAfter = 0;
+  const codeEl = $("quick-login-code");
+  const timerEl = $("quick-login-timer");
+  const barEl = $("quick-login-bar");
+  const copyBtn = $("btn-copy-quick-code");
+  if (codeEl) codeEl.textContent = "••••-••••";
+  if (timerEl) timerEl.textContent = "30s";
+  if (barEl) {
+    barEl.style.width = "100%";
+    barEl.classList.remove("is-warn");
+  }
+  if (copyBtn) copyBtn.disabled = true;
+}
+
+function updateQuickLoginCountdown() {
+  if (!currentSession?.access_token) {
+    stopQuickLoginCode();
+    return;
+  }
+  if (document.hidden) return;
+
+  const now = Date.now();
+  const remainingMs = Math.max(0, quickLoginRotatesAt - now);
+  const remainingSec = Math.ceil(remainingMs / 1000);
+  const pct = quickLoginDurationMs > 0
+    ? Math.max(0, Math.min(100, (remainingMs / quickLoginDurationMs) * 100))
+    : 0;
+
+  const timerEl = $("quick-login-timer");
+  const barEl = $("quick-login-bar");
+  if (timerEl) {
+    timerEl.textContent = quickLoginInFlight && remainingMs === 0 ? "Rotating…" : `${remainingSec}s`;
+  }
+  if (barEl) {
+    barEl.style.width = `${pct}%`;
+    barEl.classList.toggle("is-warn", remainingSec <= 6 && remainingMs > 0);
+  }
+
+  if (remainingMs <= 0 && !quickLoginInFlight && now >= quickLoginRetryAfter) {
+    fetchQuickLoginCode();
+  }
+}
+
+async function fetchQuickLoginCode(manual = false) {
+  if (!currentSession?.access_token || quickLoginInFlight) return;
+  quickLoginInFlight = true;
+
+  const rotateBtn = $("btn-rotate-quick-code");
+  const copyBtn = $("btn-copy-quick-code");
+  const codeEl = $("quick-login-code");
+  const descEl = $("quick-login-desc");
+  if (rotateBtn) rotateBtn.disabled = true;
+  if (manual && codeEl) codeEl.textContent = "••••-••••";
+
+  try {
+    const resp = await fetch(QUICK_LOGIN_ISSUE_ENDPOINT, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${currentSession.access_token}`,
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+      },
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data.code) {
+      const waitSec = Number(data.retry_after || 10);
+      quickLoginRetryAfter = Date.now() + Math.max(5, waitSec) * 1000;
+      throw new Error(data.message || data.error || `HTTP ${resp.status}`);
+    }
+
+    quickLoginCode = String(data.code);
+    quickLoginDurationMs = Math.max(5_000, Number(data.rotates_in_seconds || 30) * 1000);
+    quickLoginRotatesAt = Date.now() + quickLoginDurationMs;
+    quickLoginRetryAfter = 0;
+
+    if (codeEl) codeEl.textContent = quickLoginCode;
+    if (copyBtn) copyBtn.disabled = false;
+    if (descEl) {
+      descEl.style.color = "";
+      descEl.innerHTML = 'Enter this code on <span class="mono">/login</span> from another device to sign in without a password. Rotates every 30s.';
+    }
+    updateQuickLoginCountdown();
+  } catch (err) {
+    if (descEl) {
+      descEl.style.color = "var(--danger)";
+      descEl.textContent = err.message || "Could not load quick login code.";
+    }
+    if (!quickLoginRetryAfter) {
+      quickLoginRetryAfter = Date.now() + 10_000;
+    }
+  } finally {
+    quickLoginInFlight = false;
+    if (rotateBtn) rotateBtn.disabled = false;
+  }
+}
+
+function startQuickLoginCode() {
+  if (!currentSession?.access_token) {
+    stopQuickLoginCode();
+    return;
+  }
+  if (!quickLoginTickerId) {
+    quickLoginTickerId = setInterval(updateQuickLoginCountdown, 250);
+  }
+  if (!quickLoginCode || Date.now() >= quickLoginRotatesAt - 1000) {
+    fetchQuickLoginCode();
+  } else {
+    updateQuickLoginCountdown();
+  }
+}
+
 function applyAuth(session) {
   currentSession = session;
   const signedIn = Boolean(session?.user);
@@ -439,8 +565,10 @@ function applyAuth(session) {
 
   if (signedIn) {
     $("sidebar-email").textContent = session.user.email || session.user.id;
+    startQuickLoginCode();
   } else {
     currentCredits = null;
+    stopQuickLoginCode();
   }
 
   loadDashboard();
@@ -625,6 +753,33 @@ document.querySelectorAll("[data-copy]").forEach((btn) => {
       // ignore clipboard errors
     }
   });
+});
+
+$("btn-copy-quick-code")?.addEventListener("click", async (e) => {
+  if (!quickLoginCode) return;
+  const btn = e.currentTarget;
+  try {
+    await navigator.clipboard.writeText(quickLoginCode);
+    btn.textContent = "Copied";
+    setTimeout(() => {
+      btn.textContent = "Copy";
+    }, 1400);
+  } catch (_) {}
+});
+
+$("btn-rotate-quick-code")?.addEventListener("click", () => {
+  quickLoginRetryAfter = 0;
+  fetchQuickLoginCode(true);
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && currentSession?.access_token) {
+    if (!quickLoginCode || Date.now() >= quickLoginRotatesAt - 1000) {
+      fetchQuickLoginCode();
+    } else {
+      updateQuickLoginCountdown();
+    }
+  }
 });
 
 // Keep live countdowns fresh every 30s

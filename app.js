@@ -4,6 +4,7 @@ import { fetchCaptchaEnabled, mountTurnstile, getTurnstileToken, resetTurnstile 
 const SUPABASE_URL = "https://umjlmqeghfrfpduhkits.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5VfWWlMRio4X-dCfq8IZnw_oYPbh6db";
 const APPROVE_ENDPOINT = `${SUPABASE_URL}/functions/v1/cli-auth/approve`;
+const QUICK_LOGIN_EXCHANGE_ENDPOINT = `${SUPABASE_URL}/functions/v1/quick-login/exchange`;
 const CODE_STORAGE_KEY = "openmi_pending_device_code";
 const REF_STORAGE_KEY = "openmi_pending_ref_code";
 
@@ -228,6 +229,97 @@ $("btn-signout").addEventListener("click", async () => {
   await supabase.auth.signOut();
   showStatus("");
   renderView(null);
+});
+
+function setAuthTab(mode) {
+  const isQuick = mode === "quick";
+  const stdTab = $("tab-standard-auth");
+  const quickTab = $("tab-quick-code");
+  const stdPanel = $("standard-auth-panel");
+  const quickPanel = $("quick-code-panel");
+  if (!stdTab || !quickTab || !stdPanel || !quickPanel) return;
+
+  stdTab.classList.toggle("is-active", !isQuick);
+  stdTab.setAttribute("aria-selected", String(!isQuick));
+  quickTab.classList.toggle("is-active", isQuick);
+  quickTab.setAttribute("aria-selected", String(isQuick));
+  stdPanel.classList.toggle("hidden", isQuick);
+  quickPanel.classList.toggle("hidden", !isQuick);
+  showStatus("");
+  if (isQuick) {
+    $("quick-login-input")?.focus();
+  }
+}
+
+$("tab-standard-auth")?.addEventListener("click", () => setAuthTab("standard"));
+$("tab-quick-code")?.addEventListener("click", () => setAuthTab("quick"));
+
+function formatQuickCodeInput(raw) {
+  const clean = String(raw || "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 8);
+  return clean.length > 4 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : clean;
+}
+
+$("quick-login-input")?.addEventListener("input", (e) => {
+  const formatted = formatQuickCodeInput(e.target.value);
+  if (e.target.value !== formatted) {
+    e.target.value = formatted;
+  }
+});
+
+$("quick-code-panel")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const input = $("quick-login-input");
+  const btn = $("quick-code-submit");
+  const formatted = formatQuickCodeInput(input?.value || "");
+  if (input) input.value = formatted;
+
+  const clean = formatted.replace(/-/g, "");
+  if (clean.length !== 8) {
+    showStatus("Enter the full 8-character code shown on your Dashboard.", "error");
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = "Signing in…";
+  showStatus("Verifying code…");
+
+  try {
+    const resp = await fetch(QUICK_LOGIN_EXCHANGE_ENDPOINT, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+      },
+      body: JSON.stringify({ code: formatted }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data.token_hash) {
+      throw new Error(data.message || data.error || `HTTP ${resp.status}`);
+    }
+
+    const { data: verifyData, error: verifyErr } = await supabase.auth.verifyOtp({
+      token_hash: data.token_hash,
+      type: data.verification_type || "magiclink",
+    });
+    if (verifyErr) throw verifyErr;
+
+    showStatus("");
+    if (input) input.value = "";
+    if (verifyData?.session) {
+      renderView(verifyData.session);
+    } else {
+      const { data: sessData } = await supabase.auth.getSession();
+      renderView(sessData.session);
+    }
+  } catch (err) {
+    showStatus(err.message || "Could not sign in with that code.", "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Sign in with Code";
+  }
 });
 
 async function submitDecision(action) {

@@ -146,6 +146,28 @@
           <a href="/pay" class="btn btn-secondary btn-sm">Manage Passes</a>
         </div>
 
+        <section class="pass-strip quick-login-card" id="quick-login-card" aria-labelledby="quick-login-heading">
+          <div class="pass-strip-left">
+            <div class="pass-strip-title">
+              <span id="quick-login-heading">Quick Login Code</span>
+              <span class="badge badge-free mono" id="quick-login-timer">30s</span>
+            </div>
+            <div class="pass-strip-sub" id="quick-login-desc">
+              Enter this code on <span class="mono">/login</span> from another device to sign in without a password. Rotates every 30s.
+            </div>
+            <div class="quick-login-progress-track" aria-hidden="true">
+              <div class="quick-login-progress-fill" id="quick-login-bar" style="width:100%"></div>
+            </div>
+          </div>
+          <div class="quick-login-right">
+            <div class="quick-login-code mono" id="quick-login-code" aria-live="polite">••••-••••</div>
+            <div class="quick-login-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-copy-quick-code" disabled>Copy</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-rotate-quick-code" title="Generate a new code now">Rotate</button>
+            </div>
+          </div>
+        </section>
+
         <form class="pass-strip" id="redeem-form" style="border-color:var(--border-strong);" autocomplete="off">
           <div class="pass-strip-left">
             <div class="pass-strip-title">
@@ -280,7 +302,7 @@
     <script src="/ads.js" defer></script>
   </div>
 
-  <script type="module" src="/dashboard.js?v=20261205a"></script>
+  <script type="module" src="/dashboard.js?v=20261212a"></script>
   <script src="/nav.js"></script>
   <script src="/guard.js" defer></script>
 </body>
