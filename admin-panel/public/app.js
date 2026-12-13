@@ -1314,16 +1314,19 @@ $("auth-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const btn = $("auth-submit-btn");
   const input = $("auth-passphrase");
+  const totpInput = $("auth-totp");
   const passphrase = input.value.trim();
+  const totp = totpInput ? totpInput.value.trim() : "";
   if (!passphrase) return;
   btn.disabled = true;
   $("auth-error").classList.add("hidden");
   try {
     await api("/api/auth", {
       method: "POST",
-      body: JSON.stringify({ passphrase }),
+      body: JSON.stringify(totp ? { passphrase, totp } : { passphrase }),
     });
     input.value = "";
+    if (totpInput) totpInput.value = "";
     showConsole();
     await loadAll();
   } catch (err) {
@@ -1336,6 +1339,13 @@ $("auth-form").addEventListener("submit", async (e) => {
 async function bootAuth() {
   try {
     const status = await api("/api/auth");
+    const totpField = $("auth-totp-field");
+    const totpInput = $("auth-totp");
+    if (totpField && totpInput) {
+      const needTotp = Boolean(status.totpRequired);
+      totpField.classList.toggle("hidden", !needTotp);
+      totpInput.required = needTotp;
+    }
     if (!status.configured) {
       showAuthGate("ADMIN_PASSPHRASE is not configured in Supabase Secrets.");
       return;

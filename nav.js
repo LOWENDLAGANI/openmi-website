@@ -1,6 +1,6 @@
 (function () {
-  const DEFAULT_VERSION = "0.3.23";
-  const DEFAULT_ANDROID_VERSION = "1.4.3";
+  const DEFAULT_VERSION = "0.3.24";
+  const DEFAULT_ANDROID_VERSION = "1.4.5";
 
   const TABS = [
     { label: "Home", href: "/", match: ["/"] },

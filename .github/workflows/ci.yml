@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: builder/package-lock.json
+
+      - name: Install builder dependencies
+        working-directory: builder
+        run: npm ci --no-audit --no-fund
+
+      - name: Run builder unit tests
+        working-directory: builder
+        run: npm test
+
+      - name: Type-check and build web builder
+        working-directory: builder
+        run: npm run build
+
+      - name: Assemble Vercel dist output
+        env:
+          SKIP_GITHUB_VERSION_FETCH: "true"
+        run: node scripts/assemble-dist.mjs
+
+      - name: Syntax-check admin-panel and root JS files
+        run: |
+          for f in admin-panel/api/*.js scripts/*.mjs *.js; do
+            node --check "$f"
+          done

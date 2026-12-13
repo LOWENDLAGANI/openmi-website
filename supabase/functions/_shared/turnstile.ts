@@ -16,7 +16,10 @@ export function getTurnstileSiteKey(): string | null {
 export async function isCaptchaEnabled(): Promise<boolean> {
   const supabaseUrl = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "");
   const serviceRoleKey = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim();
-  if (!supabaseUrl || !serviceRoleKey) return false;
+  if (!supabaseUrl || !serviceRoleKey) {
+    console.error("[turnstile] Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY — failing closed (captcha enabled).");
+    return true;
+  }
   try {
     const resp = await fetch(`${supabaseUrl}/rest/v1/app_settings?id=eq.1&select=captcha_enabled`, {
       headers: {
@@ -24,23 +27,25 @@ export async function isCaptchaEnabled(): Promise<boolean> {
         Authorization: `Bearer ${serviceRoleKey}`,
       },
     });
-    if (!resp.ok) return false;
+    if (!resp.ok) {
+      console.error("[turnstile] app_settings lookup failed with HTTP", resp.status, "— failing closed.");
+      return true;
+    }
     const rows = (await resp.json().catch(() => null)) as Array<{ captcha_enabled?: unknown }> | null;
     if (!Array.isArray(rows) || rows.length === 0) {
-      return false;
+      console.error("[turnstile] app_settings row missing — failing closed.");
+      return true;
     }
     return rows[0]?.captcha_enabled !== false;
-  } catch {
-    return false;
+  } catch (err) {
+    console.error("[turnstile] app_settings lookup threw — failing closed:", err);
+    return true;
   }
 }
 
 export async function isTurnstileRequired(): Promise<boolean> {
   if ((Deno.env.get("TURNSTILE_BYPASS_DEV") ?? "").trim().toLowerCase() === "true") {
-    return false;
-  }
-  const secret = (Deno.env.get("TURNSTILE_SECRET_KEY") ?? "").trim();
-  if (!secret) {
+    console.warn("[turnstile] TURNSTILE_BYPASS_DEV=true is active — skipping captcha check.");
     return false;
   }
   return await isCaptchaEnabled();
@@ -54,6 +59,14 @@ export async function verifyTurnstileToken(
     return { ok: true };
   }
   const secret = (Deno.env.get("TURNSTILE_SECRET_KEY") ?? "").trim();
+  if (!secret) {
+    console.error("[turnstile] TURNSTILE_SECRET_KEY is not configured while captcha is enabled — failing closed.");
+    return {
+      ok: false,
+      errorCodes: ["missing-input-secret"],
+      message: "Cloudflare Turnstile verification is not configured on the server. Please contact support.",
+    };
+  }
   const cleanToken = typeof token === "string" ? token.trim() : "";
   if (!cleanToken) {
     return { ok: false, message: "Please complete the Cloudflare verification check." };

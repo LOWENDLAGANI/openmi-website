@@ -58,8 +58,12 @@ const BLOCKED_PUBLISH_PATTERNS: Array<{ pattern: RegExp; reason: string }> = [
     reason: "Browser crypto-mining scripts are not permitted on openmi.space.",
   },
   {
-    pattern: /document\.cookie\s*=.*domain\s*=\s*\.?openmi\.space/i,
+    pattern: /(?:document\s*(?:\.\s*cookie|\[\s*["'`]cookie["'`]\s*\])|cookieStore\s*\.\s*set)\s*[=(][\s\S]{0,200}domain\s*[:=]\s*["'`]?\.?openmi\.space/i,
     reason: "Cross-subdomain cookie writes targeting openmi.space are prohibited.",
+  },
+  {
+    pattern: /domain\s*=\s*\.?openmi\.space/i,
+    reason: "Setting cookies scoped to the parent openmi.space domain is prohibited.",
   },
   {
     pattern: /umjlmqeghfrfpduhkits\.supabase\.co\/functions\/v1\/(payments|cli-auth|credits)/i,

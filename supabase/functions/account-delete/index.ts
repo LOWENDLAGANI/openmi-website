@@ -16,7 +16,7 @@ import { checkRateLimit } from "../_shared/rate_limit.ts";
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
-    return optionsResponse();
+    return optionsResponse(req);
   }
 
   if (req.method !== "POST") {

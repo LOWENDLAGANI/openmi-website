@@ -10,7 +10,6 @@
   const BAIT_SCRIPT_URL = "/ads.js";
   const BAIT_SCRIPT_MARKER = "OpenmiAds";
   const ADSTERRA_URL = "https://bauval.org/22/8fb24c62ba068f85c4fc3ad80acd1f06";
-  const GOOGLE_ADS_URL = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js";
   const GUARD_CONFIG_ENDPOINT = "https://umjlmqeghfrfpduhkits.supabase.co/functions/v1/cli-auth/config";
 
   const SCORE_THRESHOLD = 2;
@@ -191,7 +190,7 @@
     }
   }
 
-  // Probe 3a/3b (weight 1 each): external ad network endpoints in no-cors mode.
+  // Probe 3 (weight 1): disclosed Adsterra ad network endpoint in no-cors mode.
   // Timeouts are ignored; only hard client/DNS blocks (TypeError) count.
   async function probeExternalAdUrl(url) {
     const result = await fetchWithTimeout(url, {
@@ -212,11 +211,10 @@
     const controlOk = await checkSameOriginControl();
     if (!controlOk) return { aborted: true, score: 0 };
 
-    const [scriptBlocked, cosmeticBlocked, adsterraBlocked, googleAdsBlocked] = await Promise.all([
+    const [scriptBlocked, cosmeticBlocked, adsterraBlocked] = await Promise.all([
       probeSameOriginAdScript(),
       probeCosmeticDom(),
       probeExternalAdUrl(ADSTERRA_URL),
-      probeExternalAdUrl(GOOGLE_ADS_URL),
     ]);
 
     // Re-check connectivity after probes in case the user dropped offline mid-pass.
@@ -226,10 +224,9 @@
     if (scriptBlocked) score += 2;
     if (cosmeticBlocked) score += 2;
     if (adsterraBlocked) score += 1;
-    if (googleAdsBlocked) score += 1;
 
     // If any network-based probe fired, double-check that the same-origin control is still healthy.
-    if (score >= SCORE_THRESHOLD && (scriptBlocked || adsterraBlocked || googleAdsBlocked)) {
+    if (score >= SCORE_THRESHOLD && (scriptBlocked || adsterraBlocked)) {
       const controlStillOk = await checkSameOriginControl();
       if (!controlStillOk) return { aborted: true, score: 0 };
     }

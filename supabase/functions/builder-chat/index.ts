@@ -27,7 +27,7 @@
 //   data: {"type":"error","code":"...","message":"..."}
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { CORS_HEADERS, jsonResponse, optionsResponse } from "../_shared/cors.ts";
+import { getCorsHeaders, jsonResponse, optionsResponse } from "../_shared/cors.ts";
 import { getUserTierStatus, verifyAuthenticatedUser } from "../_shared/auth.ts";
 import { checkRateLimit, getClientIp } from "../_shared/rate_limit.ts";
 import { parseCompletedBlocks } from "../_shared/builder_protocol.ts";
@@ -212,7 +212,7 @@ function formatFilesContext(files: Record<string, string>): {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return optionsResponse();
+  if (req.method === "OPTIONS") return optionsResponse(req);
   if (req.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
 
   const declaredLength = Number(req.headers.get("content-length") ?? "0");
@@ -809,7 +809,7 @@ Deno.serve(async (req: Request) => {
   return new Response(stream, {
     status: 200,
     headers: {
-      ...CORS_HEADERS,
+      ...getCorsHeaders(req),
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
       Connection: "keep-alive",

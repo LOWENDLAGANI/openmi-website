@@ -40,6 +40,26 @@ interface DatabaseDrawerProps {
   inline?: boolean;
 }
 
+const ALLOWED_OAUTH_REDIRECT_HOSTS = [
+  "composio.dev",
+  "supabase.com",
+  "supabase.co",
+  "github.com",
+];
+
+export function isSafeOAuthRedirectUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    return ALLOWED_OAUTH_REDIRECT_HOSTS.some(
+      (allowed) => host === allowed || host.endsWith(`.${allowed}`),
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function DatabaseDrawer({
   open,
   onClose,
@@ -125,6 +145,9 @@ export function DatabaseDrawer({
     try {
       const res = await initiateComposioConnect(accessToken);
       if (res.redirect_url) {
+        if (!isSafeOAuthRedirectUrl(res.redirect_url)) {
+          throw new Error("Blocked unexpected OAuth redirect URL. Please contact support.");
+        }
         window.location.href = res.redirect_url;
         return;
       }

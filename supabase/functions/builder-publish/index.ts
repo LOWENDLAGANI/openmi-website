@@ -14,6 +14,11 @@ import { checkRateLimit, getClientIp } from "../_shared/rate_limit.ts";
 import { getTurnstileSiteKey, isTurnstileRequired, verifyTurnstileToken } from "../_shared/turnstile.ts";
 import { checkBundledHtmlSize, MAX_BUNDLE_BYTES, scanFilesForPublish, validateSlug } from "../_shared/security.ts";
 
+function getUserSitesDomain(): string {
+  const configured = (Deno.env.get("USER_SITES_DOMAIN") ?? "").trim().toLowerCase().replace(/^\.+|\.+$/g, "");
+  return configured || "openmi.space";
+}
+
 function timingSafeEqualString(a: string, b: string): boolean {
   const enc = new TextEncoder();
   const aBytes = enc.encode(a);
@@ -471,7 +476,7 @@ function bundleProjectToHtml(
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return optionsResponse();
+  if (req.method === "OPTIONS") return optionsResponse(req);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -516,12 +521,13 @@ Deno.serve(async (req: Request) => {
         .or("is_published.eq.true,is_flagged.eq.true")
         .maybeSingle();
 
+      const sitesDomain = getUserSitesDomain();
       if (existing?.is_flagged) {
         return jsonResponse({
           available: false,
           slug: v.slug,
-          url: `https://${v.slug}.openmi.space`,
-          error: `"${v.slug}.openmi.space" is unavailable.`,
+          url: `https://${v.slug}.${sitesDomain}`,
+          error: `"${v.slug}.${sitesDomain}" is unavailable.`,
         });
       }
 
@@ -530,8 +536,8 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({
         available,
         slug: v.slug,
-        url: `https://${v.slug}.openmi.space`,
-        error: available ? null : `"${v.slug}.openmi.space" is already taken.`,
+        url: `https://${v.slug}.${sitesDomain}`,
+        error: available ? null : `"${v.slug}.${sitesDomain}" is already taken.`,
       });
     }
 
@@ -921,11 +927,12 @@ Deno.serve(async (req: Request) => {
       stalePaths.push(existingSite.storage_path, ...oldExisting);
     }
 
+    const sitesDomain = getUserSitesDomain();
     if (stalePaths.length > 0) {
       const oldRm = await removePublishedStoragePaths(admin, stalePaths, 3);
       if (!oldRm.ok) {
         warnings.push(
-          `Published at https://${v.slug}.openmi.space, but removing stale storage artifacts failed: ${oldRm.error}.`,
+          `Published at https://${v.slug}.${sitesDomain}, but removing stale storage artifacts failed: ${oldRm.error}.`,
         );
       }
     }
@@ -933,7 +940,7 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({
       ok: true,
       site,
-      url: `https://${v.slug}.openmi.space`,
+      url: `https://${v.slug}.${sitesDomain}`,
       warnings,
     });
   }

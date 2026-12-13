@@ -32,7 +32,10 @@ export function getRequestIp(req) {
 
 async function redisCommand(command) {
   const cfg = getUpstashConfig();
-  if (!cfg) return null;
+  if (!cfg) {
+    console.warn("[admin:_upstash] UPSTASH_REDIS_REST_URL/TOKEN not configured; lockout and session revocation degraded.");
+    return null;
+  }
   try {
     const resp = await fetch(cfg.url, {
       method: "POST",
@@ -43,11 +46,18 @@ async function redisCommand(command) {
       body: JSON.stringify(command),
       signal: AbortSignal.timeout(REDIS_TIMEOUT_MS),
     });
-    if (!resp.ok) return null;
+    if (!resp.ok) {
+      console.error("[admin:_upstash] Upstash HTTP", resp.status);
+      return null;
+    }
     const json = await resp.json();
-    if (json?.error) return null;
+    if (json?.error) {
+      console.error("[admin:_upstash] Upstash error:", json.error);
+      return null;
+    }
     return json?.result ?? null;
-  } catch (_) {
+  } catch (err) {
+    console.error("[admin:_upstash] Upstash request failed:", err);
     return null;
   }
 }
@@ -77,6 +87,36 @@ export async function recordAdminLoginFailure(ip) {
 export async function clearAdminLoginFailures(ip) {
   if (!ip || ip === "unknown" || !getUpstashConfig()) return;
   await redisCommand(["DEL", `openmi:admin:fail:${ip}`, `openmi:admin:lock:${ip}`]);
+}
+
+export async function revokeAdminSessionNonce(nonce, ttlSecs = 12 * 60 * 60) {
+  if (!nonce || !getUpstashConfig()) return false;
+  const boundedTtl = Math.max(60, Math.min(24 * 60 * 60, Math.ceil(ttlSecs)));
+  const res = await redisCommand(["SET", `openmi:admin:revoked:${nonce}`, "1", "EX", boundedTtl]);
+  return res !== null;
+}
+
+export async function revokeAllAdminSessions() {
+  if (!getUpstashConfig()) return false;
+  const nowMs = String(Date.now());
+  const res = await redisCommand(["SET", "openmi:admin:revoked_before", nowMs]);
+  return res !== null;
+}
+
+export async function isAdminSessionRevoked(nonce, issuedAtMs) {
+  if (!getUpstashConfig()) return false;
+  if (nonce) {
+    const revoked = await redisCommand(["GET", `openmi:admin:revoked:${nonce}`]);
+    if (revoked) return true;
+  }
+  if (Number.isFinite(issuedAtMs)) {
+    const revokedBeforeRaw = await redisCommand(["GET", "openmi:admin:revoked_before"]);
+    const revokedBefore = Number(revokedBeforeRaw);
+    if (Number.isFinite(revokedBefore) && revokedBefore > 0 && issuedAtMs < revokedBefore) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export async function clearUserCooldown(userId) {

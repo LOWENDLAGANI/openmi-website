@@ -28,6 +28,10 @@
         <label for="auth-passphrase">Admin Passphrase</label>
         <input id="auth-passphrase" type="password" class="input mono" placeholder="Enter passphrase" autocomplete="current-password" required />
       </div>
+      <div class="field hidden" id="auth-totp-field">
+        <label for="auth-totp">2FA Authenticator Code</label>
+        <input id="auth-totp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" class="input mono" placeholder="123456" autocomplete="one-time-code" />
+      </div>
       <button type="submit" class="btn btn-primary auth-submit" id="auth-submit-btn">Unlock Console</button>
     </form>
   </section>

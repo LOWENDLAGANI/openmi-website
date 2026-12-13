@@ -15,6 +15,7 @@ import {
   writeLocalProjects,
 } from "./localCache";
 import type { BuilderProject } from "./types";
+import { isSafeOAuthRedirectUrl } from "../components/DatabaseDrawer";
 import {
   checkBundledHtmlSize,
   MAX_BUNDLE_BYTES,
@@ -900,4 +901,49 @@ describe("Composio & Supabase helpers", () => {
     expect(validateManualSupabaseCredentials("http://not-supabase.local", fakeAnonJwt).ok).toBe(false);
   });
 });
+
+describe("Audit security hardening", () => {
+  it("validates Composio/Supabase OAuth redirect URLs strictly", () => {
+    expect(isSafeOAuthRedirectUrl("https://backend.composio.dev/api/v1/auth/redirect")).toBe(true);
+    expect(isSafeOAuthRedirectUrl("https://api.supabase.com/v1/oauth/authorize")).toBe(true);
+    expect(isSafeOAuthRedirectUrl("http://backend.composio.dev/insecure")).toBe(false);
+    expect(isSafeOAuthRedirectUrl("javascript:alert(1)")).toBe(false);
+    expect(isSafeOAuthRedirectUrl("https://evil.example.com/?next=composio.dev")).toBe(false);
+    expect(isSafeOAuthRedirectUrl("not-a-url")).toBe(false);
+  });
+
+  it("blocks obfuscated openmi.space cross-subdomain cookie writes", () => {
+    const bracket = scanFilesForPublish({
+      "index.html": `<script>document["cookie"] = "a=1; domain=.openmi.space";</script>`,
+    });
+    expect(bracket.ok).toBe(false);
+
+    const cookieStore = scanFilesForPublish({
+      "index.html": `<script>cookieStore.set({ name: "a", value: "1", domain: "openmi.space" });</script>`,
+    });
+    expect(cookieStore.ok).toBe(false);
+  });
+
+  it("redirects legacy *.openmi.space user sites to USER_SITES_DOMAIN when configured", async () => {
+    const procEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+    const prev = procEnv?.USER_SITES_DOMAIN;
+    if (procEnv) procEnv.USER_SITES_DOMAIN = "openmi.app";
+    try {
+      const res = await middleware(
+        new Request("https://demo-site.openmi.space/about?x=1", {
+          headers: { host: "demo-site.openmi.space", "user-agent": "Mozilla/5.0" },
+        }),
+      );
+      expect(res).toBeDefined();
+      expect(res?.status).toBe(308);
+      expect(res?.headers.get("location")).toBe("https://demo-site.openmi.app/about?x=1");
+    } finally {
+      if (procEnv) {
+        if (prev === undefined) delete procEnv.USER_SITES_DOMAIN;
+        else procEnv.USER_SITES_DOMAIN = prev;
+      }
+    }
+  });
+});
+
 

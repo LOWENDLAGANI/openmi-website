@@ -11,7 +11,7 @@
 //        that the client exchanges via supabase.auth.verifyOtp({ token_hash, type: "magiclink" }).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { jsonResponse, optionsResponse } from "../_shared/cors.ts";
+import { isOriginAllowed, jsonResponse, optionsResponse } from "../_shared/cors.ts";
 import { EMAIL_VERIFY_CUTOFF_MS, verifyAuthenticatedUser } from "../_shared/auth.ts";
 import { checkRateLimit, getClientIp } from "../_shared/rate_limit.ts";
 
@@ -58,7 +58,7 @@ async function sha256Hex(value: string): Promise<string> {
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
-    return optionsResponse();
+    return optionsResponse(req);
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
@@ -152,6 +152,16 @@ Deno.serve(async (req: Request) => {
   if (path.endsWith("/exchange")) {
     if (req.method !== "POST") {
       return jsonResponse({ error: "method_not_allowed", message: "Only POST is allowed." }, 405);
+    }
+
+    const reqOrigin = req.headers.get("origin");
+    if (reqOrigin && !isOriginAllowed(reqOrigin)) {
+      return jsonResponse(
+        { error: "forbidden_origin", message: "Cross-origin requests from this domain are not allowed." },
+        403,
+        undefined,
+        req,
+      );
     }
 
     const clientIp = getClientIp(req);

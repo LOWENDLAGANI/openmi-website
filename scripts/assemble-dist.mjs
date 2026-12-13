@@ -29,28 +29,69 @@ for (const entry of readdirSync(rootDir)) {
   }
 }
 
-const versionFile = join(rootDir, "version.json");
-if (existsSync(versionFile)) {
-  cpSync(versionFile, join(distDir, "version.json"));
-  const { version, cli, android } = JSON.parse(readFileSync(versionFile, "utf8"));
-  const resolvedCli = cli || version;
-  const distNavPath = join(distDir, "nav.js");
-  if (existsSync(distNavPath)) {
-    let navSrc = readFileSync(distNavPath, "utf8");
-    if (resolvedCli) {
-      navSrc = navSrc.replace(
-        /const DEFAULT_VERSION = "[^"]+";/,
-        `const DEFAULT_VERSION = ${JSON.stringify(String(resolvedCli))};`,
-      );
-    }
-    if (android) {
-      navSrc = navSrc.replace(
-        /const DEFAULT_ANDROID_VERSION = "[^"]+";/,
-        `const DEFAULT_ANDROID_VERSION = ${JSON.stringify(String(android))};`,
-      );
-    }
-    writeFileSync(distNavPath, navSrc, "utf8");
+async function fetchLatestReleaseVersion(repo) {
+  const headers = {
+    Accept: "application/vnd.github+json",
+    "User-Agent": "openmi-website-build",
+  };
+  const token = (process.env.GITHUB_TOKEN || "").trim();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  try {
+    const resp = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+      headers,
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    const tag = typeof data?.tag_name === "string" ? data.tag_name.trim().replace(/^v/i, "") : "";
+    return /^\d+\.\d+\.\d+/.test(tag) ? tag : null;
+  } catch {
+    return null;
   }
+}
+
+const versionFile = join(rootDir, "version.json");
+const fallbackVersions = existsSync(versionFile)
+  ? JSON.parse(readFileSync(versionFile, "utf8"))
+  : { version: "0.3.24", cli: "0.3.24", android: "1.4.5" };
+
+const skipGithubFetch = (process.env.SKIP_GITHUB_VERSION_FETCH || "").trim().toLowerCase() === "true";
+const [liveCli, liveAndroid] = skipGithubFetch
+  ? [null, null]
+  : await Promise.all([
+      fetchLatestReleaseVersion("LOWENDLAGANI/Openmi-cli"),
+      fetchLatestReleaseVersion("LOWENDLAGANI/Openmi-Android"),
+    ]);
+
+const resolvedCli = liveCli || fallbackVersions.cli || fallbackVersions.version;
+const resolvedAndroid = liveAndroid || fallbackVersions.android;
+const generatedVersionPayload = {
+  version: resolvedCli,
+  cli: resolvedCli,
+  android: resolvedAndroid,
+};
+writeFileSync(join(distDir, "version.json"), `${JSON.stringify(generatedVersionPayload, null, 2)}\n`, "utf8");
+console.log(
+  `Generated dist/version.json (cli=${resolvedCli}${liveCli ? " [github]" : " [fallback]"}, android=${resolvedAndroid}${liveAndroid ? " [github]" : " [fallback]"})`,
+);
+
+const distNavPath = join(distDir, "nav.js");
+if (existsSync(distNavPath)) {
+  let navSrc = readFileSync(distNavPath, "utf8");
+  if (resolvedCli) {
+    navSrc = navSrc.replace(
+      /const DEFAULT_VERSION = "[^"]+";/,
+      `const DEFAULT_VERSION = ${JSON.stringify(String(resolvedCli))};`,
+    );
+  }
+  if (resolvedAndroid) {
+    navSrc = navSrc.replace(
+      /const DEFAULT_ANDROID_VERSION = "[^"]+";/,
+      `const DEFAULT_ANDROID_VERSION = ${JSON.stringify(String(resolvedAndroid))};`,
+    );
+  }
+  writeFileSync(distNavPath, navSrc, "utf8");
 }
 
 const featuresDir = join(rootDir, "features");

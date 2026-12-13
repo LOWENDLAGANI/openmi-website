@@ -6,7 +6,7 @@
 const DEFAULT_SUPABASE_URL = "https://umjlmqeghfrfpduhkits.supabase.co";
 const DEFAULT_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5VfWWlMRio4X-dCfq8IZnw_oYPbh6db";
 
-const ROOT_DOMAIN = "openmi.space";
+const LEGACY_ROOT_DOMAIN = "openmi.space";
 const RESERVED_HOSTS = new Set(["www", "api", "app", "admin", "auth", "build", "mail", "status"]);
 const STATIC_ASSET_EXT_RE =
   /\.(?:ico|png|jpe?g|gif|webp|avif|svg|css|js|mjs|map|txt|xml|json|woff2?|ttf|eot|pdf|mp4|webm)$/i;
@@ -20,6 +20,16 @@ export const config = {
 function getEnv(name: string): string {
   const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
   return (env?.[name] ?? "").trim();
+}
+
+/**
+ * Dedicated registrable domain for user-published apps (e.g. "openmi.app").
+ * Isolates user-site cookies from www.openmi.space once DNS is attached and
+ * USER_SITES_DOMAIN is set in Vercel / Supabase environment variables.
+ */
+export function getUserSitesDomain(): string {
+  const configured = getEnv("USER_SITES_DOMAIN").toLowerCase().replace(/^\.+|\.+$/g, "");
+  return configured || LEGACY_ROOT_DOMAIN;
 }
 
 function getSupabaseUrl(): string {
@@ -88,15 +98,26 @@ async function fetchWithRetry(
   throw lastError instanceof Error ? lastError : new Error("Upstream fetch failed");
 }
 
+function extractSubdomainForDomain(host: string, rootDomain: string): string | null {
+  if (!host.endsWith(`.${rootDomain}`)) return null;
+  const sub = host.slice(0, -(rootDomain.length + 1));
+  if (!sub || sub.includes(".") || RESERVED_HOSTS.has(sub)) return null;
+  if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(sub)) return null;
+  return sub;
+}
+
 export function extractWildcardSlug(hostHeader: string, url: URL): string | null {
   const host = hostHeader.toLowerCase().split(":")[0].trim();
+  const userSitesDomain = getUserSitesDomain();
 
-  // Production wildcard host: <slug>.openmi.space
-  if (host.endsWith(`.${ROOT_DOMAIN}`)) {
-    const sub = host.slice(0, -(ROOT_DOMAIN.length + 1));
-    if (!sub || sub.includes(".") || RESERVED_HOSTS.has(sub)) return null;
-    if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(sub)) return null;
-    return sub;
+  // Production wildcard host: <slug>.<USER_SITES_DOMAIN> (e.g. openmi.app)
+  const primarySub = extractSubdomainForDomain(host, userSitesDomain);
+  if (primarySub) return primarySub;
+
+  // Legacy wildcard host: <slug>.openmi.space
+  if (userSitesDomain !== LEGACY_ROOT_DOMAIN) {
+    const legacySub = extractSubdomainForDomain(host, LEGACY_ROOT_DOMAIN);
+    if (legacySub) return legacySub;
   }
 
   // Optional local/preview testing hook: ?__openmi_slug=my-app on localhost or *.vercel.app
@@ -517,6 +538,21 @@ export default async function middleware(
     return undefined;
   }
 
+  // If a dedicated user-sites domain (e.g. openmi.app) is configured, redirect legacy
+  // <slug>.openmi.space traffic so user apps never execute on the www.openmi.space eTLD+1.
+  const userSitesDomain = getUserSitesDomain();
+  const cleanHost = host.toLowerCase().split(":")[0].trim();
+  if (userSitesDomain !== LEGACY_ROOT_DOMAIN && cleanHost.endsWith(`.${LEGACY_ROOT_DOMAIN}`)) {
+    const target = new URL(url.pathname + url.search, `https://${slug}.${userSitesDomain}`);
+    return new Response(null, {
+      status: 308,
+      headers: {
+        Location: target.toString(),
+        "Cache-Control": "public, max-age=300",
+      },
+    });
+  }
+
   try {
     // 1. Check routing metadata (including flagged takedowns) without exposing source files
     const lookup = await fetchRoutingSite(slug);
@@ -611,6 +647,8 @@ export default async function middleware(
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
         "X-Frame-Options": "SAMEORIGIN",
+        "Origin-Agent-Cluster": "?1",
+        "Cross-Origin-Opener-Policy": "same-origin",
         "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
         "Content-Security-Policy":
           "default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://esm.sh https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://unpkg.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https:;",
