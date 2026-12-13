@@ -16,9 +16,11 @@ const REFERRALS_ENDPOINT = `${SUPABASE_URL}/functions/v1/referrals`;
 const QUICK_LOGIN_ISSUE_ENDPOINT = `${SUPABASE_URL}/functions/v1/quick-login/issue`;
 const REF_STORAGE_KEY = "openmi_pending_ref_code";
 
-// Preserve legacy `/?code=XXXX-XXXX` links by forwarding directly to `/verify`.
+// Preserve legacy `/?code=XXXX-XXXX` device-login links by forwarding directly to `/verify`,
+// while leaving Supabase OAuth PKCE `?code=<uuid>` callbacks untouched for supabase-js.
 const initialParams = new URLSearchParams(window.location.search);
-if (initialParams.get("code")) {
+const initialCode = (initialParams.get("code") || "").trim();
+if (/^[A-Z0-9]{4}-?[A-Z0-9]{4}$/i.test(initialCode)) {
   window.location.replace(`/verify${window.location.search}`);
 }
 const initialRef = (initialParams.get("ref") || "").trim().toUpperCase();

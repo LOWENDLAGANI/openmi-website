@@ -1,9 +1,11 @@
 (() => {
   const REF_STORAGE_KEY = "openmi_pending_ref_code";
 
-  // Preserve legacy `/?code=XXXX-XXXX` device-login links by forwarding to `/verify`.
+  // Preserve legacy `/?code=XXXX-XXXX` device-login links by forwarding to `/verify`,
+  // without hijacking Supabase OAuth PKCE `?code=<uuid>` callbacks.
   const params = new URLSearchParams(window.location.search);
-  if (params.get("code")) {
+  const urlCode = (params.get("code") || "").trim();
+  if (/^[A-Z0-9]{4}-?[A-Z0-9]{4}$/i.test(urlCode)) {
     window.location.replace(`/verify${window.location.search}`);
     return;
   }

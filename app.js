@@ -40,10 +40,24 @@ function showStatus(msg, kind = "") {
 }
 
 let isCliFlow = false;
+const CLI_DEVICE_CODE_RE = /^[A-Z0-9]{4}-?[A-Z0-9]{4}$/;
+
+function isCliDeviceCode(val) {
+  return CLI_DEVICE_CODE_RE.test(String(val || "").trim().toUpperCase());
+}
 
 function initDeviceCode() {
   const params = new URLSearchParams(window.location.search);
-  const fromUrl = (params.get("code") || "").trim().toUpperCase();
+  // Prefer explicit `device_code` (used across OAuth redirects so it never collides with
+  // Supabase PKCE's `?code=<uuid>`). Accept legacy `?code=XXXX-XXXX` only when it matches
+  // the 8-char CLI device-code format — never treat a Supabase OAuth PKCE UUID as a device code.
+  const explicitDeviceCode = (params.get("device_code") || "").trim().toUpperCase();
+  const rawCode = (params.get("code") || "").trim().toUpperCase();
+  const fromUrl = isCliDeviceCode(explicitDeviceCode)
+    ? explicitDeviceCode
+    : isCliDeviceCode(rawCode)
+      ? rawCode
+      : "";
   const isVerifyPath = window.location.pathname.startsWith("/verify");
   if (fromUrl) {
     sessionStorage.setItem(CODE_STORAGE_KEY, fromUrl);
@@ -51,9 +65,13 @@ function initDeviceCode() {
     isCliFlow = true;
   } else if (isVerifyPath) {
     const saved = (sessionStorage.getItem(CODE_STORAGE_KEY) || "").trim().toUpperCase();
-    if (saved) {
+    if (isCliDeviceCode(saved)) {
       $("device-code").value = saved;
       isCliFlow = true;
+    } else {
+      sessionStorage.removeItem(CODE_STORAGE_KEY);
+      $("device-code").value = "";
+      isCliFlow = false;
     }
   } else {
     // Normal /login web sign-in: clear any stale CLI code so the user goes to Dashboard.
@@ -117,13 +135,13 @@ function renderView(session) {
 async function startOAuth(provider) {
   showStatus("");
   const code = isCliFlow ? $("device-code").value.trim().toUpperCase() : "";
-  if (code) sessionStorage.setItem(CODE_STORAGE_KEY, code);
+  if (isCliDeviceCode(code)) sessionStorage.setItem(CODE_STORAGE_KEY, code);
 
   const nextPath = getSafeNextPath();
-  const redirectUrl = code
+  const redirectUrl = isCliDeviceCode(code)
     ? new URL("/verify", window.location.origin)
     : new URL(nextPath || "/dashboard", window.location.origin);
-  if (code) redirectUrl.searchParams.set("code", code);
+  if (isCliDeviceCode(code)) redirectUrl.searchParams.set("device_code", code);
 
   const { error } = await supabase.auth.signInWithOAuth({
     provider,
