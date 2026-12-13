@@ -63,19 +63,24 @@
   <link rel="stylesheet" href="/site.css?v=20261212" />
   <link rel="stylesheet" href="/nav.css" />
   <style>
-    /* Ensure 01 Install command never truncates or forces horizontal scroll */
+    /* Keep all 3 quickstart cards equal height with single-line commands */
     .step-card .cmd-box {
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       gap: 8px;
       align-items: center;
+      padding: 8px 10px 8px 12px;
     }
     .step-card .cmd-text {
-      overflow-x: visible;
-      white-space: normal;
-      word-break: break-word;
-      font-size: 12.5px;
-      line-height: 1.45;
-      flex: 1 1 180px;
+      overflow-x: auto;
+      white-space: nowrap;
+      font-size: 11.5px;
+      line-height: 1.4;
+      flex: 1 1 auto;
+      min-width: 0;
+      scrollbar-width: none;
+    }
+    .step-card .cmd-text::-webkit-scrollbar {
+      display: none;
     }
     .surface-showcase-grid {
       display: grid;

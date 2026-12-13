@@ -558,6 +558,13 @@ function renderReviewBanner(requests) {
   }
 }
 
+function formatTokensShort(n) {
+  const v = Math.max(0, Number(n) || 0);
+  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M tokens`;
+  if (v >= 1_000) return `${(v / 1_000).toFixed(1)}k tokens`;
+  return `${Math.round(v)} tokens`;
+}
+
 function renderRequests(requests) {
   renderReviewBanner(requests);
   const list = $("requests-list");
@@ -585,18 +592,32 @@ function renderRequests(requests) {
       const receiptLink = safeReceiptUrl
         ? `<a href="${escapeHtml(safeReceiptUrl)}" target="_blank" rel="noopener noreferrer" class="link-btn">View receipt</a>`
         : "";
-      const noteLine = r.decision_note
-        ? `<div class="muted">Operator note: ${escapeHtml(r.decision_note)}</div>`
-        : r.status === "pending" && r.source === "sociabuzz_webhook" && r.note
-          ? `<div class="muted">Review reason: ${escapeHtml(r.note.replace(/\s*—\s*approve as pass-15 or reject/i, ""))}</div>`
-          : "";
+      let noteLine = "";
+      if (r.status === "rejected") {
+        const reason = String(r.decision_note || r.rejection_reason || r.note || "").trim();
+        noteLine = `<div class="req-reason-error">Rejection reason: ${escapeHtml(reason || "Payment could not be verified. Contact support@openmi.space for details.")}</div>`;
+      } else if (r.decision_note) {
+        noteLine = `<div class="muted">Operator note: ${escapeHtml(r.decision_note)}</div>`;
+      } else if (r.status === "pending" && r.source === "sociabuzz_webhook" && r.note) {
+        noteLine = `<div class="muted">Review reason: ${escapeHtml(r.note.replace(/\s*—\s*approve as pass-15 or reject/i, ""))}</div>`;
+      }
+
       const currState = getCurrencyState();
-      const amountLabel = formatFromMyr(r.amount_myr, currState.currency).text;
+      const rawMyr = Number(r.amount_myr || 0);
+      let amountLabel = formatFromMyr(rawMyr, currState.currency).text;
+      if (r.source === "sociabuzz_webhook" && currState.currency !== "MYR") {
+        amountLabel = `MYR ${rawMyr.toFixed(2)} (≈ ${amountLabel})`;
+      } else if (currState.currency === "MYR") {
+        amountLabel = `MYR ${rawMyr.toFixed(2)}`;
+      }
+      const rewardText = r.credit_granted
+        ? ` · +${r.credit_granted} ${Number(r.credit_granted) === 1 ? "Reward" : "Rewards"}`
+        : "";
       return `
         <div class="req-row">
           <div>
             <div><strong>${escapeHtml(r.plan_id)}</strong> · <span class="mono">${escapeHtml(amountLabel)}</span> · <span class="mono">${escapeHtml(r.reference)}</span></div>
-            <div class="muted">Submitted ${escapeHtml(fmtDate(r.created_at))}${r.credit_granted ? ` · +${r.credit_granted} Coins` : ""}</div>
+            <div class="muted">Submitted ${escapeHtml(fmtDate(r.created_at))}${rewardText}</div>
             ${noteLine}
           </div>
           <div style="display:flex;align-items:center;gap:10px;">
@@ -621,6 +642,7 @@ async function loadPayments() {
     const data = await resp.json();
     if (!resp.ok) {
       showStatus(data.message || data.error || "Failed to load billing status.", "error");
+      $("receipt-skeleton")?.classList.add("hidden");
       return;
     }
 
@@ -628,37 +650,50 @@ async function loadPayments() {
     const isUltra = Boolean(c.is_ultra);
     const isPaid = Boolean(c.is_paid);
     const quotaWallet = Number(c.quota_wallet ?? 0);
+    const passRemaining = Number(c.pass_quota_remaining ?? 0);
     const hasPaid = Boolean(c.has_paid);
     const starterQuota = Number(c.free_starter_quota ?? 1_000_000);
     const tierEl = $("stat-tier");
-    tierEl.textContent = isUltra ? "ULTRA" : isPaid ? "PAID" : (hasPaid && quotaWallet > 0) ? "QUOTA" : "FREE";
-    tierEl.className = `tier-badge ${isPaid || (hasPaid && quotaWallet > 0) ? "is-paid" : "is-free"}`;
+    if (tierEl) {
+      tierEl.textContent = isUltra ? "ULTRA" : isPaid ? "PAID" : (hasPaid && quotaWallet > 0) ? "QUOTA" : "FREE";
+      tierEl.className = `tier-badge ${isPaid || (hasPaid && quotaWallet > 0) ? "is-paid" : "is-free"}`;
+    }
 
     const paidPill = $("stat-paid-until");
     const activeUntil = isUltra && c.ultra_until ? c.ultra_until : c.paid_until;
-    if (isPaid && activeUntil) {
-      const dLeft = daysUntil(activeUntil);
-      paidPill.textContent = `Until ${fmtDate(activeUntil)}${dLeft > 0 ? ` (${dLeft}d)` : ""}`;
-      paidPill.className = "active-pill";
-    } else if (hasPaid && quotaWallet > 0) {
-      paidPill.textContent = "Quota";
-      paidPill.className = "active-pill";
-    } else {
-      paidPill.textContent = "Starter";
-      paidPill.className = "active-pill is-free";
+    if (paidPill) {
+      if (isPaid && activeUntil) {
+        const dLeft = daysUntil(activeUntil);
+        paidPill.textContent = `Valid until ${fmtDate(activeUntil)}${dLeft > 0 ? ` (${dLeft}d)` : ""}`;
+        paidPill.className = "active-pill";
+      } else if (hasPaid && quotaWallet > 0) {
+        paidPill.textContent = "Never-expiring balance";
+        paidPill.className = "active-pill";
+      } else {
+        paidPill.textContent = "Starter · no daily reset";
+        paidPill.className = "active-pill is-free";
+      }
     }
 
     let pct = 0;
+    const totalTokens = Math.max(0, (isPaid ? passRemaining : 0) + quotaWallet);
     if (isPaid && Number(c.pass_quota_total ?? 0) > 0) {
-      pct = Math.max(0, Math.min(100, Math.round((Number(c.pass_quota_remaining ?? 0) / Number(c.pass_quota_total)) * 100)));
+      pct = Math.max(0, Math.min(100, Math.round((passRemaining / Number(c.pass_quota_total)) * 100)));
     } else if (!hasPaid) {
       pct = Math.max(0, Math.min(100, Math.round((quotaWallet / Math.max(1, starterQuota)) * 100)));
     } else {
       pct = quotaWallet > 0 ? 100 : 0;
     }
-    $("stat-daily").textContent = `${pct}%`;
+    if ($("stat-daily")) {
+      $("stat-daily").textContent = formatTokensShort(totalTokens);
+    }
+    if ($("stat-daily-pct")) {
+      $("stat-daily-pct").textContent = `(${pct}% left)`;
+    }
     const rewards = Number(c.wallet_credit ?? 0);
-    $("stat-wallet").textContent = `${rewards}`;
+    if ($("stat-wallet")) {
+      $("stat-wallet").textContent = `${rewards} ${rewards === 1 ? "Reward" : "Rewards"}`;
+    }
 
     const paused = Boolean(data.topup_paused);
     $("paused-banner")?.classList.toggle("hidden", !paused);
@@ -668,7 +703,11 @@ async function loadPayments() {
     renderPlans(data.plans || DEFAULT_PLANS, data.payment_link || DEFAULT_PAYMENT_LINK, paused);
     renderRequests(lastRequests);
     syncAmountWithPlan(true);
+
+    $("receipt-skeleton")?.classList.add("hidden");
+    $("signed-in-view")?.classList.remove("hidden");
   } catch (err) {
+    $("receipt-skeleton")?.classList.add("hidden");
     showStatus(err.message || "Network error loading billing data.", "error");
   }
 }
@@ -700,8 +739,15 @@ function syncAmountWithPlan(force = false) {
   const conv = convertFromMyr(plan.price_myr, currState.currency);
   const curr = conv.currency;
   const isZeroDec = isZeroDecimalCurrency(curr);
-  const formattedVal = isZeroDec ? String(Math.round(conv.amount)) : conv.amount.toFixed(2);
-  const minVal = isZeroDec ? String(Math.max(1, Math.floor(conv.amount * 0.95))) : Math.max(0.01, conv.amount * 0.95).toFixed(2);
+  // Match formatMoney() rounding for USD >= 1 so "$7" auto-fills "7.00" instead of "6.95"
+  const displayedAmount =
+    isZeroDec || (curr === "USD" && conv.amount >= 1)
+      ? Math.round(conv.amount)
+      : conv.amount;
+  const formattedVal = isZeroDec ? String(displayedAmount) : displayedAmount.toFixed(2);
+  const minVal = isZeroDec
+    ? String(Math.max(1, Math.floor(displayedAmount * 0.95)))
+    : Math.max(0.01, displayedAmount * 0.95).toFixed(2);
 
   if (labelEl) labelEl.textContent = `Amount Paid (${curr})`;
 
@@ -714,6 +760,25 @@ function syncAmountWithPlan(force = false) {
 }
 
 $("plan-select")?.addEventListener("change", () => syncAmountWithPlan(true));
+
+$("receipt-file")?.addEventListener("change", (e) => {
+  const file = e.target.files?.[0];
+  const box = $("receipt-upload-box");
+  const nameEl = $("receipt-file-name");
+  const metaEl = $("receipt-file-meta");
+  if (!box || !nameEl || !metaEl) return;
+  if (file) {
+    const kb = Math.max(1, Math.round(file.size / 1024));
+    const sizeLabel = kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
+    nameEl.textContent = file.name;
+    metaEl.textContent = `${sizeLabel} · Ready to upload`;
+    box.classList.add("has-file");
+  } else {
+    nameEl.textContent = "Choose a receipt screenshot or PDF";
+    metaEl.textContent = "PNG, JPEG, WEBP, or PDF up to 5 MB";
+    box.classList.remove("has-file");
+  }
+});
 
 $("receipt-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -771,6 +836,7 @@ $("receipt-form")?.addEventListener("submit", async (e) => {
     $("ref-input").value = "";
     $("note-input").value = "";
     fileInput.value = "";
+    fileInput.dispatchEvent(new Event("change"));
     showStatus("Receipt submitted! Your pass will activate once approved by the operator.", "ok");
     await loadPayments();
   } catch (err) {
@@ -782,7 +848,7 @@ $("receipt-form")?.addEventListener("submit", async (e) => {
   }
 });
 
-$("btn-signout").addEventListener("click", async () => {
+$("btn-signout")?.addEventListener("click", async () => {
   await supabase.auth.signOut();
   window.location.reload();
 });
@@ -790,16 +856,50 @@ $("btn-signout").addEventListener("click", async () => {
 function renderAuth(session) {
   currentSession = session;
   if (session?.user) {
-    $("signed-out-view").classList.add("hidden");
-    $("signed-in-view").classList.remove("hidden");
-    $("account-bar").classList.remove("hidden");
-    $("user-email").textContent = session.user.email || session.user.id;
+    $("signed-out-view")?.classList.add("hidden");
+    $("account-bar")?.classList.remove("hidden");
+    if ($("user-email")) $("user-email").textContent = session.user.email || session.user.id;
+    // Keep #signed-in-view hidden until loadPayments() finishes if #receipt-skeleton exists
+    if (!$("receipt-skeleton")) {
+      $("signed-in-view")?.classList.remove("hidden");
+    }
     loadPayments();
   } else {
-    $("signed-in-view").classList.add("hidden");
-    $("account-bar").classList.add("hidden");
-    $("signed-out-view").classList.remove("hidden");
+    $("receipt-skeleton")?.classList.add("hidden");
+    $("signed-in-view")?.classList.add("hidden");
+    $("account-bar")?.classList.add("hidden");
+    $("signed-out-view")?.classList.remove("hidden");
     renderPlans(DEFAULT_PLANS, DEFAULT_PAYMENT_LINK, false);
+  }
+}
+
+async function hydrateModelWeightsTable() {
+  const tbody = $("model-weights-tbody");
+  if (!tbody) return;
+  try {
+    const resp = await fetch(`${SUPABASE_URL}/functions/v1/models`);
+    if (!resp.ok) return;
+    const list = await resp.json();
+    if (!Array.isArray(list) || list.length === 0) return;
+    tbody.innerHTML = list
+      .map((m) => {
+        const name = m.display_name || m.label || m.id;
+        const mult = Number(m.token_multiplier ?? 1);
+        const ctxNum = Number(m.context_window) || 128000;
+        const ctxLabel = ctxNum >= 1000 ? `${Math.round(ctxNum / 1000)}k` : String(ctxNum);
+        const tierLabel = m.ultra_only ? "Ultra" : m.paid_only ? "Paid / Ultra" : "Free / Paid";
+        return `
+          <tr>
+            <td><strong>${escapeHtml(name)}</strong> <span class="muted mono">${escapeHtml(m.id)}</span></td>
+            <td>${escapeHtml(tierLabel)}</td>
+            <td class="mono">${escapeHtml(ctxLabel)}</td>
+            <td class="mono"><strong>${mult}×</strong></td>
+          </tr>
+        `;
+      })
+      .join("");
+  } catch (_) {
+    // Keep static fallback rows already rendered in HTML
   }
 }
 
@@ -813,6 +913,7 @@ mountCountrySelector($("country-selector-slot"), () => {
 
 // Render default plans immediately so the page never flashes empty
 renderPlans(DEFAULT_PLANS, DEFAULT_PAYMENT_LINK, false);
+hydrateModelWeightsTable();
 
 supabase.auth.onAuthStateChange((_event, session) => {
   renderAuth(session);

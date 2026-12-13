@@ -33,7 +33,7 @@
       items: [
         { label: "Dashboard", href: "/dashboard", match: ["/dashboard"] },
         { label: "Providers (BYOK)", href: "/provider", match: ["/provider"] },
-        { label: "Receipt", href: "/receipt", match: ["/receipt"] },
+        { label: "Receipts", href: "/receipt", match: ["/receipt"] },
         { label: "Settings", href: "/settings", match: ["/settings"] }
       ]
     },
@@ -120,7 +120,7 @@
     const sideNav = sidebar.querySelector(".side-nav");
     if (sideNav) {
       sideNav.innerHTML = SIDEBAR_GROUPS.map((group, idx) => {
-        const labelStyle = idx > 0 ? ' style="margin-top:8px;"' : "";
+        const labelStyle = idx > 0 ? ' style="margin-top:6px;"' : "";
         const linksHtml = group.items.map((item) => {
           const isActive = isRouteActive(current, item.match);
           const cls = isActive ? "side-link is-active" : "side-link";
@@ -140,7 +140,7 @@
     }
   }
 
-  function renderUnifiedFooters(initialLabel) {
+  function renderUnifiedFooters() {
     const linksHtml = FOOTER_LINKS.map((link) => {
       const extra = link.external ? ' target="_blank" rel="noopener noreferrer"' : "";
       return `<a href="${link.href}"${extra}>${link.label}</a>`;
@@ -157,7 +157,6 @@
         `<a href="/" class="brand-link" style="font-size:14px;">` +
           `<span class="brand-mark" style="width:28px;height:28px;font-size:13px;" aria-hidden="true">${LOGO_SVG}</span>` +
           `<span>Openmi</span>` +
-          `<span class="openmi-version-badge" data-openmi-version>${initialLabel}</span>` +
         `</a>` +
         `<div class="footer-links">${linksHtml}</div>`;
     });

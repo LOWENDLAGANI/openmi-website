@@ -216,9 +216,17 @@ export async function fetchCreditsStatus(accessToken: string): Promise<CreditsSt
     quotaPercent = wallet > 0 && debtUnits === 0 ? 100 : 0;
   }
 
+  const tier: CreditsStatus["tier"] = isUltra
+    ? "ultra"
+    : isPaid
+      ? "paid"
+      : hasPaid && wallet > 0
+        ? "quota"
+        : "free";
+
   return {
-    tier: isUltra ? "ultra" : isPaid ? "paid" : "free",
-    is_paid: isPaid,
+    tier,
+    is_paid: isPaid || (hasPaid && wallet > 0),
     is_ultra: isUltra,
     paid_until: c.paid_until ?? null,
     ultra_until: c.ultra_until ?? null,

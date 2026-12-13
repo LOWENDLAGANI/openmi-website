@@ -23,7 +23,7 @@
   <meta name="twitter:image" content="https://www.openmi.space/og-image.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/nav.css" />
   <style>body { display: block; padding: 0; } .page { margin: 24px auto; padding: 0 16px; }</style>
@@ -88,15 +88,29 @@
               <label for="email-input">Email</label>
               <input id="email-input" name="email" type="email" class="input" placeholder="you@example.com" required autocomplete="username" autocapitalize="off" spellcheck="false" inputmode="email" />
             </div>
-            <div class="field">
-              <label for="password-input">Password</label>
+            <div class="field" id="password-field">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <label for="password-input">Password</label>
+                <button type="button" class="link-btn" id="btn-forgot-password" style="font-size:12px;margin-left:0;">Forgot password?</button>
+              </div>
               <input id="password-input" name="password" type="password" class="input" placeholder="••••••••" required minlength="6" autocomplete="current-password" />
             </div>
             <div id="turnstile-signup" class="hidden" style="margin:8px 0;"></div>
             <button type="submit" class="btn btn-primary" id="email-submit">Sign in with Email</button>
           </form>
 
-          <p class="mode-switch">
+          <form id="reset-form" class="email-form hidden" autocomplete="on">
+            <div class="field">
+              <label for="reset-email-input">Account Email</label>
+              <input id="reset-email-input" name="reset_email" type="email" class="input" placeholder="you@example.com" required autocomplete="email" autocapitalize="off" spellcheck="false" inputmode="email" />
+            </div>
+            <button type="submit" class="btn btn-primary" id="reset-submit">Send Password Reset Link</button>
+            <p class="mode-switch">
+              <button type="button" class="link-btn" id="btn-back-to-signin" style="margin-left:0;">Back to sign in</button>
+            </p>
+          </form>
+
+          <p class="mode-switch" id="mode-switch-row">
             <span id="mode-prompt">Don't have an account?</span>
             <button type="button" class="link-btn" id="toggle-mode">Create account</button>
           </p>

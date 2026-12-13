@@ -31,7 +31,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/currency.css" />
   <link rel="stylesheet" href="/nav.css" />
@@ -146,11 +146,12 @@
 
     .pricing-title {
       margin: 0;
-      font-size: 28px;
-      font-weight: 700;
-      letter-spacing: -0.03em;
+      font-family: var(--font-display);
+      font-size: 34px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
       color: var(--ink);
-      line-height: 1.15;
+      line-height: 1.12;
     }
 
     .pricing-lead {
@@ -590,9 +591,9 @@
     }
 
     .tier-badge.is-paid {
-      background: var(--lime);
-      color: var(--lime-ink);
-      border: 1px solid var(--lime-border);
+      background: var(--ok-bg);
+      color: var(--ok);
+      border: 1px solid var(--ok-border);
     }
 
     .tier-badge.is-free {
@@ -661,9 +662,9 @@
     }
 
     .pill-approved {
-      background: var(--lime);
-      color: var(--lime-ink);
-      border: 1px solid var(--lime-border);
+      background: var(--ok-bg);
+      color: var(--ok);
+      border: 1px solid var(--ok-border);
     }
 
     .pill-rejected {
@@ -966,9 +967,9 @@
   <main class="pay-shell">
     <div class="pay-utility-bar">
       <div id="country-selector-slot"></div>
-      <div id="account-bar" class="hidden" style="display:inline-flex;align-items:center;gap:8px;">
-        <span class="muted" id="user-email"></span>
-        <button type="button" class="link-btn" id="btn-signout" style="margin-left:0;">Sign out</button>
+      <div id="account-bar" class="account-header-bar hidden">
+        <span class="account-header-email" id="user-email"></span>
+        <button type="button" class="account-header-signout" id="btn-signout">Sign out</button>
       </div>
     </div>
     <div id="status-msg" class="status-msg hidden" role="alert"></div>
@@ -981,7 +982,7 @@
     <div class="pay-card" style="flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;">
       <div>
         <h2 style="margin:0;">Already paid on Sociabuzz?</h2>
-        <p class="muted" style="margin:4px 0 0;">Upload your proof of payment or check your submission history on the Receipt page.</p>
+        <p class="muted" style="margin:4px 0 0;">Upload your proof of payment or check your submission history on the Receipts page.</p>
       </div>
       <a href="/receipt" class="btn btn-secondary" style="width:auto;padding:0 18px;">Upload Receipt →</a>
     </div>
@@ -1038,10 +1039,66 @@
     </section>
 
     <section class="pay-card" style="margin-top:8px;">
-      <h2 style="margin:0 0 6px;font-size:15px;">How Token Limits &amp; Model Weights Work</h2>
+      <h2 style="margin:0 0 4px;font-size:16px;">How Token Limits &amp; Model Weights Work</h2>
       <p class="muted" style="margin:0;font-size:13px;line-height:1.55;">
-        Every pass grants a weighted token budget across Terminal, Android, and Web. Standard fast models (e.g. <code>gpt-4.1-mini</code>, <code>gemini-2.5-flash</code>, <code>deepseek-v3</code>) count at <strong>1x</strong> weight, while heavy reasoning/frontier models (e.g. <code>claude-sonnet-4.5</code>, <code>gpt-4.1</code>, <code>gemini-2.5-pro</code>) use higher multipliers based on provider cost. Using your own API key (<a href="/provider" style="color:var(--pink-ink);text-decoration:underline;">BYOK</a>) uses <strong>0 Openmi tokens</strong>.
+        Every pass grants a weighted token budget across Terminal, Android, and Web. Each model has a token multiplier based on provider cost. Using your own API key (<a href="/provider" style="color:var(--ink);font-weight:600;text-decoration:underline;">BYOK</a>) uses <strong>0 Openmi tokens</strong>.
       </p>
+      <div class="compare-table-wrap" style="margin-top:6px;">
+        <table class="compare-table" aria-label="Per-model token weight multipliers">
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Tier</th>
+              <th>Context</th>
+              <th>Token Weight</th>
+            </tr>
+          </thead>
+          <tbody id="model-weights-tbody">
+            <tr>
+              <td><strong>Gemini 2.5 Flash</strong> <span class="muted mono">gemini-2.5-flash</span></td>
+              <td>Free / Paid</td>
+              <td class="mono">1000k</td>
+              <td class="mono"><strong>1×</strong></td>
+            </tr>
+            <tr>
+              <td><strong>GPT-4.1 Mini</strong> <span class="muted mono">gpt-4.1-mini</span></td>
+              <td>Free / Paid</td>
+              <td class="mono">1000k</td>
+              <td class="mono"><strong>1×</strong></td>
+            </tr>
+            <tr>
+              <td><strong>DeepSeek V3</strong> <span class="muted mono">deepseek-v3</span></td>
+              <td>Free / Paid</td>
+              <td class="mono">128k</td>
+              <td class="mono"><strong>1×</strong></td>
+            </tr>
+            <tr>
+              <td><strong>DeepSeek R1</strong> <span class="muted mono">deepseek-r1</span></td>
+              <td>Paid / Ultra</td>
+              <td class="mono">128k</td>
+              <td class="mono"><strong>2×</strong></td>
+            </tr>
+            <tr>
+              <td><strong>GPT-4.1</strong> <span class="muted mono">gpt-4.1</span></td>
+              <td>Paid / Ultra</td>
+              <td class="mono">1000k</td>
+              <td class="mono"><strong>3×</strong></td>
+            </tr>
+            <tr>
+              <td><strong>Gemini 2.5 Pro</strong> <span class="muted mono">gemini-2.5-pro</span></td>
+              <td>Paid / Ultra</td>
+              <td class="mono">1000k</td>
+              <td class="mono"><strong>3×</strong></td>
+            </tr>
+            <tr>
+              <td><strong>Claude Sonnet 4.5</strong> <span class="muted mono">claude-sonnet-4.5</span></td>
+              <td>Paid / Ultra</td>
+              <td class="mono">200k</td>
+              <td class="mono"><strong>5×</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
   </main>
 

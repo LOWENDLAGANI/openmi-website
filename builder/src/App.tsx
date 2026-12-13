@@ -113,6 +113,7 @@ export function App() {
   const [view, setView] = useState<"home" | "workspace">("home");
   const [homeFilter, setHomeFilter] = useState<"home" | "all" | "published">("home");
   const [projects, setProjects] = useState<BuilderProject[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(true);
   const [publishedProjectIds, setPublishedProjectIds] = useState<Set<string>>(() => new Set());
   const [activeProjectId, setActiveProjectId] = useState<string>("");
   const [versions, setVersions] = useState<BuilderVersion[]>([]);
@@ -240,8 +241,12 @@ export function App() {
 
   // Load projects, credits, and handle ?remix=<slug> / ?supabase=connected|error
   useEffect(() => {
-    if (!session?.user) return;
+    if (!session?.user) {
+      setProjectsLoading(false);
+      return;
+    }
     let cancelled = false;
+    setProjectsLoading(true);
 
     async function bootstrap() {
       const token = session!.access_token;
@@ -346,6 +351,7 @@ export function App() {
 
         if (cancelled) return;
         setProjects(list);
+        setProjectsLoading(false);
         if (remixedProjectId) {
           setActiveProjectId(remixedProjectId);
           setView("workspace");
@@ -364,6 +370,7 @@ export function App() {
       try {
         const parsed = readLocalProjects(userId);
         setProjects(parsed);
+        setProjectsLoading(false);
         if (isSupabaseRedirect) {
           if (parsed.length > 0) {
             setActiveProjectId(parsed[0].id);
@@ -374,6 +381,7 @@ export function App() {
         }
       } catch {
         setProjects([]);
+        setProjectsLoading(false);
       }
     }
 
@@ -1018,6 +1026,59 @@ export function App() {
     }
   }
 
+  async function handleRenameProject(id: string, nextTitle: string) {
+    const clean = nextTitle.trim().slice(0, 80);
+    if (!clean) return;
+    const now = new Date().toISOString();
+    setProjects((prev) => {
+      const updated = prev.map((p) =>
+        p.id === id ? { ...p, title: clean, updated_at: now } : p,
+      );
+      if (userIdRef.current) {
+        writeLocalProjects(userIdRef.current, updated);
+      }
+      return updated;
+    });
+    const { error } = await supabase
+      .from("builder_projects")
+      .update({ title: clean, updated_at: now })
+      .eq("id", id);
+    if (error) {
+      setBannerToast(`Renamed locally, but cloud sync failed: ${error.message}`);
+    }
+  }
+
+  async function handleDeleteProject(id: string) {
+    const prevTimer = saveTimersRef.current.get(id);
+    if (prevTimer !== undefined) {
+      window.clearTimeout(prevTimer);
+      saveTimersRef.current.delete(id);
+    }
+    setProjects((prev) => {
+      const updated = prev.filter((p) => p.id !== id);
+      if (userIdRef.current) {
+        writeLocalProjects(userIdRef.current, updated);
+      }
+      return updated;
+    });
+    setPublishedProjectIds((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+    if (activeProjectIdRef.current === id) {
+      setActiveProjectId("");
+      setView("home");
+    }
+    const { error } = await supabase.from("builder_projects").delete().eq("id", id);
+    if (error) {
+      setBannerToast(`Removed locally, but cloud delete failed: ${error.message}`);
+    } else {
+      setBannerToast("Project deleted.");
+    }
+  }
+
   async function handleSignOut() {
     abortRef.current?.abort();
     for (const timer of saveTimersRef.current.values()) {
@@ -1071,8 +1132,10 @@ export function App() {
       <div className="auth-gate">
         {authTopBar}
         <div className="auth-gate-body">
-          <div className="auth-card">
-            <p style={{ margin: 0, color: "var(--muted)" }}>Loading Openmi Builder…</p>
+          <div className="auth-card" style={{ maxWidth: 420, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
+            <span className="builder-skeleton" style={{ width: "55%", height: 22, borderRadius: 8 }} />
+            <span className="builder-skeleton" style={{ width: "100%", height: 14, borderRadius: 6 }} />
+            <span className="builder-skeleton" style={{ width: "80%", height: 14, borderRadius: 6 }} />
           </div>
         </div>
       </div>
@@ -1112,7 +1175,7 @@ export function App() {
           <div className="auth-card" style={{ maxWidth: 760, width: "100%", textAlign: "left" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
               <Sparkles size={24} style={{ color: "var(--pink)" }} />
-              <h1 style={{ fontSize: 26, fontWeight: 700, letterSpacing: "-0.02em", margin: 0 }}>
+              <h1 style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: 30, fontWeight: 600, letterSpacing: "-0.02em", margin: 0, color: "var(--ink)" }}>
                 Openmi Web Builder
               </h1>
             </div>
@@ -1137,7 +1200,9 @@ export function App() {
                   width: "100%",
                   padding: "12px 14px",
                   borderRadius: 12,
-                  border: "1px solid var(--border, #d9d9d9)",
+                  border: "1px solid var(--border-strong)",
+                  background: "var(--surface-2)",
+                  color: "var(--ink)",
                   fontFamily: "inherit",
                   fontSize: 14,
                   resize: "vertical",
@@ -1174,14 +1239,15 @@ export function App() {
                     textAlign: "left",
                     padding: 14,
                     borderRadius: 12,
-                    border: "1px solid var(--border, #e5e5e7)",
-                    background: "var(--surface-subtle, #f9f9fb)",
+                    border: "1px solid var(--border-strong)",
+                    background: "var(--surface-2)",
+                    color: "var(--ink)",
                     cursor: "pointer",
                     fontFamily: "inherit"
                   }}
                 >
-                  <div style={{ fontWeight: 600, fontSize: 13.5, marginBottom: 4 }}>{ex.title}</div>
-                  <div style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.45 }}>{ex.desc}</div>
+                  <div style={{ fontWeight: 600, fontSize: 13.5, color: "var(--ink)", marginBottom: 4 }}>{ex.title}</div>
+                  <div style={{ fontSize: 12.5, color: "var(--ink-2)", lineHeight: 1.45 }}>{ex.desc}</div>
                 </button>
               ))}
             </div>
@@ -1214,6 +1280,7 @@ export function App() {
         <HomeView
           userEmail={userEmail}
           projects={projects}
+          projectsLoading={projectsLoading}
           publishedProjectIds={publishedProjectIds}
           filter={homeFilter}
           onFilterChange={setHomeFilter}
@@ -1225,6 +1292,8 @@ export function App() {
           onCreateEmptyProject={() => {
             createEmptyProject();
           }}
+          onRenameProject={handleRenameProject}
+          onDeleteProject={handleDeleteProject}
           onOpenTemplates={() => setTemplatesOpen(true)}
           onSignOut={handleSignOut}
         />

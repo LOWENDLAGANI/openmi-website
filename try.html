@@ -10,7 +10,7 @@
   <link rel="canonical" href="https://www.openmi.space/try" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/site.css?v=20261212" />
   <link rel="stylesheet" href="/nav.css" />
   <style>
@@ -35,7 +35,7 @@
     }
     .try-header {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 12px;
       flex-wrap: wrap;
@@ -44,8 +44,11 @@
     }
     .try-title-wrap h1 {
       margin: 0;
-      font-size: 22px;
-      letter-spacing: -0.02em;
+      font-family: var(--font-display);
+      font-size: 32px;
+      font-weight: 600;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
       color: #141417;
     }
     .try-title-wrap p {
@@ -75,6 +78,11 @@
       background: #fff0f7;
       border-color: #f59ec7;
       color: #9d174d;
+    }
+    .try-pill.is-signed-in {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #0f6b47;
     }
     .try-transcript {
       flex: 1;
@@ -191,12 +199,12 @@
   <div class="try-app" id="repo-analyzer">
     <header class="try-header">
       <div class="try-title-wrap">
-        <h1>GitHub Repo Chat</h1>
-        <p>Paste any public GitHub repository URL to inspect its architecture, trace bugs, or ask questions in read-only mode.</p>
+        <h1>Try in Browser</h1>
+        <p>GitHub Repo Chat — paste any public GitHub repository URL to inspect its architecture, trace bugs, or ask questions in read-only mode.</p>
       </div>
       <div class="try-meta-pills">
-        <span class="try-pill is-accent" id="analyzer-quota-badge">3 free chats</span>
-        <span class="try-pill">Model: openmi-default</span>
+        <span class="try-pill is-accent" id="analyzer-quota-badge">Checking session…</span>
+        <span class="try-pill" id="analyzer-model-pill">Model: openmi-default</span>
         <span class="try-pill" id="analyzer-repo-label">Read-only sandbox</span>
       </div>
     </header>

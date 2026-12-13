@@ -110,6 +110,13 @@ function renderServiceStatus(aiEnabled) {
   }
 }
 
+function formatTokens(n) {
+  const v = Math.max(0, Number(n) || 0);
+  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M tokens`;
+  if (v >= 1_000) return `${(v / 1_000).toFixed(1)}k tokens`;
+  return `${Math.round(v)} tokens`;
+}
+
 function renderCredits(c) {
   currentCredits = c;
   const isUltra = Boolean(c.is_ultra);
@@ -128,96 +135,104 @@ function renderCredits(c) {
   const passTotal = Number(c.pass_quota_total ?? quotaLimit);
   const quotaWallet = Number(c.quota_wallet ?? 0);
   const debtUnits = Number(c.debt_units ?? 0);
-  const coinUnits = Number(c.coin_quota_units ?? 250_000);
 
   renderServiceStatus(c.ai_enabled !== false);
 
   // Tier badges & CTA
   const tierText = isUltra ? "ULTRA" : isPaid ? "PAID" : (hasPaid && quotaWallet > 0) ? "QUOTA" : "FREE";
-  const tierClass = isPaid || (hasPaid && quotaWallet > 0) ? "badge badge-paid" : "badge badge-free";
-  $("sidebar-tier").textContent = tierText;
-  $("sidebar-tier").className = tierClass;
-  $("metric-tier-badge").textContent = tierText;
-  $("metric-tier-badge").className = tierClass;
-  $("btn-upgrade-cta").textContent = isPaid ? "Extend Pass" : "Top Up / Upgrade";
+  const tierClass = isUltra ? "badge badge-ultra" : isPaid || (hasPaid && quotaWallet > 0) ? "badge badge-paid" : "badge badge-free";
+  if ($("sidebar-tier")) {
+    $("sidebar-tier").textContent = tierText;
+    $("sidebar-tier").className = tierClass;
+  }
+  if ($("metric-tier-badge")) {
+    $("metric-tier-badge").textContent = tierText;
+    $("metric-tier-badge").className = tierClass;
+  }
+  if ($("btn-upgrade-cta")) {
+    $("btn-upgrade-cta").textContent = isPaid ? "Extend Pass" : "Top Up / Upgrade";
+  }
 
   const starterPct = Math.max(0, Math.min(100, Math.round((Math.max(0, quotaWallet) / Math.max(1, starterQuota)) * 100)));
   const passPct = passTotal > 0
     ? Math.max(0, Math.min(100, Math.round((Math.max(0, passRemaining) / Math.max(1, passTotal)) * 100)))
     : 0;
-  const walletPct = debtUnits > 0 ? 0 : !hasPaid ? starterPct : quotaWallet > 0 ? 100 : 0;
+  const totalAvailableTokens = Math.max(0, (isPaid ? passRemaining : 0) + quotaWallet);
 
   const activeUntil = isUltra && c.ultra_until ? c.ultra_until : c.paid_until;
   const paidNote = isPaid && activeUntil
     ? `${isUltra ? "Ultra" : "Pass"} until ${fmtDate(activeUntil)}`
     : hasPaid && quotaWallet > 0
-      ? `Quota · ${walletPct}% left`
+      ? `Quota · ${formatTokens(quotaWallet)}`
       : quotaWallet > 0
-        ? `Free starter · ${starterPct}% left`
+        ? `Starter · ${starterPct}% left`
         : "Starter quota finished";
-  $("sidebar-paid-until").textContent = paidNote;
+  if ($("sidebar-paid-until")) $("sidebar-paid-until").textContent = paidNote;
 
-  // Quota wallet & overage debt (percentage only)
-  $("metric-quota-wallet").textContent = `${walletPct}%`;
-  $("metric-token-pct").textContent = debtUnits > 0
-    ? "Overdue"
-    : !hasPaid
-      ? (quotaWallet > 0 ? "Starter" : "Empty")
-      : (quotaWallet > 0 ? "Active" : "Empty");
-  $("metric-reset-countdown").textContent = debtUnits > 0
-    ? "Overage balance pending — top up or buy a pass to settle"
-    : !hasPaid
-      ? "One-time free starter"
-      : quotaWallet > 0
-        ? "Never-expiring balance"
-        : "No top-up balance";
-
-  // Quota Remaining — percentage left only
+  // Card 1: Token Balance (exact tokens + percentage bar)
   const tokBar = $("bar-daily-tokens");
   const tokTrack = tokBar?.parentElement;
   if (isPaid && passTotal > 0) {
-    const poolRemaining = Math.max(0, passRemaining);
-    $("metric-daily-tokens").textContent = `${passPct}%`;
+    $("metric-daily-tokens").textContent = formatTokens(totalAvailableTokens);
     if (tokTrack) tokTrack.style.display = "";
     tokBar.style.width = `${passPct}%`;
     tokBar.className = `progress-fill${passPct === 0 ? " is-danger" : passPct <= 20 ? " is-warn" : ""}`;
     $("metric-token-sub").textContent =
-      poolRemaining === 0
+      passRemaining === 0
         ? quotaWallet > 0
-          ? "Pass bundle used — drawing seamlessly from Quota"
-          : "Pass bundle exhausted — top up Quota or renew pass"
-        : `Valid until ${fmtDate(activeUntil)}`;
+          ? "Pass bundle used · drawing from Quota wallet"
+          : "Pass bundle exhausted · renew or top up"
+        : `${passPct}% of pass bundle remaining`;
   } else if (!hasPaid) {
     const rem = Math.max(0, quotaWallet);
-    $("metric-daily-tokens").textContent = `${starterPct}%`;
+    $("metric-daily-tokens").textContent = formatTokens(rem);
     if (tokTrack) tokTrack.style.display = "";
     tokBar.style.width = `${starterPct}%`;
     tokBar.className = `progress-fill${rem === 0 ? " is-danger" : starterPct <= 20 ? " is-warn" : ""}`;
     $("metric-token-sub").textContent =
       rem === 0
-        ? "One-time free starter finished — top up Quota or grab a pass"
-        : "One-time free starter · free models only (no daily reset)";
+        ? "One-time free starter finished"
+        : `${starterPct}% of 1M starter left (no daily reset)`;
   } else {
     const hasBalance = quotaWallet > 0 && debtUnits === 0;
     const paygPct = hasBalance ? 100 : 0;
-    $("metric-daily-tokens").textContent = `${paygPct}%`;
+    $("metric-daily-tokens").textContent = formatTokens(quotaWallet);
     if (tokTrack) tokTrack.style.display = "";
     tokBar.style.width = `${paygPct}%`;
     tokBar.className = `progress-fill${!hasBalance ? " is-danger" : ""}`;
     $("metric-token-sub").textContent =
       debtUnits > 0
-        ? "Overage balance pending — top up or buy a pass to settle"
+        ? "Overage balance pending · top up to settle"
         : hasBalance
           ? "Never-expiring Quota balance active"
-          : "No quota left — top up or grab a pass";
+          : "No quota left · top up or grab a pass";
   }
 
-  // Max turns & Rewards summary
-  $("metric-max-steps").textContent = "Unlimited turns";
-  if ($("metric-pass-duration")) {
-    $("metric-pass-duration").textContent = "Per prompt";
+  // Card 2: Plan & Expiry (distinct from token count)
+  if (isPaid && activeUntil) {
+    $("metric-quota-wallet").textContent = isUltra ? "Ultra Pass" : "Paid Pass";
+    $("metric-token-pct").textContent = "Active";
+    $("metric-reset-countdown").textContent = `Valid until ${fmtDate(activeUntil)}`;
+  } else if (debtUnits > 0) {
+    $("metric-quota-wallet").textContent = "Overdue";
+    $("metric-token-pct").textContent = "Action needed";
+    $("metric-reset-countdown").textContent = "Top up or buy a pass to settle overage";
+  } else if (hasPaid && quotaWallet > 0) {
+    $("metric-quota-wallet").textContent = "Pay-As-You-Go";
+    $("metric-token-pct").textContent = "No expiry";
+    $("metric-reset-countdown").textContent = "All models unlocked · never expires";
+  } else {
+    $("metric-quota-wallet").textContent = "Free Starter";
+    $("metric-token-pct").textContent = quotaWallet > 0 ? "Active" : "Empty";
+    $("metric-reset-countdown").textContent = "Free models only · BYOK always unlimited";
   }
-  $("metric-wallet-line").textContent = `Rewards: ${wallet}`;
+
+  // Card 3: Rewards
+  $("metric-max-steps").textContent = `${wallet} ${wallet === 1 ? "Reward" : "Rewards"}`;
+  $("metric-wallet-line").textContent =
+    wallet >= 15
+      ? "Ready to convert into a Paid Pass below"
+      : "Earn via promo codes or convert to pass days";
 
   // Rewards -> Pass conversion panel
   const cost15 = Number(c.pass_15_coin_cost ?? 15);
@@ -247,35 +262,18 @@ function renderCredits(c) {
   updateConvertCard("30", cost30);
   updateConvertCard("ultra", costUltra);
 
-  // Quota status strip
-  const desc = $("pass-status-desc");
-  if (desc) {
-    if (debtUnits > 0) {
-      desc.textContent =
-        "You have a pending overage balance from your last turn. Your next top-up or pass purchase settles it automatically.";
-    } else if (isPaid && passTotal > 0) {
-      desc.textContent =
-        passPct > 0
-          ? `You have ${passPct}% of your pass quota left (valid until ${fmtDate(activeUntil)}).`
-          : quotaWallet > 0
-            ? "Your pass quota is at 0% — drawing seamlessly from your never-expiring Quota balance."
-            : "Your pass quota is at 0%. Top up on /pay or renew your pass.";
-    } else if (hasPaid && quotaWallet > 0) {
-      desc.textContent = "Your never-expiring Quota balance is active (100% left).";
-    } else if (!hasPaid && quotaWallet > 0) {
-      desc.textContent =
-        `You have ${starterPct}% of your one-time free starter quota left (free models only). Top up Quota or grab a pass anytime to unlock all models.`;
-    } else {
-      desc.textContent = "Top up on /pay for a never-expiring Quota balance or activate a Paid / Ultra pass.";
-    }
-  }
+  // Reveal dashboard now that real data is populated
+  $("dashboard-skeleton")?.classList.add("hidden");
+  $("usage-section")?.classList.remove("hidden");
+  $("sidebar-account")?.classList.remove("hidden");
 
   renderModels();
 }
 
 function renderModels() {
   const tbody = $("models-tbody");
-  const q = ($("model-search").value || "").trim().toLowerCase();
+  if (!tbody) return;
+  const q = ($("model-search")?.value || "").trim().toLowerCase();
   const isUltra = Boolean(currentCredits?.is_ultra);
   const isPaid = isUltra || Boolean(currentCredits?.is_paid) || (Boolean(currentCredits?.has_paid) && Number(currentCredits?.quota_wallet ?? 0) > 0);
   const aiOnline = currentCredits ? currentCredits.ai_enabled !== false : true;
@@ -357,6 +355,7 @@ async function loadDashboard() {
     renderCredits(creditsData);
     await loadReferrals();
   } catch (err) {
+    $("dashboard-skeleton")?.classList.add("hidden");
     setError(`Failed to load account status: ${err.message}`);
   }
 }
@@ -365,6 +364,7 @@ let currentReferralCode = "";
 
 function renderReferrals(r) {
   currentReferralCode = r.code || "";
+  if (!$("referral-code-text")) return;
   const inviterCoins = Number(r.inviter_coins ?? 3);
   const inviteeCoins = Number(r.invitee_coins ?? 3);
   const stats = r.stats || {};
@@ -621,14 +621,15 @@ function applyAuth(session) {
   currentSession = session;
   const signedIn = Boolean(session?.user);
 
-  $("sidebar-account").classList.toggle("hidden", !signedIn);
-  $("sidebar-signin-btn").classList.toggle("hidden", signedIn);
-  $("signed-out-section").classList.toggle("hidden", signedIn);
-  $("usage-section").classList.toggle("hidden", !signedIn);
-  // Model availability and invite panels are hidden from the frontend.
+  $("sidebar-signin-btn")?.classList.toggle("hidden", signedIn);
+  $("signed-out-section")?.classList.toggle("hidden", signedIn);
 
   if (signedIn) {
-    $("sidebar-email").textContent = session.user.email || session.user.id;
+    if ($("sidebar-email")) $("sidebar-email").textContent = session.user.email || session.user.id;
+    if (!currentCredits) {
+      $("dashboard-skeleton")?.classList.remove("hidden");
+      $("usage-section")?.classList.add("hidden");
+    }
     if (!quickLoginCode) {
       resetQuickLoginCode();
     } else {
@@ -636,6 +637,9 @@ function applyAuth(session) {
     }
   } else {
     currentCredits = null;
+    $("dashboard-skeleton")?.classList.add("hidden");
+    $("sidebar-account")?.classList.add("hidden");
+    $("usage-section")?.classList.add("hidden");
     resetQuickLoginCode();
   }
 
@@ -643,7 +647,7 @@ function applyAuth(session) {
 }
 
 // Event bindings
-$("model-search").addEventListener("input", renderModels);
+$("model-search")?.addEventListener("input", renderModels);
 
 $("btn-refresh").addEventListener("click", async () => {
   const btn = $("btn-refresh");
@@ -714,7 +718,18 @@ $("redeem-form")?.addEventListener("submit", async (e) => {
   const btn = $("btn-redeem-code");
   const statusEl = $("redeem-status-msg");
   const code = (input.value || "").trim().toUpperCase();
-  if (!code) return;
+  if (!code) {
+    statusEl.style.color = "var(--danger)";
+    statusEl.textContent = "Please enter a promo code before redeeming.";
+    input?.focus();
+    return;
+  }
+  if (code.length < 4) {
+    statusEl.style.color = "var(--danger)";
+    statusEl.textContent = "Promo code looks too short. Check the code and try again.";
+    input?.focus();
+    return;
+  }
 
   btn.disabled = true;
   btn.textContent = "Redeeming…";

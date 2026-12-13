@@ -1550,3 +1550,64 @@ button.file-chip:hover {
 .spin {
   animation: spin 1s linear infinite;
 }
+
+@keyframes builderShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.builder-skeleton {
+  display: inline-block;
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%;
+  animation: builderShimmer 1.4s ease-in-out infinite;
+}
+
+.project-card-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 4px;
+  min-width: 132px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 4px;
+  box-shadow: var(--shadow-sm);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.project-card-menu-item {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 6px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.project-card-menu-item:hover {
+  background: var(--surface-2);
+}
+
+.project-card-menu-item.is-danger {
+  color: var(--danger);
+}
+
+.project-card-menu-item.is-danger:hover {
+  background: var(--danger-soft);
+}
+

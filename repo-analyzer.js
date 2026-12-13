@@ -2,6 +2,7 @@
 // Plants a 48-hour (2-day) quota tracker in localStorage + cookie and enforces
 // IP + browser limits server-side via `/functions/v1/repo-analyze` (3 prompts, 1M total tokens).
 
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   mountTurnstile,
   getTurnstileToken,
@@ -10,9 +11,21 @@ import {
   fetchCaptchaEnabled,
 } from "/turnstile.js?v=20261205";
 
+const SUPABASE_URL = "https://umjlmqeghfrfpduhkits.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5VfWWlMRio4X-dCfq8IZnw_oYPbh6db";
+const CREDITS_ENDPOINT = `${SUPABASE_URL}/functions/v1/credits`;
+
 const ENDPOINT =
   window.OPENMI_ANALYZE_ENDPOINT ||
-  "https://umjlmqeghfrfpduhkits.supabase.co/functions/v1/repo-analyze";
+  `${SUPABASE_URL}/functions/v1/repo-analyze`;
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: false,
+  },
+});
 
 const STORAGE_KEY = "openmi_repo_analyzer_v1";
 const COOKIE_CID_NAME = "openmi_demo_cid";
@@ -216,6 +229,7 @@ function initRepoAnalyzer() {
   const sendBtn = document.getElementById("analyzer-send-btn");
   const transcriptEl = document.getElementById("analyzer-transcript");
   const quotaBadge = document.getElementById("analyzer-quota-badge");
+  const modelPill = document.getElementById("analyzer-model-pill");
   const repoLabel = document.getElementById("analyzer-repo-label");
   const turnstileWrap = document.getElementById("analyzer-turnstile-wrap");
   const chips = root.querySelectorAll("[data-analyzer-prompt]");
@@ -225,6 +239,7 @@ function initRepoAnalyzer() {
   const history = [];
   let activeRepoKey = "";
   let isRunning = false;
+  let signedInAccount = null;
 
   if (state.last_repo && repoInput && !repoInput.value) {
     repoInput.value = state.last_repo;
@@ -236,12 +251,25 @@ function initRepoAnalyzer() {
 
   function updateQuotaUI() {
     const promptsLeft = Math.max(0, MAX_PROMPTS - state.prompts_used);
-    const tokensLeft = Math.max(0, MAX_TOKENS - state.tokens_used);
     if (quotaBadge) {
-      quotaBadge.textContent = isExhausted()
-        ? `Limit reached`
-        : `${promptsLeft} free chat${promptsLeft === 1 ? "" : "s"}`;
-      quotaBadge.classList.toggle("is-exhausted", isExhausted());
+      if (signedInAccount) {
+        quotaBadge.classList.remove("is-accent", "is-exhausted");
+        quotaBadge.classList.add("is-signed-in");
+        quotaBadge.textContent = `${signedInAccount.tier} · ${signedInAccount.quotaLabel}`;
+        quotaBadge.title = `Signed in as ${signedInAccount.email}`;
+      } else {
+        quotaBadge.classList.remove("is-signed-in");
+        quotaBadge.classList.add("is-accent");
+        quotaBadge.textContent = isExhausted()
+          ? `Limit reached`
+          : `${promptsLeft} free chat${promptsLeft === 1 ? "" : "s"}`;
+        quotaBadge.classList.toggle("is-exhausted", isExhausted());
+      }
+    }
+    if (modelPill) {
+      modelPill.textContent = signedInAccount
+        ? `Model: ${signedInAccount.modelLabel}`
+        : "Model: openmi-default";
     }
 
     const locked = isRunning || isExhausted();
@@ -256,6 +284,40 @@ function initRepoAnalyzer() {
       btn.disabled = locked;
     });
   }
+
+  async function hydrateSignedInState() {
+    try {
+      const { data } = await supabase.auth.getSession();
+      const session = data?.session;
+      if (!session?.access_token) {
+        signedInAccount = null;
+        updateQuotaUI();
+        return;
+      }
+      const resp = await fetch(CREDITS_ENDPOINT, {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      const c = resp.ok ? await resp.json().catch(() => ({})) : {};
+      const isUltra = Boolean(c.is_ultra);
+      const isPaid = Boolean(c.is_paid);
+      const hasPaid = Boolean(c.has_paid);
+      const wallet = Number(c.quota_wallet ?? 0);
+      const passRem = Number(c.pass_quota_remaining ?? 0);
+      const totalTokens = Math.max(0, (isPaid ? passRem : 0) + wallet);
+      const tier = isUltra ? "ULTRA" : isPaid ? "PAID" : (hasPaid && wallet > 0) ? "QUOTA" : "FREE";
+      signedInAccount = {
+        email: session.user?.email || "Account",
+        tier,
+        quotaLabel: `${formatTokens(totalTokens)} tokens`,
+        modelLabel: isUltra || isPaid || (hasPaid && wallet > 0) ? "openmi-default (all tiers)" : "openmi-default (starter)",
+      };
+      updateQuotaUI();
+    } catch (_) {
+      signedInAccount = null;
+      updateQuotaUI();
+    }
+  }
+  hydrateSignedInState();
 
   function scrollTranscript() {
     if (transcriptEl) {

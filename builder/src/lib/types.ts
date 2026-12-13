@@ -72,7 +72,7 @@ export interface PreviewLogEntry {
 }
 
 export interface CreditsStatus {
-  tier: "free" | "paid" | "ultra";
+  tier: "free" | "quota" | "paid" | "ultra";
   is_paid: boolean;
   is_ultra: boolean;
   paid_until?: string | null;

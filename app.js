@@ -151,6 +151,7 @@ $("toggle-mode").addEventListener("click", () => {
     : "Don't have an account?";
   $("toggle-mode").textContent = isSignUpMode ? "Sign in" : "Create account";
   $("password-input").autocomplete = isSignUpMode ? "new-password" : "current-password";
+  $("btn-forgot-password")?.classList.toggle("hidden", isSignUpMode);
   const tsBox = $("turnstile-signup");
   if (tsBox) {
     tsBox.classList.toggle("hidden", !isSignUpMode);
@@ -159,6 +160,67 @@ $("toggle-mode").addEventListener("click", () => {
     }
   }
   showStatus("");
+});
+
+function setResetMode(active) {
+  $("email-form")?.classList.toggle("hidden", active);
+  $("mode-switch-row")?.classList.toggle("hidden", active);
+  $("reset-form")?.classList.toggle("hidden", !active);
+  const titleEl = $("card-title");
+  const subEl = $("card-subtitle");
+  if (active) {
+    if (titleEl) titleEl.textContent = "Reset your password";
+    if (subEl) subEl.textContent = "Enter your email and we'll send you a password reset link.";
+    const existingEmail = $("email-input")?.value.trim() || "";
+    const resetInput = $("reset-email-input");
+    if (resetInput && existingEmail && !resetInput.value) {
+      resetInput.value = existingEmail;
+    }
+    resetInput?.focus();
+  } else {
+    if (titleEl) {
+      titleEl.textContent = isCliFlow
+        ? "Authorize Openmi"
+        : isSignUpMode
+          ? "Create your Openmi account"
+          : "Sign in to Openmi";
+    }
+    if (subEl) {
+      subEl.textContent = isCliFlow
+        ? "Sign in to connect your terminal session."
+        : "Sign in to access your Openmi dashboard and billing.";
+    }
+  }
+  showStatus("");
+}
+
+$("btn-forgot-password")?.addEventListener("click", () => setResetMode(true));
+$("btn-back-to-signin")?.addEventListener("click", () => setResetMode(false));
+
+$("reset-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const input = $("reset-email-input");
+  const btn = $("reset-submit");
+  const email = (input?.value || "").trim();
+  if (!email) {
+    showStatus("Enter your email address.", "error");
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = "Sending link…";
+  showStatus("");
+  try {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/settings`,
+    });
+    if (error) throw error;
+    showStatus("Password reset email sent! Check your inbox for a link to set a new password.", "ok");
+  } catch (err) {
+    showStatus(err.message || "Could not send password reset email.", "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Send Password Reset Link";
+  }
 });
 
 async function saveBrowserCredential(email, password) {

@@ -284,16 +284,17 @@ async function loadIdentities() {
     showBanner(`Could not refresh linked accounts: ${err.message}`, "error");
   }
   renderIdentities();
+  $("settings-skeleton")?.classList.add("hidden");
+  $("settings-section")?.classList.remove("hidden");
+  $("sidebar-account")?.classList.remove("hidden");
 }
 
 function applyAuth(session) {
   currentSession = session;
   const signedIn = Boolean(session?.user);
 
-  $("sidebar-account").classList.toggle("hidden", !signedIn);
-  $("sidebar-signin-btn").classList.toggle("hidden", signedIn);
-  $("signed-out-section").classList.toggle("hidden", signedIn);
-  $("settings-section").classList.toggle("hidden", !signedIn);
+  $("sidebar-signin-btn")?.classList.toggle("hidden", signedIn);
+  $("signed-out-section")?.classList.toggle("hidden", signedIn);
 
   if (signedIn) {
     const user = session.user;
@@ -305,6 +306,9 @@ function applyAuth(session) {
   } else {
     currentIdentities = [];
     closePasswordPanel();
+    $("settings-skeleton")?.classList.add("hidden");
+    $("settings-section")?.classList.add("hidden");
+    $("sidebar-account")?.classList.add("hidden");
   }
 }
 
@@ -414,6 +418,16 @@ $("btn-signout-all")?.addEventListener("click", async () => {
   }
 });
 
+const deleteInputEl = $("delete-confirm-input");
+const deleteBtnEl = $("btn-delete-account");
+function syncDeleteButtonState() {
+  if (!deleteBtnEl) return;
+  const typed = String(deleteInputEl?.value || "");
+  deleteBtnEl.disabled = typed !== "DELETE";
+}
+deleteInputEl?.addEventListener("input", syncDeleteButtonState);
+syncDeleteButtonState();
+
 $("delete-account-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!currentSession?.access_token) {
@@ -421,7 +435,7 @@ $("delete-account-form")?.addEventListener("submit", async (e) => {
     return;
   }
   const input = $("delete-confirm-input");
-  const typed = String(input?.value || "").trim();
+  const typed = String(input?.value || "");
   if (typed !== "DELETE") {
     showBanner('Please type "DELETE" in uppercase to confirm permanent account deletion.', "error");
     return;
@@ -436,7 +450,7 @@ $("delete-account-form")?.addEventListener("submit", async (e) => {
       method: "POST",
       headers: {
         Authorization: `Bearer ${currentSession.access_token}`,
-        apikey: SUPABASE_ANON_KEY,
+        apikey: SUPABASE_PUBLISHABLE_KEY,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ confirm: "DELETE" }),
@@ -459,8 +473,8 @@ $("delete-account-form")?.addEventListener("submit", async (e) => {
     window.location.replace("/?account_deleted=1");
   } catch (err) {
     showBanner(err?.message || "Account deletion failed. Please contact support@openmi.space.", "error");
-    btn.disabled = false;
     btn.textContent = prevText;
+    syncDeleteButtonState();
   }
 });
 

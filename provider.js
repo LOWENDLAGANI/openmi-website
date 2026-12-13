@@ -44,6 +44,8 @@ function showBanner(message, kind = "error") {
   el.className = `alert ${kind === "success" ? "alert-success" : "alert-error"}`;
 }
 
+const TRASH_ICON_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
+
 function addModelRow(model = { id: "", display_name: "", context_window: 128000 }) {
   const container = $("models-editor");
   const row = document.createElement("div");
@@ -51,10 +53,21 @@ function addModelRow(model = { id: "", display_name: "", context_window: 128000 
   const preset = PRESETS[$("preset-select").value] || PRESETS.custom;
 
   row.innerHTML = `
-    <input type="text" class="mono model-id-input" placeholder="${escapeHtml(preset.exampleModel)}" value="${escapeHtml(model.id || "")}" required />
-    <input type="text" class="model-name-input" placeholder="Display name (optional)" value="${escapeHtml(model.display_name || "")}" />
-    <input type="number" class="mono model-ctx-input" min="1000" max="10000000" step="1000" placeholder="128000" value="${escapeHtml(model.context_window || 128000)}" title="Context window (tokens)" />
-    <button type="button" class="btn btn-sm btn-secondary btn-remove-model" title="Remove model">✕</button>
+    <div class="model-row-field">
+      <label>Model ID</label>
+      <input type="text" class="mono model-id-input" placeholder="${escapeHtml(preset.exampleModel)}" value="${escapeHtml(model.id || "")}" />
+    </div>
+    <div class="model-row-field">
+      <label>Display Name (optional)</label>
+      <input type="text" class="model-name-input" placeholder="e.g. Claude Sonnet 4" value="${escapeHtml(model.display_name || "")}" />
+    </div>
+    <div class="model-row-bottom">
+      <div class="model-row-field">
+        <label>Context window (tokens)</label>
+        <input type="number" class="mono model-ctx-input" min="1000" max="10000000" step="1000" placeholder="128000" value="${escapeHtml(model.context_window || 128000)}" />
+      </div>
+      <button type="button" class="btn btn-sm btn-secondary btn-remove-model" title="Remove model" aria-label="Remove model">${TRASH_ICON_SVG}</button>
+    </div>
   `;
 
   row.querySelector(".btn-remove-model").addEventListener("click", () => {
@@ -118,6 +131,49 @@ function startEditProvider(provider) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+async function testProviderConnection(provider, btnEl, statusEl) {
+  const rawBase = String(provider.base_url || "").trim().replace(/\/+$/, "");
+  if (!rawBase || !/^https?:\/\//i.test(rawBase)) {
+    statusEl.className = "provider-test-status is-error";
+    statusEl.textContent = "Invalid base URL.";
+    return;
+  }
+  btnEl.disabled = true;
+  const origLabel = btnEl.textContent;
+  btnEl.textContent = "Testing…";
+  statusEl.className = "provider-test-status";
+  statusEl.textContent = `Checking ${rawBase}/models…`;
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const resp = await fetch(`${rawBase}/models`, {
+      method: "GET",
+      signal: ctrl.signal,
+    });
+    if (resp.ok) {
+      statusEl.className = "provider-test-status is-ok";
+      statusEl.textContent = `Endpoint reachable (HTTP ${resp.status}). Ready to use in /model.`;
+    } else if (resp.status === 401 || resp.status === 403) {
+      statusEl.className = "provider-test-status is-ok";
+      statusEl.textContent = `Endpoint reachable (HTTP ${resp.status} — API key is stored encrypted server-side and verified on first request).`;
+    } else {
+      statusEl.className = "provider-test-status is-error";
+      statusEl.textContent = `Endpoint returned HTTP ${resp.status}. Double-check the Base URL.`;
+    }
+  } catch (err) {
+    statusEl.className = "provider-test-status is-error";
+    statusEl.textContent =
+      err?.name === "AbortError"
+        ? "Connection timed out after 8s. Check the Base URL."
+        : "Browser request blocked (CORS or unreachable host). Verify the Base URL or test from Openmi CLI.";
+  } finally {
+    clearTimeout(timer);
+    btnEl.disabled = false;
+    btnEl.textContent = origLabel;
+  }
+}
+
 function renderProviders() {
   const listEl = $("providers-list");
   $("provider-count").textContent = String(savedProviders.length);
@@ -140,12 +196,14 @@ function renderProviders() {
               <span class="badge badge-free">${escapeHtml(p.preset || "custom")}</span>
             </div>
             <div class="provider-actions">
+              <button type="button" class="btn btn-sm btn-secondary btn-test-provider">Test Connection</button>
               <button type="button" class="btn btn-sm btn-secondary btn-edit-provider">Edit</button>
               <button type="button" class="btn btn-sm btn-danger btn-delete-provider">Delete</button>
             </div>
           </div>
           <div class="provider-meta mono">${escapeHtml(p.base_url)} · Key: ${escapeHtml(p.api_key_hint)}</div>
           <div class="model-pills">${pills}</div>
+          <div class="provider-test-status hidden" role="status"></div>
         </article>
       `;
     })
@@ -155,6 +213,13 @@ function renderProviders() {
     const id = card.getAttribute("data-id");
     const provider = savedProviders.find((p) => p.id === id);
     if (!provider) continue;
+
+    const testBtn = card.querySelector(".btn-test-provider");
+    const testStatus = card.querySelector(".provider-test-status");
+    testBtn.addEventListener("click", () => {
+      testStatus.classList.remove("hidden");
+      testProviderConnection(provider, testBtn, testStatus);
+    });
 
     card.querySelector(".btn-edit-provider").addEventListener("click", () => {
       showBanner("");
@@ -221,12 +286,24 @@ async function handleFormSubmit(ev) {
   const apiKey = $("api-key").value.trim();
   const models = collectModelsFromEditor();
 
-  if (models.length === 0) {
-    showBanner("Add at least one model ID.", "error");
+  if (!name) {
+    showBanner("Display Name is required.", "error");
+    $("provider-name")?.focus();
+    return;
+  }
+  if (!baseUrl || !/^https?:\/\/.+/i.test(baseUrl)) {
+    showBanner("Enter a valid Base URL starting with https:// (e.g. https://openrouter.ai/api/v1).", "error");
+    $("base-url")?.focus();
     return;
   }
   if (!editId && !apiKey) {
-    showBanner("API key is required.", "error");
+    showBanner("API Key is required when adding a new provider.", "error");
+    $("api-key")?.focus();
+    return;
+  }
+  if (models.length === 0) {
+    showBanner("Add at least one Model ID so it appears in /model.", "error");
+    $("models-editor")?.querySelector(".model-id-input")?.focus();
     return;
   }
 

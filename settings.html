@@ -23,7 +23,7 @@
   <meta name="twitter:image" content="https://www.openmi.space/og-image.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/dashboard.css" />
   <style>
     .settings-stack {
@@ -33,16 +33,23 @@
     }
 
     .account-meta-grid {
-      padding: 18px 20px;
+      padding: 18px 20px 14px;
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.5fr) minmax(0, 0.75fr);
       gap: 16px;
     }
 
-    @media (max-width: 760px) {
+    @media (max-width: 900px) {
       .account-meta-grid {
         grid-template-columns: 1fr;
       }
+    }
+
+    .account-actions-bar {
+      padding: 0 20px 18px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .meta-item {
@@ -64,15 +71,15 @@
       font-size: 13.5px;
       font-weight: 600;
       color: var(--ink);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
 
     .meta-id-row {
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
       min-width: 0;
     }
 
@@ -100,7 +107,7 @@
       align-items: center;
       gap: 14px;
       min-width: 0;
-      flex: 1 1 260px;
+      flex: 1 1 300px;
     }
 
     .provider-icon {
@@ -118,7 +125,7 @@
     .identity-info {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 3px;
       min-width: 0;
     }
 
@@ -126,21 +133,21 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
     }
 
     .identity-name {
       font-size: 14px;
       font-weight: 600;
       color: var(--ink);
+      white-space: nowrap;
     }
 
     .identity-detail {
       font-size: 12.5px;
       color: var(--ink-muted);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
+      line-height: 1.45;
     }
 
     .identity-actions {
@@ -148,6 +155,7 @@
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+      flex-shrink: 0;
     }
 
     .password-panel {
@@ -224,6 +232,27 @@
       font-size: 12px;
       color: var(--ink-muted);
     }
+
+    .btn-delete-solid {
+      background: #dc2626;
+      color: #ffffff;
+      border: 1px solid #dc2626;
+      height: 38px;
+      padding: 0 14px;
+    }
+
+    .btn-delete-solid:hover:not(:disabled) {
+      background: #b91c1c;
+      border-color: #b91c1c;
+    }
+
+    .btn-delete-solid:disabled {
+      background: #e4e4e7;
+      color: #71717a;
+      border-color: #d4d4d8;
+      opacity: 1;
+      cursor: not-allowed;
+    }
   </style>
   <link rel="stylesheet" href="/nav.css" />
 </head>
@@ -241,39 +270,21 @@
           </div>
         </a>
 
-        <nav class="side-nav">
-          <div class="side-nav-label">Console</div>
-          <a href="/dashboard" class="side-link">Overview</a>
-          <a href="/build" class="side-link">Build App</a>
-
-          <div class="side-nav-label" style="margin-top:8px;">Account</div>
-          <a href="/provider" class="side-link">Providers (BYOK)</a>
-          <a href="/pay" class="side-link">Passes &amp; Billing</a>
-          <a href="/receipt" class="side-link">Receipt</a>
-          <a href="/settings" class="side-link is-active" aria-current="page">Settings</a>
-
-          <div class="side-nav-label" style="margin-top:8px;">App &amp; Help</div>
-          <a href="/download" class="side-link">Download Openmi</a>
-          <a href="/support" class="side-link">Contact Support</a>
-          <a href="/" class="side-link">Home</a>
-
-          <div class="side-nav-label" style="margin-top:8px;">More</div>
-          <a href="/advertise" class="side-link">Advertise</a>
-        </nav>
+        <nav class="side-nav"></nav>
       </div>
 
       <div class="sidebar-footer">
         <div id="sidebar-account" class="account-card hidden">
           <div class="account-row">
             <span class="account-email" id="sidebar-email">—</span>
-            <span class="badge badge-free" id="sidebar-linked-count">0 linked</span>
+            <span class="badge badge-free" id="sidebar-linked-count">—</span>
           </div>
           <div class="account-row">
             <span class="brand-sub">Account &amp; sign-in</span>
             <button type="button" class="link-btn" id="btn-signout">Sign out</button>
           </div>
         </div>
-        <a id="sidebar-signin-btn" href="/login?next=/settings" class="btn btn-primary hidden">Sign in</a>
+        <a id="sidebar-signin-btn" href="/login?next=/settings" class="openmi-side-auth-link hidden">Sign in / Account</a>
       </div>
     </aside>
 
@@ -281,6 +292,7 @@
       <div class="page-header">
         <div>
           <h1>Settings</h1>
+          <p class="page-desc">Manage your account profile, bound sign-in methods, and security.</p>
         </div>
         <div class="header-actions">
           <button type="button" class="btn btn-secondary" id="btn-refresh">Refresh</button>
@@ -288,6 +300,24 @@
       </div>
 
       <div id="status-banner" class="alert hidden" role="status"></div>
+
+      <!-- Loading skeleton -->
+      <section id="settings-skeleton" class="skeleton-stack" aria-busy="true" aria-label="Loading account settings">
+        <div class="skeleton-card" style="gap:14px;">
+          <span class="skeleton skeleton-line" style="width:22%;height:18px;"></span>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;">
+            <span class="skeleton skeleton-line is-full" style="height:34px;"></span>
+            <span class="skeleton skeleton-line is-full" style="height:34px;"></span>
+            <span class="skeleton skeleton-line is-full" style="height:34px;"></span>
+          </div>
+        </div>
+        <div class="skeleton-card" style="gap:14px;">
+          <span class="skeleton skeleton-line" style="width:30%;height:18px;"></span>
+          <span class="skeleton skeleton-line is-full" style="height:48px;"></span>
+          <span class="skeleton skeleton-line is-full" style="height:48px;"></span>
+          <span class="skeleton skeleton-line is-full" style="height:48px;"></span>
+        </div>
+      </section>
 
       <section id="signed-out-section" class="signed-out-card hidden">
         <div>
@@ -324,7 +354,7 @@
               <span class="meta-value" id="meta-created-at">—</span>
             </div>
           </div>
-          <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
+          <div class="account-actions-bar">
             <button type="button" class="btn btn-secondary" id="btn-account-signout">Sign out</button>
             <button type="button" class="btn btn-secondary" id="btn-signout-all">Sign out all devices</button>
           </div>
@@ -336,7 +366,7 @@
             <div>
               <h2 id="bind-accounts-heading">Bound Sign-In Accounts</h2>
             </div>
-            <span class="badge badge-free" id="linked-methods-badge">Loading…</span>
+            <span class="badge badge-free" id="linked-methods-badge">—</span>
           </div>
 
           <div class="identity-list" id="identity-list">
@@ -354,9 +384,9 @@
                 <div class="identity-info">
                   <div class="identity-title-row">
                     <span class="identity-name">Google</span>
-                    <span class="badge badge-free" id="badge-google">Not connected</span>
+                    <span class="badge badge-free" id="badge-google">—</span>
                   </div>
-                  <div class="identity-detail" id="detail-google">Bind your Google account for one-click sign-in.</div>
+                  <div class="identity-detail" id="detail-google"></div>
                 </div>
               </div>
               <div class="identity-actions" id="actions-google"></div>
@@ -373,9 +403,9 @@
                 <div class="identity-info">
                   <div class="identity-title-row">
                     <span class="identity-name">GitHub</span>
-                    <span class="badge badge-free" id="badge-github">Not connected</span>
+                    <span class="badge badge-free" id="badge-github">—</span>
                   </div>
-                  <div class="identity-detail" id="detail-github">Bind your GitHub account for developer sign-in.</div>
+                  <div class="identity-detail" id="detail-github"></div>
                 </div>
               </div>
               <div class="identity-actions" id="actions-github"></div>
@@ -393,9 +423,9 @@
                 <div class="identity-info">
                   <div class="identity-title-row">
                     <span class="identity-name">Email &amp; Password</span>
-                    <span class="badge badge-free" id="badge-email">No password set</span>
+                    <span class="badge badge-free" id="badge-email">—</span>
                   </div>
-                  <div class="identity-detail" id="detail-email">Add a password to sign in with your email address.</div>
+                  <div class="identity-detail" id="detail-email"></div>
                 </div>
               </div>
               <div class="identity-actions" id="actions-email"></div>
@@ -440,7 +470,7 @@
               <label for="delete-confirm-input">Type <code>DELETE</code> to confirm</label>
               <input id="delete-confirm-input" type="text" placeholder="DELETE" required />
             </div>
-            <button type="submit" class="btn btn-sm" id="btn-delete-account" style="background:#dc2626;color:#fff;border:1px solid #dc2626;">
+            <button type="submit" class="btn btn-delete-solid" id="btn-delete-account" disabled>
               Permanently Delete Account
             </button>
           </form>

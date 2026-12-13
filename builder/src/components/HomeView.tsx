@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AppWindow,
   ArrowUp,
@@ -7,7 +7,10 @@ import {
   Globe,
   LayoutGrid,
   Menu,
+  MoreHorizontal,
+  Pencil,
   Plus,
+  Trash2,
   Wrench,
   X,
 } from "lucide-react";
@@ -17,6 +20,7 @@ import { ProjectSidebar } from "./ProjectSidebar";
 interface HomeViewProps {
   userEmail: string;
   projects: BuilderProject[];
+  projectsLoading?: boolean;
   publishedProjectIds: Set<string>;
   filter: "home" | "all" | "published";
   onFilterChange: (f: "home" | "all" | "published") => void;
@@ -26,6 +30,8 @@ interface HomeViewProps {
   onSubmitPrompt: (prompt: string, projectType: string | null) => void;
   onOpenProject: (id: string) => void;
   onCreateEmptyProject: () => void;
+  onRenameProject: (id: string, nextTitle: string) => void;
+  onDeleteProject: (id: string) => void;
   onOpenTemplates: () => void;
   onSignOut: () => void;
 }
@@ -37,9 +43,21 @@ const PROJECT_TYPES = [
   { id: "Full-Stack", label: "Full-Stack", icon: Database },
 ] as const;
 
+function formatLastUpdated(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "Updated recently";
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export function HomeView({
   userEmail,
   projects,
+  projectsLoading = false,
   publishedProjectIds,
   filter,
   onFilterChange,
@@ -49,6 +67,8 @@ export function HomeView({
   onSubmitPrompt,
   onOpenProject,
   onCreateEmptyProject,
+  onRenameProject,
+  onDeleteProject,
   onOpenTemplates,
   onSignOut,
 }: HomeViewProps) {
@@ -56,6 +76,18 @@ export function HomeView({
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
+
+  useEffect(() => {
+    if (!openMenuId) return;
+    function onDocClick() {
+      setOpenMenuId(null);
+    }
+    window.addEventListener("click", onDocClick);
+    return () => window.removeEventListener("click", onDocClick);
+  }, [openMenuId]);
 
   const filteredProjects =
     filter === "published"
@@ -78,6 +110,28 @@ export function HomeView({
     setPrompt("");
     onSubmitPrompt(`${prefix}${trimmed}`, selectedType);
   }
+
+  function startRename(p: BuilderProject) {
+    setOpenMenuId(null);
+    setRenamingId(p.id);
+    setRenameDraft(p.title);
+  }
+
+  function commitRename(id: string) {
+    const trimmed = renameDraft.trim();
+    setRenamingId(null);
+    if (trimmed) {
+      onRenameProject(id, trimmed);
+    }
+  }
+
+  const tierLabel = credits
+    ? credits.tier === "quota"
+      ? "QUOTA"
+      : credits.is_paid
+        ? `${credits.tier.toUpperCase()} Pass`
+        : "Upgrade"
+    : null;
 
   return (
     <div className="home-layout">
@@ -143,11 +197,15 @@ export function HomeView({
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <button type="button" className="btn btn-sm btn-ghost" onClick={onCreateEmptyProject}>
               <Plus size={14} />
-              Empty Workspace
+              New Empty Project
             </button>
-            <a href="/pay" className="btn btn-sm btn-pink">
-              {credits?.is_paid ? `${credits.tier.toUpperCase()} Pass` : "Upgrade"}
-            </a>
+            {tierLabel ? (
+              <a href="/pay" className="btn btn-sm btn-pink">
+                {tierLabel}
+              </a>
+            ) : (
+              <span className="builder-skeleton" style={{ width: 76, height: 28, borderRadius: 8 }} />
+            )}
           </div>
         </header>
 
@@ -236,7 +294,7 @@ export function HomeView({
             <div className="home-alt-row">
               <span>or start with</span>
               <button type="button" className="btn btn-sm" onClick={onCreateEmptyProject}>
-                Empty Project
+                New Empty Project
               </button>
               <button type="button" className="btn btn-sm" onClick={onOpenTemplates}>
                 Starter Template
@@ -252,10 +310,14 @@ export function HomeView({
           <div className="home-projects-head">
             <h2>{sectionTitle}</h2>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <span style={{ fontSize: 12, color: "var(--muted)" }}>
-                {filteredProjects.length} {filteredProjects.length === 1 ? "project" : "projects"}
-              </span>
-              {filter === "home" && projects.length > 6 && (
+              {projectsLoading ? (
+                <span className="builder-skeleton" style={{ width: 68, height: 14, borderRadius: 6 }} />
+              ) : (
+                <span style={{ fontSize: 12, color: "var(--muted)" }}>
+                  {filteredProjects.length} {filteredProjects.length === 1 ? "project" : "projects"}
+                </span>
+              )}
+              {!projectsLoading && filter === "home" && projects.length > 6 && (
                 <button
                   type="button"
                   className="btn btn-sm btn-ghost"
@@ -276,7 +338,19 @@ export function HomeView({
             </div>
           </div>
 
-          {filteredProjects.length === 0 ? (
+          {projectsLoading ? (
+            <div className="projects-grid" aria-busy="true" aria-label="Loading projects">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="project-card" style={{ pointerEvents: "none", gap: 12 }}>
+                  <span className="builder-skeleton" style={{ width: "65%", height: 16, borderRadius: 6 }} />
+                  <div className="project-card-meta">
+                    <span className="builder-skeleton" style={{ width: 56, height: 12, borderRadius: 6 }} />
+                    <span className="builder-skeleton" style={{ width: 92, height: 12, borderRadius: 6 }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : filteredProjects.length === 0 ? (
             <div
               className="empty-state"
               style={{
@@ -292,7 +366,7 @@ export function HomeView({
               <p>
                 {filter === "published"
                   ? "Open any project and click Publish to launch it at *.openmi.space."
-                  : "Your workspace is empty. Enter a prompt above to generate your first app, or open an empty project."}
+                  : "Your workspace is empty. Enter a prompt above to generate your first app, or click New Empty Project."}
               </p>
             </div>
           ) : (
@@ -300,12 +374,24 @@ export function HomeView({
               {filteredProjects.map((p) => {
                 const fileCount = Object.keys(p.files || {}).length;
                 const isLive = publishedProjectIds.has(p.id);
+                const isRenaming = renamingId === p.id;
+                const isMenuOpen = openMenuId === p.id;
                 return (
-                  <button
+                  <div
                     key={p.id}
-                    type="button"
                     className="project-card"
-                    onClick={() => onOpenProject(p.id)}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      if (!isRenaming) onOpenProject(p.id);
+                    }}
+                    onKeyDown={(e) => {
+                      if (!isRenaming && (e.key === "Enter" || e.key === " ")) {
+                        e.preventDefault();
+                        onOpenProject(p.id);
+                      }
+                    }}
+                    style={{ position: "relative" }}
                   >
                     <div
                       style={{
@@ -315,21 +401,106 @@ export function HomeView({
                         gap: 8,
                       }}
                     >
-                      <div className="project-card-title">{p.title}</div>
-                      {(isLive || p.is_fullstack) && (
-                        <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
-                          {isLive && (
-                            <span className="pill-badge live" style={{ padding: "2px 7px", fontSize: 10 }}>
-                              Live
-                            </span>
-                          )}
-                          {p.is_fullstack && (
-                            <span className="pill-badge paid" style={{ padding: "2px 7px", fontSize: 10 }}>
-                              Full-Stack
-                            </span>
+                      {isRenaming ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            commitRename(p.id);
+                          }}
+                          onClick={(e) => e.stopPropagation()}
+                          style={{ flex: 1, minWidth: 0 }}
+                        >
+                          <input
+                            type="text"
+                            value={renameDraft}
+                            onChange={(e) => setRenameDraft(e.target.value)}
+                            onBlur={() => commitRename(p.id)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Escape") {
+                                setRenamingId(null);
+                              }
+                            }}
+                            autoFocus
+                            maxLength={80}
+                            aria-label="Rename project"
+                            style={{
+                              width: "100%",
+                              padding: "4px 8px",
+                              borderRadius: 6,
+                              border: "1px solid var(--pink)",
+                              background: "var(--bg)",
+                              color: "var(--ink)",
+                              fontSize: 13.5,
+                              fontWeight: 600,
+                            }}
+                          />
+                        </form>
+                      ) : (
+                        <div className="project-card-title">{p.title}</div>
+                      )}
+
+                      <div
+                        style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {isLive && (
+                          <span className="pill-badge live" style={{ padding: "2px 7px", fontSize: 10 }}>
+                            Live
+                          </span>
+                        )}
+                        {p.is_fullstack && (
+                          <span className="pill-badge paid" style={{ padding: "2px 7px", fontSize: 10 }}>
+                            Full-Stack
+                          </span>
+                        )}
+                        <div style={{ position: "relative" }}>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            aria-label={`Project actions for ${p.title}`}
+                            aria-haspopup="menu"
+                            aria-expanded={isMenuOpen}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpenMenuId(isMenuOpen ? null : p.id);
+                            }}
+                            style={{ width: 26, height: 26 }}
+                          >
+                            <MoreHorizontal size={15} />
+                          </button>
+                          {isMenuOpen && (
+                            <div
+                              role="menu"
+                              className="project-card-menu"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="project-card-menu-item"
+                                onClick={() => startRename(p)}
+                              >
+                                <Pencil size={13} />
+                                <span>Rename</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="project-card-menu-item is-danger"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  if (window.confirm(`Delete "${p.title}"? This cannot be undone.`)) {
+                                    onDeleteProject(p.id);
+                                  }
+                                }}
+                              >
+                                <Trash2 size={13} />
+                                <span>Delete</span>
+                              </button>
+                            </div>
                           )}
                         </div>
-                      )}
+                      </div>
                     </div>
                     <div className="project-card-meta">
                       <span>
@@ -337,9 +508,11 @@ export function HomeView({
                           ? "Empty"
                           : `${fileCount} ${fileCount === 1 ? "file" : "files"}`}
                       </span>
-                      <span>{new Date(p.updated_at).toLocaleDateString()}</span>
+                      <span title={new Date(p.updated_at).toLocaleString()}>
+                        Updated {formatLastUpdated(p.updated_at)}
+                      </span>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>

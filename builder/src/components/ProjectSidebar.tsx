@@ -1,12 +1,17 @@
 import {
+  ArrowLeft,
   FolderKanban,
   Globe,
   Home,
+  KeyRound,
+  LayoutDashboard,
   LayoutGrid,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  Receipt,
+  Settings,
   Sparkles,
 } from "lucide-react";
 import type { BuilderProject, CreditsStatus, ThemeMode } from "../lib/types";
@@ -108,7 +113,7 @@ export function ProjectSidebar({
           <span className="sidebar-account-email" title={userEmail}>
             {displayName}
           </span>
-          {credits && (
+          {credits ? (
             <a
               href="/pay"
               className={`pill-badge ${credits.is_paid ? "paid" : ""}`}
@@ -116,6 +121,8 @@ export function ProjectSidebar({
             >
               {credits.tier.toUpperCase()}
             </a>
+          ) : (
+            <span className="builder-skeleton" style={{ width: 42, height: 18, borderRadius: 999 }} />
           )}
         </div>
       )}
@@ -142,10 +149,10 @@ export function ProjectSidebar({
             onCreateEmptyProject();
             onCloseDrawer?.();
           }}
-          title="New empty project"
+          title="New Empty Project"
         >
           <Plus size={15} />
-          {(!collapsed || drawerMode) && <span>New empty project</span>}
+          {(!collapsed || drawerMode) && <span>New Empty Project</span>}
         </button>
 
         <button
@@ -222,6 +229,25 @@ export function ProjectSidebar({
                 ))}
               </div>
             )}
+
+            <div className="sidebar-section-label" style={{ marginTop: 10 }}>Openmi Account</div>
+
+            <a href="/dashboard" className="sidebar-item">
+              <LayoutDashboard size={14} />
+              <span>Dashboard</span>
+            </a>
+            <a href="/provider" className="sidebar-item">
+              <KeyRound size={14} />
+              <span>Providers (BYOK)</span>
+            </a>
+            <a href="/receipt" className="sidebar-item">
+              <Receipt size={14} />
+              <span>Receipts</span>
+            </a>
+            <a href="/settings" className="sidebar-item">
+              <Settings size={14} />
+              <span>Settings</span>
+            </a>
           </>
         )}
       </nav>
@@ -255,8 +281,9 @@ export function ProjectSidebar({
             ))}
           </div>
 
-          <a href="/dashboard" className="sidebar-item" style={{ fontSize: 12 }}>
-            Back to Openmi
+          <a href="/" className="sidebar-item" style={{ fontSize: 12 }}>
+            <ArrowLeft size={13} />
+            <span>Back to Openmi</span>
           </a>
 
           {onSignOut && (
