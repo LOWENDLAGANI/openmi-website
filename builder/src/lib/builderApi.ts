@@ -195,13 +195,27 @@ export async function fetchCreditsStatus(accessToken: string): Promise<CreditsSt
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!resp.ok) {
-    return { tier: "free", is_paid: false, is_ultra: false, quota_remaining: 0 };
+    return { tier: "free", is_paid: false, is_ultra: false, quota_remaining: 0, quota_percent: 0 };
   }
   const c = await resp.json().catch(() => ({}));
   const isUltra = Boolean(c.is_ultra);
   const isPaid = isUltra || Boolean(c.is_paid);
+  const hasPaid = Boolean(c.has_paid);
+  const passTotal = Number(c.pass_quota_total ?? c.daily_quota_limit ?? 0);
   const passRem = Number(c.pass_quota_remaining ?? Math.max(0, (c.daily_quota_limit ?? 0) - (c.daily_quota_used ?? 0)));
   const wallet = Number(c.quota_wallet ?? 0);
+  const starterQuota = Number(c.free_starter_quota ?? 1_000_000);
+  const debtUnits = Number(c.debt_units ?? 0);
+
+  let quotaPercent = 0;
+  if (isPaid && passTotal > 0) {
+    quotaPercent = Math.max(0, Math.min(100, Math.round((Math.max(0, passRem) / Math.max(1, passTotal)) * 100)));
+  } else if (!hasPaid) {
+    quotaPercent = Math.max(0, Math.min(100, Math.round((Math.max(0, wallet) / Math.max(1, starterQuota)) * 100)));
+  } else {
+    quotaPercent = wallet > 0 && debtUnits === 0 ? 100 : 0;
+  }
+
   return {
     tier: isUltra ? "ultra" : isPaid ? "paid" : "free",
     is_paid: isPaid,
@@ -209,6 +223,7 @@ export async function fetchCreditsStatus(accessToken: string): Promise<CreditsSt
     paid_until: c.paid_until ?? null,
     ultra_until: c.ultra_until ?? null,
     quota_remaining: Math.max(0, (isPaid ? passRem : 0) + wallet),
+    quota_percent: quotaPercent,
   };
 }
 

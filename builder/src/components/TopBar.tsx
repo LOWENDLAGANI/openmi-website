@@ -43,12 +43,6 @@ interface TopBarProps {
 
 const THEME_ORDER: ThemeMode[] = ["dark", "oled", "dusk", "light"];
 
-function fmtQuota(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(0)}k`;
-  return String(Math.max(0, Math.floor(n)));
-}
-
 export function TopBar({
   projects,
   activeProject,
@@ -187,7 +181,7 @@ export function TopBar({
             title="Quota & Passes"
           >
             <Sparkles size={11} />
-            {credits.tier.toUpperCase()} · {fmtQuota(credits.quota_remaining)}
+            {credits.tier.toUpperCase()} · {credits.quota_percent}%
           </a>
         )}
 

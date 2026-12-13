@@ -78,6 +78,7 @@ export interface CreditsStatus {
   paid_until?: string | null;
   ultra_until?: string | null;
   quota_remaining: number;
+  quota_percent: number;
 }
 
 export interface SupabaseProjectOption {
