@@ -1200,6 +1200,35 @@ button {
   color: var(--ink);
 }
 
+.footer-badges {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.footer-badges a {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 10px;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.footer-badges a:hover {
+  transform: translateY(-1px);
+  opacity: 0.92;
+}
+
+.footer-badges img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
 /* ── Responsive ── */
 @media (max-width: 900px) {
   .features-grid {
