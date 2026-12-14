@@ -8,7 +8,6 @@
     { label: "Download", href: "/download", match: ["/download"] },
     { label: "Docs", href: "/docs", match: ["/docs"] },
     { label: "Try", href: "/try", match: ["/try", "/analyze"] },
-    { label: "Build", href: "/build", match: ["/build"] },
     { label: "Passes", href: "/pay", match: ["/pay", "/pricing"] },
     { label: "Dashboard", href: "/dashboard", match: ["/dashboard"] },
     { label: "BYOK", href: "/provider", match: ["/provider"] },
@@ -25,7 +24,6 @@
         { label: "Download", href: "/download", match: ["/download"] },
         { label: "Docs", href: "/docs", match: ["/docs"] },
         { label: "Try in Browser", href: "/try", match: ["/try", "/analyze"] },
-        { label: "Web Builder", href: "/build", match: ["/build"] },
         { label: "Passes & Pricing", href: "/pay", match: ["/pay", "/pricing"] }
       ]
     },

@@ -134,11 +134,4 @@ if (existsSync(featuresDir)) {
   cpSync(featuresDir, join(distDir, "features"), { recursive: true });
 }
 
-const buildDir = join(rootDir, "build");
-if (!existsSync(buildDir)) {
-  console.error("Missing build/ directory. Run builder Vite build before assembling dist/.");
-  process.exit(1);
-}
-cpSync(buildDir, join(distDir, "build"), { recursive: true });
-
 console.log("Assembled clean Vercel output in dist/");

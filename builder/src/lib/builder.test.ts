@@ -267,10 +267,11 @@ describe("Wildcard Edge Middleware routing, resilience & view filtering", () => 
     expect(extractWildcardSlug("localhost:3000", url)).toBe("demo-site");
   });
 
-  it("injects shadow-DOM Remix badge before </body>", () => {
+  it("injects shadow-DOM badge before </body>", () => {
     const out = injectRemixBadge("<html><body><h1>Hello</h1></body></html>", "demo-site", true);
     expect(out).toContain("openmi-remix-host");
-    expect(out).toContain("https://www.openmi.space/build?remix=demo-site");
+    expect(out).toContain("https://www.openmi.space/");
+    expect(out).not.toContain("/build");
   });
 
   it("retries transient RPC 500s and serves the published app on recovery", async () => {

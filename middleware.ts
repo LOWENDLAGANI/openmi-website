@@ -131,17 +131,13 @@ export function extractWildcardSlug(hostHeader: string, url: URL): string | null
   return null;
 }
 
-function buildRemixBadgeSnippet(slug: string, remixEnabled: boolean): string {
-  const remixUrl = `https://www.openmi.space/build?remix=${encodeURIComponent(slug)}`;
-  const homeUrl = "https://www.openmi.space/build";
-  const ctaHtml = remixEnabled
-    ? `<a class="btn remix" href="${remixUrl}" target="_blank" rel="noopener noreferrer">Remix</a>`
-    : "";
+function buildRemixBadgeSnippet(_slug: string, _remixEnabled: boolean): string {
+  const homeUrl = "https://www.openmi.space/";
 
   // Uses closed Shadow DOM so user app CSS cannot distort or spoof the Openmi badge.
   return `
 <div id="openmi-remix-host" style="position:fixed;right:14px;bottom:14px;z-index:2147483647;"></div>
-<script>(function(){try{var h=document.getElementById("openmi-remix-host");if(!h||!h.attachShadow)return;var s=h.attachShadow({mode:"closed"});s.innerHTML='<style>:host{all:initial}.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 10px 6px 12px;border-radius:999px;background:rgba(20,20,23,.92);color:#faf9f5;font:500 12px/1 Inter,-apple-system,BlinkMacSystemFont,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(10px)}.dot{width:8px;height:8px;border-radius:50%;background:#C6FF4D;display:inline-block}.brand{color:#faf9f5;text-decoration:none;display:inline-flex;align-items:center;gap:6px}.brand:hover{opacity:.9}.btn{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:#FFB5D8;color:#141417;font-weight:600;text-decoration:none;transition:transform .12s ease}.btn:hover{transform:translateY(-1px);background:#ff9ec9}</style><div class="pill"><a class="brand" href="${homeUrl}" target="_blank" rel="noopener noreferrer"><span class="dot"></span><span>Built with Openmi</span></a>${ctaHtml}</div>';}catch(_){}})();</script>`;
+<script>(function(){try{var h=document.getElementById("openmi-remix-host");if(!h||!h.attachShadow)return;var s=h.attachShadow({mode:"closed"});s.innerHTML='<style>:host{all:initial}.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 10px 6px 12px;border-radius:999px;background:rgba(20,20,23,.92);color:#faf9f5;font:500 12px/1 Inter,-apple-system,BlinkMacSystemFont,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(10px)}.dot{width:8px;height:8px;border-radius:50%;background:#C6FF4D;display:inline-block}.brand{color:#faf9f5;text-decoration:none;display:inline-flex;align-items:center;gap:6px}.brand:hover{opacity:.9}</style><div class="pill"><a class="brand" href="${homeUrl}" target="_blank" rel="noopener noreferrer"><span class="dot"></span><span>Openmi</span></a></div>';}catch(_){}})();</script>`;
 }
 
 export function injectRemixBadge(html: string, slug: string, remixEnabled: boolean): string {
@@ -174,9 +170,9 @@ function renderNotFoundPage(slug: string, reason?: string, statusCode = 404): Re
 <body>
   <div class="card">
     <span class="pill">${safeSlug}.openmi.space</span>
-    <h1>${safeReason ? "Site Unavailable" : "This subdomain is available"}</h1>
-    <p>${safeReason || "No live Openmi app is published at this address yet. Prompt and publish your own in seconds."}</p>
-    <a href="https://www.openmi.space/build">Build on Openmi</a>
+    <h1>${safeReason ? "Site Unavailable" : "Not Found"}</h1>
+    <p>${safeReason || "No site is available at this address."}</p>
+    <a href="https://www.openmi.space/">Visit Openmi</a>
   </div>
 </body>
 </html>`;

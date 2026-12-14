@@ -1,9 +1,7 @@
 {
-  "buildCommand": "cd builder && npm ci --no-audit --no-fund && npm run build && cd .. && node scripts/assemble-dist.mjs",
+  "buildCommand": "node scripts/assemble-dist.mjs",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/build", "destination": "/build/index.html" },
-    { "source": "/build/((?!assets/).*)", "destination": "/build/index.html" },
     { "source": "/try", "destination": "/try.html" },
     { "source": "/analyze", "destination": "/try.html" },
     { "source": "/dashboard", "destination": "/dashboard.html" },
