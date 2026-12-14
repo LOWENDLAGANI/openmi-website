@@ -1,5 +1,7 @@
 {
   "version": "0.3.24",
   "cli": "0.3.24",
-  "android": "1.4.5"
+  "android": "1.4.6",
+  "desktop": "1.0.0",
+  "desktop_sha256": ""
 }

@@ -1,6 +1,7 @@
 (function () {
   const DEFAULT_VERSION = "0.3.24";
-  const DEFAULT_ANDROID_VERSION = "1.4.5";
+  const DEFAULT_ANDROID_VERSION = "1.4.6";
+  const DEFAULT_DESKTOP_VERSION = "1.0.0";
 
   const TABS = [
     { label: "Home", href: "/", match: ["/"] },
@@ -50,7 +51,7 @@
     { label: "Download", href: "/download" },
     { label: "Docs", href: "/docs" },
     { label: "Passes", href: "/pay" },
-    { label: "Desktop Waitlist", href: "/waitlist" },
+    { label: "Desktop App", href: "/download#desktop" },
     { label: "Support", href: "/support" },
     { label: "Privacy", href: "/privacy" },
     { label: "Terms", href: "/terms" },
@@ -85,7 +86,7 @@
     return `v${clean || DEFAULT_VERSION}`;
   }
 
-  function applyVersion(versionText, androidVersionText) {
+  function applyVersion(versionText, androidVersionText, desktopVersionText, desktopSha256) {
     const label = formatVersion(versionText);
     document.querySelectorAll("[data-openmi-version]").forEach((el) => {
       el.textContent = label;
@@ -96,6 +97,17 @@
         el.textContent = androidLabel;
       });
     }
+    if (desktopVersionText) {
+      const desktopLabel = formatVersion(desktopVersionText);
+      document.querySelectorAll("[data-openmi-desktop-version]").forEach((el) => {
+        el.textContent = desktopLabel;
+      });
+    }
+    if (desktopSha256) {
+      document.querySelectorAll("[data-openmi-desktop-sha256]").forEach((el) => {
+        el.textContent = desktopSha256;
+      });
+    }
   }
 
   function syncVersionFromConfig() {
@@ -103,8 +115,13 @@
     fetch("/version.json", { cache: "no-cache" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data && (data.cli || data.version || data.android)) {
-          applyVersion(data.cli || data.version || DEFAULT_VERSION, data.android || DEFAULT_ANDROID_VERSION);
+        if (data && (data.cli || data.version || data.android || data.desktop)) {
+          applyVersion(
+            data.cli || data.version || DEFAULT_VERSION,
+            data.android || DEFAULT_ANDROID_VERSION,
+            data.desktop || DEFAULT_DESKTOP_VERSION,
+            data.desktop_sha256 || "",
+          );
         }
       })
       .catch(() => {});
@@ -115,7 +132,7 @@
     if (!sidebar) return;
     const brandSub = sidebar.querySelector(".brand-sub");
     if (brandSub) {
-      brandSub.textContent = "Terminal · Android · Web";
+      brandSub.textContent = "Desktop · Terminal · Android · Web";
     }
     const sideNav = sidebar.querySelector(".side-nav");
     if (sideNav) {

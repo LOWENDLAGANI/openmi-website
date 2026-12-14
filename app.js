@@ -80,11 +80,17 @@ function initDeviceCode() {
     isCliFlow = false;
   }
 
+  const isDesktopClient =
+    new URLSearchParams(window.location.search).get("client")?.trim().toLowerCase() === "desktop";
   const codeBox = $("code-box");
   if (codeBox) codeBox.classList.toggle("hidden", !isCliFlow);
   const titleEl = $("card-title");
   if (titleEl) {
-    titleEl.textContent = isCliFlow ? "Authorize Openmi" : "Sign in to Openmi";
+    titleEl.textContent = isCliFlow
+      ? isDesktopClient
+        ? "Authorize Openmi Desktop"
+        : "Authorize Openmi"
+      : "Sign in to Openmi";
   }
 }
 
