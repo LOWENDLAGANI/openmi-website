@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="theme-color" content="#FFB5D8" />
+  <meta name="description" content="Live catalog of AI models available on Openmi across Desktop, Terminal CLI, Android, and Web — updated in real time with context windows, token weights, vision support, and plan tiers." />
+  <title>Models — Live AI Model Catalog · Openmi</title>
+  <link rel="canonical" href="https://www.openmi.space/models" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Openmi" />
+  <meta property="og:title" content="Models — Live AI Model Catalog · Openmi" />
+  <meta property="og:description" content="Explore every AI model currently available on Openmi in real time, including Free, Paid, and Ultra tiers, context windows, and vision support." />
+  <meta property="og:url" content="https://www.openmi.space/models" />
+  <meta property="og:image" content="https://www.openmi.space/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/site.css?v=20261214" />
+  <link rel="stylesheet" href="/nav.css" />
+  <style>
+    .models-page {
+      padding: 36px 0 64px;
+    }
+
+    .models-hero {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+
+    .models-hero-copy {
+      max-width: 680px;
+    }
+
+    .models-hero-copy h1 {
+      font-family: var(--font-display);
+      font-size: clamp(30px, 4.2vw, 44px);
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+      margin: 8px 0 10px;
+      color: var(--ink);
+    }
+
+    .models-hero-copy p {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    .live-status-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 10px 7px 14px;
+      box-shadow: var(--shadow-sm);
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      flex-wrap: wrap;
+    }
+
+    .live-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #16a34a;
+      box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.45);
+      animation: livePulse 2s infinite;
+      flex-shrink: 0;
+    }
+
+    .live-dot.is-syncing {
+      background: #d97706;
+      animation: livePulseAmber 1s infinite;
+    }
+
+    .live-dot.is-error {
+      background: #dc2626;
+      animation: none;
+    }
+
+    .live-dot.is-paused {
+      background: #71717a;
+      animation: none;
+    }
+
+    @keyframes livePulse {
+      0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.45); }
+      70% { box-shadow: 0 0 0 7px rgba(22, 163, 74, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+    }
+
+    @keyframes livePulseAmber {
+      0% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.45); }
+      70% { box-shadow: 0 0 0 7px rgba(217, 119, 6, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0); }
+    }
+
+    .live-status-text {
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .live-sync-time {
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    .live-refresh-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-subtle);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease;
+    }
+
+    .live-refresh-btn:hover {
+      background: var(--pink-soft);
+      border-color: var(--pink-border);
+      color: var(--pink-ink);
+    }
+
+    .live-refresh-btn svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    .live-refresh-btn.is-spinning svg {
+      animation: spin360 0.75s linear infinite;
+    }
+
+    @keyframes spin360 {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Update toast banner */
+    .catalog-update-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--lime-soft);
+      border: 1px solid var(--lime-border);
+      color: var(--lime-ink);
+      border-radius: 12px;
+      padding: 10px 16px;
+      margin-bottom: 18px;
+      font-size: 13.5px;
+      font-weight: 600;
+      animation: slideFadeIn 220ms ease-out;
+    }
+
+    .catalog-update-banner.is-visible {
+      display: flex;
+    }
+
+    .catalog-update-dismiss {
+      background: transparent;
+      border: none;
+      color: inherit;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .catalog-update-dismiss:hover {
+      background: rgba(44, 74, 6, 0.1);
+    }
+
+    @keyframes slideFadeIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Summary KPI strip */
+    .models-stats {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    @media (max-width: 900px) {
+      .models-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 560px) {
+      .models-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .stat-tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stat-tile-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-tile-value {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      font-family: var(--font-mono);
+      line-height: 1.2;
+    }
+
+    /* Filter toolbar */
+    .models-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .models-search-wrap {
+      position: relative;
+      flex: 1 1 240px;
+      min-width: 200px;
+    }
+
+    .models-search-wrap svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 15px;
+      height: 15px;
+      color: var(--ink-muted);
+      pointer-events: none;
+    }
+
+    .models-search {
+      width: 100%;
+      padding: 9px 12px 9px 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+
+    .models-search:focus {
+      border-color: var(--pink-border);
+      background: var(--surface);
+    }
+
+    .models-filters {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .filter-pill {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-subtle);
+      color: var(--ink-secondary);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+
+    .filter-pill:hover {
+      background: var(--surface);
+      color: var(--ink);
+    }
+
+    .filter-pill.is-active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #ffffff;
+    }
+
+    .filter-pill.is-vision-active {
+      background: var(--lime-soft);
+      border-color: var(--lime-border);
+      color: var(--lime-ink);
+    }
+
+    .models-toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .models-sort {
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .view-toggle {
+      display: inline-flex;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 2px;
+    }
+
+    .view-toggle-btn {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 140ms ease, color 140ms ease;
+    }
+
+    .view-toggle-btn.is-active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Model cards grid */
+    .models-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 16px;
+    }
+
+    .model-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+      position: relative;
+    }
+
+    .model-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-card);
+      border-color: var(--border-strong);
+    }
+
+    .model-card.is-new {
+      border-color: var(--lime-border);
+      box-shadow: 0 0 0 3px rgba(198, 255, 77, 0.25);
+    }
+
+    .model-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .model-title-group {
+      min-width: 0;
+    }
+
+    .model-provider {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+      margin-bottom: 3px;
+    }
+
+    .model-name {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+      line-height: 1.25;
+      word-break: break-word;
+    }
+
+    .model-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      flex-shrink: 0;
+    }
+
+    .tier-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .tier-badge.is-free {
+      background: #ecfdf5;
+      color: #0f6b47;
+      border: 1px solid #a7f3d0;
+    }
+
+    .tier-badge.is-paid {
+      background: var(--pink-soft);
+      color: var(--pink-ink);
+      border: 1px solid var(--pink-border);
+    }
+
+    .tier-badge.is-ultra {
+      background: var(--ink);
+      color: var(--pink);
+      border: 1px solid var(--ink);
+    }
+
+    .cap-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--lime-soft);
+      color: var(--lime-ink);
+      border: 1px solid var(--lime-border);
+      white-space: nowrap;
+    }
+
+    .new-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: var(--lime);
+      color: var(--ink);
+    }
+
+    .model-id-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 8px 6px 10px;
+    }
+
+    .model-id-text {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    .model-copy-btn {
+      flex-shrink: 0;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      border-radius: 7px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+    }
+
+    .model-copy-btn:hover {
+      background: var(--pink-soft);
+      border-color: var(--pink-border);
+      color: var(--pink-ink);
+    }
+
+    .model-copy-btn.is-copied {
+      background: var(--lime-soft);
+      border-color: var(--lime-border);
+      color: var(--lime-ink);
+    }
+
+    .model-desc {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+      flex: 1 1 auto;
+    }
+
+    .model-specs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      margin-top: auto;
+    }
+
+    .model-spec {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .model-spec-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .model-spec-val {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    /* Table view */
+    .models-table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow-x: auto;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .models-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      min-width: 660px;
+    }
+
+    .models-table th,
+    .models-table td {
+      text-align: left;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    .models-table th {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+      background: var(--surface-subtle);
+    }
+
+    .models-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .models-table tbody tr:hover {
+      background: #fafafa;
+    }
+
+    .models-table tbody tr.is-new {
+      background: var(--lime-soft);
+    }
+
+    .table-model-name {
+      font-weight: 600;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .table-model-desc {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    /* Empty / loading / error states */
+    .models-state {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 44px 24px;
+      text-align: center;
+      color: var(--ink-secondary);
+    }
+
+    .models-state h3 {
+      margin: 0 0 6px;
+      font-size: 17px;
+      color: var(--ink);
+    }
+
+    .models-state p {
+      margin: 0 0 16px;
+      font-size: 14px;
+    }
+
+    .skeleton-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 16px;
+    }
+
+    .skeleton-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      height: 196px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .skeleton-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(20, 20, 23, 0.04), transparent);
+      animation: shimmer 1.4s infinite;
+    }
+
+    @keyframes shimmer {
+      from { transform: translateX(-100%); }
+      to { transform: translateX(100%); }
+    }
+
+    /* Bottom info cards */
+    .models-cta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 32px;
+    }
+
+    @media (max-width: 780px) {
+      .models-cta-grid { grid-template-columns: 1fr; }
+    }
+
+    .models-cta-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .models-cta-card h2 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+
+    .models-cta-card p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--ink-secondary);
+      line-height: 1.55;
+    }
+
+    .models-cta-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+
+    .is-hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="openmi-nav"></div>
+
+  <main class="models-page">
+    <div class="container">
+      <header class="models-hero">
+        <div class="models-hero-copy">
+          <div class="section-kicker">Openmi Cloud Catalog</div>
+          <h1>Available AI Models</h1>
+          <p>
+            Every managed model currently live across Openmi Desktop, Terminal CLI, Android, and Web.
+            Updates automatically in real time whenever models are added or changed.
+          </p>
+        </div>
+
+        <div class="live-status-bar" role="status" aria-live="polite">
+          <span class="live-dot is-syncing" id="live-dot" aria-hidden="true"></span>
+          <span class="live-status-text" id="live-status-text">Syncing…</span>
+          <span class="live-sync-time" id="live-sync-time"></span>
+          <button type="button" class="live-refresh-btn" id="refresh-models-btn" title="Refresh model catalog now">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+            <span>Refresh</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="catalog-update-banner" id="update-banner" role="status" aria-live="polite">
+        <span id="update-banner-text">Model catalog updated.</span>
+        <button type="button" class="catalog-update-dismiss" id="update-banner-dismiss" aria-label="Dismiss update notice">&times;</button>
+      </div>
+
+      <section class="models-stats" aria-label="Model catalog summary">
+        <div class="stat-tile">
+          <div class="stat-tile-label">Total Live</div>
+          <div class="stat-tile-value" id="stat-total">—</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-tile-label">Free Tier</div>
+          <div class="stat-tile-value" id="stat-free">—</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-tile-label">Paid Pass</div>
+          <div class="stat-tile-value" id="stat-paid">—</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-tile-label">Ultra Tier</div>
+          <div class="stat-tile-value" id="stat-ultra">—</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-tile-label">Vision Ready</div>
+          <div class="stat-tile-value" id="stat-vision">—</div>
+        </div>
+      </section>
+
+      <section class="models-toolbar" aria-label="Filter and sort models">
+        <div class="models-search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            type="search"
+            id="models-search"
+            class="models-search"
+            placeholder="Search models by name, provider, or ID…"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="models-filters" role="group" aria-label="Filter by plan tier">
+          <button type="button" class="filter-pill is-active" data-tier="all" aria-pressed="true">All</button>
+          <button type="button" class="filter-pill" data-tier="free" aria-pressed="false">Free</button>
+          <button type="button" class="filter-pill" data-tier="paid" aria-pressed="false">Paid</button>
+          <button type="button" class="filter-pill" data-tier="ultra" aria-pressed="false">Ultra</button>
+          <button type="button" class="filter-pill" id="filter-vision-btn" aria-pressed="false">Vision</button>
+        </div>
+
+        <div class="models-toolbar-right">
+          <select id="models-sort" class="models-sort" aria-label="Sort models">
+            <option value="default">Sort: Catalog order</option>
+            <option value="multiplier_asc">Weight: Low to High</option>
+            <option value="context_desc">Context: Largest first</option>
+            <option value="name_asc">Name: A to Z</option>
+          </select>
+
+          <div class="view-toggle" role="group" aria-label="Display layout">
+            <button type="button" class="view-toggle-btn is-active" data-view="cards" aria-pressed="true">Cards</button>
+            <button type="button" class="view-toggle-btn" data-view="table" aria-pressed="false">Table</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="models-loading" class="skeleton-grid" aria-busy="true" aria-label="Loading live models">
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+      </div>
+
+      <div id="models-error" class="models-state is-hidden" role="alert">
+        <h3>Unable to reach live model catalog</h3>
+        <p id="models-error-text">Please check your connection and try again.</p>
+        <button type="button" class="btn btn-primary" id="models-retry-btn">Try again</button>
+      </div>
+
+      <div id="models-empty" class="models-state is-hidden">
+        <h3>No matching models</h3>
+        <p>Try clearing your search or switching to another plan filter.</p>
+        <button type="button" class="btn btn-secondary" id="models-reset-filters-btn">Reset filters</button>
+      </div>
+
+      <section id="models-cards" class="models-grid is-hidden" aria-label="Available models"></section>
+
+      <section id="models-table-wrap" class="models-table-wrap is-hidden" aria-label="Available models table">
+        <table class="models-table">
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Model ID</th>
+              <th>Plan Tier</th>
+              <th>Context</th>
+              <th>Token Weight</th>
+              <th>Capabilities</th>
+            </tr>
+          </thead>
+          <tbody id="models-tbody"></tbody>
+        </table>
+      </section>
+
+      <section class="models-cta-grid" aria-label="How to use models">
+        <div class="models-cta-card">
+          <h2>Switch models anywhere</h2>
+          <p>
+            Run <code>/model</code> inside Openmi CLI, Desktop, or the Android app to pick any model from this live list,
+            or pass <code>openmi --model &lt;id&gt;</code> directly from your terminal.
+          </p>
+          <div class="models-cta-actions">
+            <a href="/download" class="btn btn-primary">Download Openmi</a>
+            <a href="/pay" class="btn btn-secondary">View Passes &amp; Quotas</a>
+          </div>
+        </div>
+
+        <div class="models-cta-card">
+          <h2>Want your own provider or model?</h2>
+          <p>
+            Connect OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Groq, Ollama, or any OpenAI-compatible endpoint
+            with zero token markup using Bring Your Own Key (BYOK).
+          </p>
+          <div class="models-cta-actions">
+            <a href="/provider" class="btn btn-secondary">Configure BYOK</a>
+            <a href="/docs#byok" class="btn btn-secondary">Read BYOK Docs</a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner"></div>
+  </footer>
+
+  <script src="/site.js"></script>
+  <script src="/nav.js"></script>
+  <script src="/models.js"></script>
+  <script src="/guard.js" defer></script>
+</body>
+</html>

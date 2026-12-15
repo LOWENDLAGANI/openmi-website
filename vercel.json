@@ -19,6 +19,7 @@
     { "source": "/support", "destination": "/support.html" },
     { "source": "/waitlist", "destination": "/waitlist.html" },
     { "source": "/docs", "destination": "/docs.html" },
+    { "source": "/models", "destination": "/models.html" },
     { "source": "/features/tui", "destination": "/features/tui.html" },
     { "source": "/features/undo-checkpoints", "destination": "/features/undo-checkpoints.html" },
     { "source": "/features/headless-ci", "destination": "/features/headless-ci.html" },

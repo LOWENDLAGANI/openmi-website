@@ -6,6 +6,7 @@
   const TABS = [
     { label: "Home", href: "/", match: ["/"] },
     { label: "Download", href: "/download", match: ["/download"] },
+    { label: "Models", href: "/models", match: ["/models"] },
     { label: "Docs", href: "/docs", match: ["/docs"] },
     { label: "Try", href: "/try", match: ["/try", "/analyze"] },
     { label: "Passes", href: "/pay", match: ["/pay", "/pricing"] },
@@ -22,6 +23,7 @@
       items: [
         { label: "Home", href: "/", match: ["/"] },
         { label: "Download", href: "/download", match: ["/download"] },
+        { label: "Models", href: "/models", match: ["/models"] },
         { label: "Docs", href: "/docs", match: ["/docs"] },
         { label: "Try in Browser", href: "/try", match: ["/try", "/analyze"] },
         { label: "Passes & Pricing", href: "/pay", match: ["/pay", "/pricing"] }
@@ -47,6 +49,7 @@
 
   const FOOTER_LINKS = [
     { label: "Download", href: "/download" },
+    { label: "Models", href: "/models" },
     { label: "Docs", href: "/docs" },
     { label: "Passes", href: "/pay" },
     { label: "Desktop App", href: "/download#desktop" },
