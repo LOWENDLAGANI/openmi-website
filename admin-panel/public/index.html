@@ -504,7 +504,7 @@
       <div class="panel-head">
         <div>
           <h2 id="models-heading">Model Catalog &amp; Token Multipliers</h2>
-          <p class="panel-desc">Models shown in <code>openmi models</code> and the TUI <code>/model</code> selector. Give each model a user-facing display name, its own provider Base URL + API key (blank = global provider), up to 10 automatic fallbacks (rerouted silently on any upstream error), token multiplier, and plan tier gating (Free, Paid+, or Ultra Only).</p>
+          <p class="panel-desc">Models shown in <code>openmi models</code> and the TUI <code>/model</code> selector. Give each model a user-facing display name, its own provider Base URL + API key (blank = global provider), up to 10 automatic fallbacks (rerouted silently on any upstream error), token multiplier, plan tier gating, or mark it as <strong>Free / Unmetered</strong> (0 token deduction, with secret backend daily token &amp; request caps hidden from users).</p>
         </div>
         <div class="panel-head-actions">
           <button type="button" class="btn btn-secondary" id="add-model-btn">+ Add Model</button>
@@ -525,6 +525,7 @@
               <th class="col-num">Context</th>
               <th class="col-num">Multiplier (x)</th>
               <th>Min Plan</th>
+              <th>Free / Secret Cap <span class="hint">(hidden)</span></th>
               <th>Vision</th>
               <th class="col-actions"></th>
             </tr>

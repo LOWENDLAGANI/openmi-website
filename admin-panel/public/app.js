@@ -90,6 +90,9 @@ function renderSettings(s) {
     token_multiplier: typeof m.token_multiplier === "number" && Number.isFinite(m.token_multiplier) ? m.token_multiplier : 1,
     paid_only: Boolean(m.ultra_only) || Boolean(m.paid_only),
     ultra_only: Boolean(m.ultra_only),
+    free_unlimited: Boolean(m.free_unlimited),
+    secret_daily_token_limit: Number.isFinite(Number(m.secret_daily_token_limit)) && Number(m.secret_daily_token_limit) > 0 ? Math.floor(Number(m.secret_daily_token_limit)) : 0,
+    secret_daily_request_limit: Number.isFinite(Number(m.secret_daily_request_limit)) && Number(m.secret_daily_request_limit) > 0 ? Math.floor(Number(m.secret_daily_request_limit)) : 0,
     fallbacks: (Array.isArray(m.fallbacks) ? m.fallbacks : []).slice(0, 10).map((fb, fbIdx) => ({
       ...fb,
       api_key: "",
@@ -354,7 +357,7 @@ function renderModels() {
   const tbody = $("models-tbody");
   tbody.innerHTML = "";
   if (state.models.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="11" class="empty-cell">No models configured. Click "+ Add Model".</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="12" class="empty-cell">No models configured. Click "+ Add Model".</td></tr>`;
     return;
   }
 
@@ -363,6 +366,9 @@ function renderModels() {
     const fbCount = m.fallbacks.length;
     const minPlan = m.ultra_only ? "ultra" : m.paid_only ? "paid" : "free";
     const visionVal = m.supports_vision === true ? "yes" : m.supports_vision === false ? "no" : "auto";
+    const isFreeUnlimited = Boolean(m.free_unlimited);
+    const secretTokLimit = Number(m.secret_daily_token_limit) > 0 ? Math.floor(Number(m.secret_daily_token_limit)) : 0;
+    const secretReqLimit = Number(m.secret_daily_request_limit) > 0 ? Math.floor(Number(m.secret_daily_request_limit)) : 0;
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td><input type="text" class="input mono" data-field="id" value="${escapeAttr(m.id)}" placeholder="provider/model-id" /></td>
@@ -380,13 +386,31 @@ function renderModels() {
         </button>
       </td>
       <td><input type="number" min="1000" step="1000" class="input mono" style="width:105px;" data-field="context_window" value="${Number(m.context_window) || 128000}" /></td>
-      <td><input type="number" min="0" step="0.1" class="input mono" style="width:72px;" data-field="token_multiplier" value="${Number(m.token_multiplier ?? 1)}" /></td>
+      <td><input type="number" min="0" step="0.1" class="input mono" style="width:72px;${isFreeUnlimited ? "opacity:0.5;" : ""}" data-field="token_multiplier" value="${isFreeUnlimited ? 0 : Number(m.token_multiplier ?? 1)}" ${isFreeUnlimited ? 'disabled title="Free / Unmetered model — no user tokens deducted"' : ""} /></td>
       <td>
         <select class="select" data-field="min_plan" aria-label="Minimum plan" style="width:112px;">
           <option value="free" ${minPlan === "free" ? "selected" : ""}>Free</option>
           <option value="paid" ${minPlan === "paid" ? "selected" : ""}>Paid+</option>
           <option value="ultra" ${minPlan === "ultra" ? "selected" : ""}>Ultra Only</option>
         </select>
+      </td>
+      <td>
+        <div class="free-cap-cell" style="display:flex;flex-direction:column;gap:4px;min-width:155px;">
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;white-space:nowrap;" title="No token deduction from user balance; secretly enforces daily caps below (hidden from users)">
+            <input type="checkbox" data-field="free_unlimited" ${isFreeUnlimited ? "checked" : ""} />
+            <span>Free (0 tok)</span>
+          </label>
+          ${isFreeUnlimited ? `
+            <div style="display:flex;align-items:center;gap:4px;" title="Secret daily token cap per user (UTC). 0 = no token cap.">
+              <span class="hint" style="font-size:11px;width:40px;">Tok/d</span>
+              <input type="number" min="0" step="50000" class="input mono" style="width:105px;padding:3px 6px;font-size:12px;" data-field="secret_daily_token_limit" value="${secretTokLimit}" placeholder="0 = none" />
+            </div>
+            <div style="display:flex;align-items:center;gap:4px;" title="Secret daily request cap per user (UTC). 0 = no request cap.">
+              <span class="hint" style="font-size:11px;width:40px;">Req/d</span>
+              <input type="number" min="0" step="5" class="input mono" style="width:105px;padding:3px 6px;font-size:12px;" data-field="secret_daily_request_limit" value="${secretReqLimit}" placeholder="0 = none" />
+            </div>
+          ` : ""}
+        </div>
       </td>
       <td>
         <select class="select" data-field="supports_vision" aria-label="Supports vision" style="width:88px;">
@@ -407,6 +431,12 @@ function renderModels() {
         } else if (field === "token_multiplier") {
           const v = Number(inp.value);
           state.models[idx][field] = Number.isFinite(v) && v >= 0 ? v : 1;
+        } else if (field === "free_unlimited") {
+          state.models[idx].free_unlimited = Boolean(inp.checked);
+          renderModels();
+        } else if (field === "secret_daily_token_limit" || field === "secret_daily_request_limit") {
+          const v = Number(inp.value);
+          state.models[idx][field] = Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
         } else if (field === "min_plan") {
           const val = inp.value;
           state.models[idx].ultra_only = val === "ultra";
@@ -467,7 +497,7 @@ function renderModels() {
           `).join("");
 
       fbTr.innerHTML = `
-        <td colspan="11">
+        <td colspan="12">
           <div class="fallbacks-box">
             <div class="fallbacks-head">
               <div>
@@ -1220,7 +1250,18 @@ document.querySelectorAll(".preset-btn").forEach((btn) => {
 });
 
 $("add-model-btn").addEventListener("click", () => {
-  state.models.push({ id: "", label: "", context_window: 128000, token_multiplier: 1, paid_only: false, ultra_only: false, fallbacks: [] });
+  state.models.push({
+    id: "",
+    label: "",
+    context_window: 128000,
+    token_multiplier: 1,
+    paid_only: false,
+    ultra_only: false,
+    free_unlimited: false,
+    secret_daily_token_limit: 0,
+    secret_daily_request_limit: 0,
+    fallbacks: [],
+  });
   renderModels();
 });
 

@@ -91,7 +91,8 @@
     return String(v);
   }
 
-  function formatMultiplier(n) {
+  function formatMultiplier(n, freeUnlimited) {
+    if (freeUnlimited) return "Free (0×)";
     const v = Number(n);
     if (!Number.isFinite(v)) return "1×";
     const rounded = Math.round(v * 100) / 100;
@@ -256,6 +257,9 @@
             m.supports_vision === true
               ? `<span class="cap-badge" title="Supports image / vision input">Vision</span>`
               : "";
+          const freeUnlimitedBadge = m.free_unlimited
+            ? `<span class="cap-badge" title="No token balance deducted">Unlimited</span>`
+            : "";
           const newBadge = isNew ? `<span class="new-badge">New</span>` : "";
           const descHtml = m.description
             ? `<p class="model-desc">${escapeHtml(m.description)}</p>`
@@ -270,6 +274,7 @@
                 </div>
                 <div class="model-badges">
                   ${newBadge}
+                  ${freeUnlimitedBadge}
                   ${visionBadge}
                   <span class="tier-badge ${tier.cls}">${escapeHtml(tier.label)}</span>
                 </div>
@@ -286,7 +291,7 @@
                 </div>
                 <div class="model-spec">
                   <span class="model-spec-label">Token Weight</span>
-                  <span class="model-spec-val">${escapeHtml(formatMultiplier(m.token_multiplier))}</span>
+                  <span class="model-spec-val">${escapeHtml(formatMultiplier(m.token_multiplier, m.free_unlimited))}</span>
                 </div>
               </div>
             </article>
@@ -304,6 +309,9 @@
           const tier = getTierMeta(m);
           const isNew = state.newIds.has(m.id);
           const newBadge = isNew ? `<span class="new-badge">New</span>` : "";
+          const freeUnlimitedBadge = m.free_unlimited
+            ? `<span class="cap-badge" title="No token balance deducted">Unlimited</span>`
+            : "";
           const capText =
             m.supports_vision === true
               ? `<span class="cap-badge">Vision</span>`
@@ -317,6 +325,7 @@
                 <div class="table-model-name">
                   <span>${escapeHtml(name)}</span>
                   ${newBadge}
+                  ${freeUnlimitedBadge}
                 </div>
                 <div class="table-model-desc">${escapeHtml(provider)}${m.description ? ` · ${escapeHtml(m.description)}` : ""}</div>
               </td>
@@ -328,7 +337,7 @@
               </td>
               <td><span class="tier-badge ${tier.cls}">${escapeHtml(tier.label)}</span></td>
               <td class="mono">${escapeHtml(formatContext(m.context_window))}</td>
-              <td class="mono"><strong>${escapeHtml(formatMultiplier(m.token_multiplier))}</strong></td>
+              <td class="mono"><strong>${escapeHtml(formatMultiplier(m.token_multiplier, m.free_unlimited))}</strong></td>
               <td>${capText}</td>
             </tr>
           `;

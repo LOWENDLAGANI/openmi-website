@@ -85,20 +85,30 @@ function normalizeModels(list, existing = []) {
         _rest: m,
       };
     })
-    .map(({ _rest: m, ...base }) => ({
-      ...base,
-      context_window: Math.max(1000, Math.floor(Number(m.context_window) || 128000)),
-      credit_cost:
-        typeof m.credit_cost === "number" && Number.isFinite(m.credit_cost) && m.credit_cost >= 0
-          ? Math.floor(m.credit_cost)
-          : 3,
-      token_multiplier:
-        typeof m.token_multiplier === "number" && Number.isFinite(m.token_multiplier) && m.token_multiplier >= 0
-          ? Number(m.token_multiplier)
-          : 1.0,
-      paid_only: Boolean(m.ultra_only) || Boolean(m.paid_only),
-      ultra_only: Boolean(m.ultra_only),
-    }));
+    .map(({ _rest: m, ...base }) => {
+      const freeUnlimited = Boolean(m.free_unlimited);
+      const rawTokenLimit = Number(m.secret_daily_token_limit);
+      const rawReqLimit = Number(m.secret_daily_request_limit);
+      return {
+        ...base,
+        context_window: Math.max(1000, Math.floor(Number(m.context_window) || 128000)),
+        credit_cost:
+          typeof m.credit_cost === "number" && Number.isFinite(m.credit_cost) && m.credit_cost >= 0
+            ? Math.floor(m.credit_cost)
+            : 3,
+        token_multiplier:
+          typeof m.token_multiplier === "number" && Number.isFinite(m.token_multiplier) && m.token_multiplier >= 0
+            ? Number(m.token_multiplier)
+            : 1.0,
+        paid_only: Boolean(m.ultra_only) || Boolean(m.paid_only),
+        ultra_only: Boolean(m.ultra_only),
+        free_unlimited: freeUnlimited,
+        secret_daily_token_limit:
+          Number.isFinite(rawTokenLimit) && rawTokenLimit > 0 ? Math.floor(rawTokenLimit) : 0,
+        secret_daily_request_limit:
+          Number.isFinite(rawReqLimit) && rawReqLimit > 0 ? Math.floor(rawReqLimit) : 0,
+      };
+    });
 }
 
 // Public/admin-safe view of a model: secrets are replaced by `has_api_key` + masked preview.
