@@ -58,7 +58,7 @@
             <li><strong>Payment Verification Records:</strong> Paid passes are processed externally through <strong>Sociabuzz</strong>. We do <em>not</em> collect, process, or store your credit card numbers, CVVs, or banking credentials. When you submit payment proof on <code>/pay</code> or in-app, we store your Sociabuzz transaction reference, optional supporter note, and uploaded receipt file (PNG, JPEG, WEBP, or PDF up to 5 MB) in a private storage bucket solely to verify and activate your pass.</li>
             <li><strong>BYOK (Bring Your Own Key) &amp; Integrations:</strong> If you configure your own third-party AI provider API keys via <code>/provider</code>, those keys are encrypted at rest with AES-256-GCM and used only to authenticate requests to your chosen provider.</li>
             <li><strong>Security &amp; Network Metadata:</strong> IP addresses are processed temporarily in Upstash Redis (60 seconds to 1 hour) for rate limiting, brute-force lockout, and bot protection (Cloudflare Turnstile).</li>
-            <li><strong>Browser Storage &amp; Advertising:</strong> We use essential authentication storage and local preferences (such as currency selection in <code>localStorage</code>) plus 48-hour demo cookies on <code>/try</code>. Free-tier and public pages display sandboxed third-party banner ads via <strong>Adsterra</strong> (hidden for active Paid/Ultra pass holders on the dashboard) and privacy-focused page analytics via <strong>Vercel Analytics</strong>.</li>
+            <li><strong>Browser Storage &amp; Analytics:</strong> We use essential authentication storage and local preferences (such as currency selection in <code>localStorage</code>) plus 48-hour demo cookies on <code>/try</code>, along with privacy-focused page analytics via <strong>Vercel Analytics</strong>. We do not display third-party advertisements or use third-party advertising trackers.</li>
           </ul>
 
           <h2>2. Local Files, Prompts &amp; AI Processing</h2>
@@ -86,7 +86,6 @@
             <li><strong>Resend:</strong> Transactional billing, receipt, and waitlist notification emails.</li>
             <li><strong>Sociabuzz:</strong> External payment processing for Paid/Ultra Passes (card/bank details remain exclusively with Sociabuzz and its payment partners).</li>
             <li><strong>Geo-IP &amp; Exchange Rate APIs (<code>ipwho.is</code>, <code>api.country.is</code>, <code>open.er-api.com</code>):</strong> Approximate country detection and live currency conversion for local pricing display.</li>
-            <li><strong>Adsterra:</strong> Sandboxed banner advertisements shown on public and free-tier web pages.</li>
             <li><strong>Upstream AI Model Providers:</strong> Processing prompts for managed models available in the Openmi catalog.</li>
           </ul>
 
@@ -105,7 +104,7 @@
             <li><strong>Indonesia (UU PDP — Law No. 27/2022):</strong> You have the right to obtain information about processing, correct errors, withdraw consent, and request erasure of your personal data.</li>
             <li><strong>Brazil (LGPD):</strong> You have the rights listed under Article 18 of the LGPD (confirmation of processing, access, correction, anonymization/deletion, portability, and revocation of consent).</li>
             <li><strong>Canada (PIPEDA &amp; Provincial Laws — AB, BC, Qu&eacute;bec Law 25):</strong> You may request access to, correction of, or withdrawal of consent for your personal information, and information on cross-border data transfers.</li>
-            <li><strong>United States (CCPA / CPRA):</strong> California residents may request disclosure or deletion of personal information collected and opt out of cross-context behavioral advertising (or upgrade to an ad-free pass).</li>
+            <li><strong>United States (CCPA / CPRA):</strong> California residents may request disclosure or deletion of personal information collected and are protected against discrimination for exercising their privacy rights. We do not sell personal information or share it for cross-context behavioral advertising.</li>
           </ul>
           <p>To exercise any of these rights, use <a href="/settings">Account Settings</a> or email <a href="mailto:support@openmi.space">support@openmi.space</a>.</p>
 
@@ -137,7 +136,6 @@
       <div class="footer-links">
         <a href="/download">Download</a>
         <a href="/pay">Passes</a>
-        <a href="/advertise">Advertise</a>
         <a href="/privacy">Privacy</a>
         <a href="/terms">Terms</a>
         <a href="/refund-policy">Refund Policy</a>
@@ -148,6 +146,5 @@
 
   <script src="/site.js"></script>
   <script src="/nav.js"></script>
-  <script src="/guard.js" defer></script>
 </body>
 </html>

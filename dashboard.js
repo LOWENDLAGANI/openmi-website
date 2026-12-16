@@ -123,11 +123,6 @@ function renderCredits(c) {
   currentCredits = c;
   const isUltra = Boolean(c.is_ultra);
   const isPaid = Boolean(c.is_paid);
-  if (isPaid) {
-    window.OpenmiAds?.hideAll();
-  } else {
-    window.OpenmiAds?.mountAll();
-  }
   const wallet = Number(c.wallet_credit ?? 0);
   const hasPaid = Boolean(c.has_paid);
   const starterQuota = Number(c.free_starter_quota ?? 1_000_000);
