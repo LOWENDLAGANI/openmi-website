@@ -231,6 +231,108 @@
       border: 1px dashed var(--border-strong, #d4d4d8);
       border-radius: 10px;
     }
+    .byok-tabs {
+      display: inline-flex;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--surface-subtle, #f4f4f5);
+      border: 1px solid var(--border-strong, #d4d4d8);
+    }
+    .byok-tab-btn {
+      border: 0;
+      background: transparent;
+      color: var(--ink-muted, #52525b);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: background 140ms ease, color 140ms ease;
+    }
+    .byok-tab-btn.is-active {
+      background: var(--surface, #fff);
+      color: var(--ink, #111827);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+    .free-api-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .free-api-hero {
+      background: var(--surface, #fff);
+      border: 1px solid var(--border-strong, #d4d4d8);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .free-api-chain-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border, #e5e7eb);
+      background: var(--surface, #fff);
+    }
+    .free-api-chain-item.is-disabled {
+      opacity: 0.6;
+    }
+    .free-api-rank {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--pink-soft, #fff0f7);
+      border: 1px solid var(--pink-border, #ffb5d8);
+      color: var(--ink, #111827);
+      flex-shrink: 0;
+    }
+    .free-api-status {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border, #e5e7eb);
+      background: var(--surface-subtle, #f4f4f5);
+      color: var(--ink-muted, #52525b);
+    }
+    .free-api-status.is-ready {
+      background: var(--ok-bg, #ecfdf5);
+      color: var(--ok, #047857);
+      border-color: var(--ok-border, #a7f3d0);
+    }
+    .free-api-status.is-cooldown {
+      background: #fffbeb;
+      color: #b45309;
+      border-color: #fde68a;
+    }
+    .free-api-presets-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 10px;
+    }
+    .free-api-preset-card {
+      border: 1px solid var(--border, #e5e7eb);
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: var(--surface-subtle, #fafafa);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
   </style>
   <link rel="stylesheet" href="/nav.css" />
 </head>
@@ -299,6 +401,85 @@
         </div>
       </section>
 
+      <div id="byok-mode-bar" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+        <div class="byok-tabs" role="tablist" aria-label="BYOK views">
+          <button type="button" class="byok-tab-btn is-active" id="tab-byok-all" role="tab" aria-selected="true">
+            BYOK Providers
+          </button>
+          <button type="button" class="byok-tab-btn" id="tab-free-api" role="tab" aria-selected="false">
+            ⚡ Free API
+            <span class="badge badge-free" id="free-api-tab-count">0</span>
+          </button>
+        </div>
+        <span class="field-hint">Select <code>Free API (Auto)</code> in <code>/model</code> to use your failover chain.</span>
+      </div>
+
+      <section id="free-api-section" class="free-api-stack hidden">
+        <div class="free-api-hero">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div>
+              <h2 style="margin:0;font-size:16px;font-weight:600;">⚡ Free API — Auto-Failover Chain</h2>
+              <p class="field-hint" style="margin-top:4px;">
+                Plug in a few free keys once. When your #1 hits a rate limit or crashes, Openmi puts it on a 1-minute timeout, automatically trims old middle messages if a backup has a smaller context window, swaps instantly to #2, and quietly switches back to #1 once the timeout ends.
+              </p>
+            </div>
+          </div>
+          <div id="free-api-chain-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+
+        <div class="form-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <h2>Quick-Add Free API Presets</h2>
+            <span class="field-hint">Encrypted with AES-256-GCM · 0 Openmi quota used</span>
+          </div>
+          <div id="free-api-presets-grid" class="free-api-presets-grid"></div>
+
+          <form id="free-api-quick-form" class="hidden" autocomplete="off" novalidate style="border-top:1px solid var(--border);padding-top:14px;display:flex;flex-direction:column;gap:12px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <strong id="free-api-quick-title" style="font-size:14px;">Add Free API Provider</strong>
+              <button type="button" class="btn btn-sm btn-secondary" id="btn-cancel-free-quick">Cancel</button>
+            </div>
+            <input type="hidden" id="free-quick-preset" value="" />
+            <div class="field-row">
+              <div class="field">
+                <label for="free-quick-name">Display Name</label>
+                <input id="free-quick-name" type="text" maxlength="60" required />
+              </div>
+              <div class="field">
+                <label for="free-quick-model">Free Model ID</label>
+                <input id="free-quick-model" class="mono" type="text" required />
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="free-quick-base-url">Base URL</label>
+                <input id="free-quick-base-url" class="mono" type="url" required />
+              </div>
+              <div class="field">
+                <label for="free-quick-ctx">Context Window (for auto-trimming)</label>
+                <input id="free-quick-ctx" class="mono" type="number" min="4096" max="10000000" step="1024" value="32768" />
+              </div>
+            </div>
+            <div class="field">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <label for="free-quick-key">API Key</label>
+                <a id="free-quick-key-link" href="#" target="_blank" rel="noopener noreferrer" class="field-hint" style="text-decoration:underline;font-weight:600;">Get free API key &rarr;</a>
+              </div>
+              <input id="free-quick-key" class="mono" type="password" placeholder="Paste your free API key..." autocomplete="new-password" required />
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;">
+              <button type="submit" class="btn btn-primary" id="btn-save-free-quick">Add to Free API Chain</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="list-card" id="free-api-existing-card">
+          <h2>Include Saved BYOK Providers</h2>
+          <p class="field-hint" style="margin-top:-6px;">Already added a BYOK provider? Add it to your Free API failover chain without re-entering your key.</p>
+          <div id="free-api-existing-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+      </section>
+
       <section id="byok-section" class="byok-grid hidden">
         <form id="provider-form" class="form-card" autocomplete="off" novalidate>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
@@ -312,10 +493,14 @@
             <div class="field">
               <label for="preset-select">Provider Preset</label>
               <select id="preset-select">
+                <option value="gemini">Google Gemini</option>
+                <option value="groq">Groq</option>
                 <option value="openrouter">OpenRouter</option>
+                <option value="mistral">Mistral</option>
+                <option value="cerebras">Cerebras</option>
+                <option value="sambanova">SambaNova</option>
                 <option value="openai">OpenAI</option>
                 <option value="deepseek">DeepSeek</option>
-                <option value="groq">Groq</option>
                 <option value="custom">Custom OpenAI-Compatible</option>
               </select>
             </div>
