@@ -407,8 +407,8 @@ Deno.serve(async (req: Request) => {
   // OAuth browser redirect callback (verified via HMAC-signed state + single-use DB nonce + Composio ACTIVE check)
   if (req.method === "GET" && url.searchParams.get("action") === "callback") {
     const webBase = (Deno.env.get("OPENMI_WEB_BASE_URL") ?? "https://www.openmi.space").replace(/\/+$/, "");
-    const errorRedirect = () => Response.redirect(`${webBase}/build?supabase=error`, 302);
-    const pendingRedirect = () => Response.redirect(`${webBase}/build?supabase=pending`, 302);
+    const errorRedirect = () => Response.redirect(`${webBase}/dashboard?supabase=error`, 302);
+    const pendingRedirect = () => Response.redirect(`${webBase}/dashboard?supabase=pending`, 302);
 
     const cb = parseOAuthCallbackParams(url);
     const verified = await verifyOAuthState(cb.state);
@@ -547,7 +547,7 @@ Deno.serve(async (req: Request) => {
       })
       .eq("user_id", userId);
 
-    return Response.redirect(`${webBase}/build?supabase=connected`, 302);
+    return Response.redirect(`${webBase}/dashboard?supabase=connected`, 302);
   }
 
   // All other endpoints require authenticated user

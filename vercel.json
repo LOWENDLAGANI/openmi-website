@@ -1,6 +1,10 @@
 {
   "buildCommand": "node scripts/assemble-dist.mjs",
   "outputDirectory": "dist",
+  "redirects": [
+    { "source": "/build", "destination": "/dashboard", "permanent": true },
+    { "source": "/build/:path*", "destination": "/dashboard", "permanent": true }
+  ],
   "rewrites": [
     { "source": "/try", "destination": "/try.html" },
     { "source": "/analyze", "destination": "/try.html" },

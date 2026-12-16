@@ -19,26 +19,10 @@ const DEFAULT_PAYMENT_LINK = "https://sociabuzz.com/minetallestmc/tribe";
 const DEFAULT_PLANS = [
   {
     id: "pass-30",
-    name: "30-day pass",
+    name: "Pro",
     price_myr: 29,
     days: 30,
     bundle_units: 50_000_000,
-    upfront_credit: 0,
-  },
-  {
-    id: "pass-15",
-    name: "15-day pass",
-    price_myr: 14.99,
-    days: 15,
-    bundle_units: 25_000_000,
-    upfront_credit: 0,
-  },
-  {
-    id: "ultra-30",
-    name: "Ultra",
-    price_myr: 89,
-    days: 30,
-    bundle_units: 200_000_000,
     upfront_credit: 0,
   },
 ];
@@ -109,10 +93,10 @@ function renderFeatureList(items) {
 
 function renderPlans(plans, paymentLink, paused) {
   const source = Array.isArray(plans) && plans.length > 0 ? plans : DEFAULT_PLANS;
-  // Ensure pass-30, pass-15, and ultra-30 are always available even if backend hasn't migrated yet
+  // Ensure pass-30 (Pro) is always available even if backend hasn't migrated yet
   const byId = new Map(DEFAULT_PLANS.map((p) => [p.id, { ...p }]));
   source.forEach((p) => {
-    if (p && p.id) byId.set(p.id, { ...(byId.get(p.id) || {}), ...p });
+    if (p && p.id === "pass-30") byId.set(p.id, { ...(byId.get(p.id) || {}), ...p });
   });
 
   const pass30 = byId.get("pass-30");
@@ -312,7 +296,7 @@ async function fetchPaymentIntentCode(planId) {
   if (!box || !codeEl) return;
 
   const isMyr = (getCurrencyState()?.currency || "MYR").toUpperCase() === "MYR";
-  const supportedIntentPlans = new Set(["pass-15", "pass-30", "ultra-30", "wallet-topup"]);
+  const supportedIntentPlans = new Set(["pass-30", "wallet-topup"]);
 
   if (!isMyr) {
     requiresIntentCode = false;
