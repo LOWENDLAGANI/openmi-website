@@ -5,8 +5,7 @@
 //   Headers: Authorization: Bearer <user_jwt>
 //   Body:    { "confirm": "DELETE" }
 //
-// Purges user-owned Storage objects (published-sites, receipts) best-effort,
-// revokes any Composio connected accounts best-effort, and permanently deletes
+// Purges user-owned Storage objects (receipts) best-effort and permanently deletes
 // the user from Supabase Auth (triggering Postgres ON DELETE CASCADE).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -61,23 +60,7 @@ Deno.serve(async (req: Request) => {
 
   const userId = auth.userId;
 
-  // 1. Best-effort purge of published-sites Storage objects
-  try {
-    const { data: sites } = await admin
-      .from("published_sites")
-      .select("storage_path")
-      .eq("user_id", userId);
-    const paths = (sites ?? [])
-      .map((s) => String((s as { storage_path?: string }).storage_path ?? "").trim())
-      .filter(Boolean);
-    if (paths.length > 0) {
-      await admin.storage.from("published-sites").remove(paths);
-    }
-  } catch {
-    // non-fatal; continue deletion
-  }
-
-  // 2. Best-effort purge of receipts Storage objects
+  // 1. Best-effort purge of receipts Storage objects
   try {
     const { data: receipts } = await admin
       .from("payment_requests")
@@ -93,7 +76,7 @@ Deno.serve(async (req: Request) => {
     // non-fatal; continue deletion
   }
 
-  // 3. Delete Supabase Auth user (cascades builder & linked Postgres rows)
+  // 2. Delete Supabase Auth user (cascades linked Postgres rows)
   const { error: deleteErr } = await admin.auth.admin.deleteUser(userId);
   if (deleteErr) {
     return jsonResponse(

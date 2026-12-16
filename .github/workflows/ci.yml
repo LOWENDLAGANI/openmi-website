@@ -20,20 +20,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
-          cache-dependency-path: builder/package-lock.json
-
-      - name: Install builder dependencies
-        working-directory: builder
-        run: npm ci --no-audit --no-fund
-
-      - name: Run builder unit tests
-        working-directory: builder
-        run: npm test
-
-      - name: Type-check and build web builder
-        working-directory: builder
-        run: npm run build
 
       - name: Assemble Vercel dist output
         env:

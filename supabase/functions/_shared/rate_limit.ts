@@ -1,4 +1,4 @@
-// Lightweight Upstash Redis REST sliding-window rate limiter for Openmi Builder Edge Functions.
+// Lightweight Upstash Redis REST sliding-window rate limiter for Openmi Website Edge Functions.
 // Fails closed if Upstash secrets are not configured or unreachable (set RATE_LIMIT_BYPASS_DEV=true for local dev).
 
 const REDIS_TIMEOUT_MS = 2500;
@@ -77,7 +77,7 @@ export async function checkRateLimit(
   }
   const nowSec = Math.floor(Date.now() / 1000);
   const bucket = Math.floor(nowSec / windowSec);
-  const key = `openmi:builder:rl:${namespace}:${identifier}:${bucket}`;
+  const key = `openmi:rl:${namespace}:${identifier}:${bucket}`;
   const count = await redisCommand<number>(["INCR", key]);
   if (count === null) {
     console.error("[rate_limit] Failing closed for namespace", namespace);

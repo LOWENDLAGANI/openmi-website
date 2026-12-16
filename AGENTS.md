@@ -7,7 +7,7 @@ Instructions and project context for AI coding agents and contributors working i
 This repository is **one part of the Openmi project**. The project is split across multiple repositories for different platforms and working environments, but they belong to the **same project** and share the same **Openmi Cloud / Supabase** backend:
 
 - **Web & Admin (this repo):** https://github.com/LOWENDLAGANI/openmi-website
-  - Public website, download/install pages, device-login approval (`/verify`), user dashboard (`/dashboard`), payments & receipts (`/pay`, `/receipt`), web builder, Supabase Edge Functions (`supabase/`), and admin panel (`admin-panel/`).
+  - Public website, download/install pages, device-login approval (`/verify`), user dashboard (`/dashboard`), payments & receipts (`/pay`, `/receipt`), Supabase Edge Functions (`supabase/`), and admin panel (`admin-panel/`).
 - **Android App:** https://github.com/LOWENDLAGANI/Openmi-Android
   - Native Android coding assistant (`com.minetallest.openmi`) with Material 3 Expressive UI and embedded Termux Linux, connected directly to the same Openmi Cloud / Supabase backend.
 - **Desktop & Terminal CLI:** https://github.com/LOWENDLAGANI/Openmi-cli

@@ -1,5 +1,5 @@
 // Shared user authentication, ban, email-verification, and paid pass tier guard
-// for Openmi Builder Supabase Edge Functions (compatible with openmi-cli).
+// for Openmi Website Supabase Edge Functions (compatible with openmi-cli).
 
 import type { SupabaseClient, User } from "https://esm.sh/@supabase/supabase-js@2";
 

@@ -462,10 +462,6 @@ $("delete-account-form")?.addEventListener("submit", async (e) => {
 
     try {
       await supabase.auth.signOut({ scope: "local" });
-      const uid = currentSession.user?.id || "";
-      if (uid) {
-        localStorage.removeItem(`openmi_builder_local_projects_v2_${uid}`);
-      }
     } catch (_) {
       // ignore local cleanup errors
     }

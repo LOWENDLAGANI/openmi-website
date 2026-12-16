@@ -1,30 +1,19 @@
 # Shared Openmi Supabase project.
 # All SQL migrations are mirrored in `supabase/migrations/` (synced with LOWENDLAGANI/Openmi-cli).
-# This repo hosts website-specific Edge Functions (builder, quick-login, & account deletion).
+# This repo hosts website-specific Edge Functions (quick-login, track, & account deletion).
 #
 # SECURITY RULE — JWT Verification (`verify_jwt`):
 # - Every new Edge Function MUST default to `verify_jwt = true`.
 # - Only set `verify_jwt = false` when a function explicitly serves an unauthenticated route
-#   (e.g. OAuth callback, public config/slug check, or one-time code exchange) AND calls
-#   `verifyAuthenticatedUser()` from `_shared/auth.ts` on every authenticated route.
+#   (e.g. one-time code exchange) AND calls `verifyAuthenticatedUser()` from `_shared/auth.ts`
+#   on every authenticated route.
 project_id = "umjlmqeghfrfpduhkits"
 
 # Authenticated-only functions: enforce JWT verification at the Supabase gateway.
-[functions.builder-chat]
-verify_jwt = true
-
 [functions.account-delete]
 verify_jwt = true
 
 # Mixed public + authenticated functions: each enforces `verifyAuthenticatedUser()` in code.
-# - composio-supabase: GET ?action=callback is an OAuth browser redirect (HMAC-signed state).
-[functions.composio-supabase]
-verify_jwt = false
-
-# - builder-publish: GET ?action=config|check-slug and POST ?action=view (shared secret) are public.
-[functions.builder-publish]
-verify_jwt = false
-
 # - quick-login: POST /exchange is public (one-time code + IP rate limit + Origin check).
 [functions.quick-login]
 verify_jwt = false

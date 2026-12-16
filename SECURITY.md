@@ -22,9 +22,8 @@ We aim to acknowledge reports within **48 hours** and provide a remediation time
 
 ## Security Architecture Notes
 
-- **Database & RLS:** All Supabase SQL migrations and Row-Level Security policies (including `published_sites`, `user_credits`, `payment_requests`, and the private `receipts` bucket) are mirrored in [`supabase/migrations/`](./supabase/migrations/) and documented in [`supabase/README.md`](./supabase/README.md).
-- **Fail-Closed Controls:** Edge Function Turnstile verification (`supabase/functions/_shared/turnstile.ts`) and Upstash rate limiting (`supabase/functions/_shared/rate_limit.ts`) fail closed when secrets are missing or upstream services are unreachable.
+- **Database & RLS:** All Supabase SQL migrations and Row-Level Security policies (including `user_credits`, `payment_requests`, and the private `receipts` bucket) are mirrored in [`supabase/migrations/`](./supabase/migrations/) and documented in [`supabase/README.md`](./supabase/README.md).
+- **Fail-Closed Controls:** Edge Function Upstash rate limiting (`supabase/functions/_shared/rate_limit.ts`) fails closed when secrets are missing or upstream services are unreachable.
 - **CORS:** Edge Functions restrict `Access-Control-Allow-Origin` to `https://www.openmi.space` (plus `https://openmi.space` and optional `CORS_ALLOWED_ORIGINS` for dev/preview).
-- **User-Published Sites Isolation:** `middleware.ts` and `builder-publish` support serving published user apps on a dedicated registrable domain via `USER_SITES_DOMAIN` (e.g. `openmi.app`) with automatic `308` redirects from legacy `*.openmi.space` subdomains, plus `Origin-Agent-Cluster: ?1` and `Cross-Origin-Opener-Policy: same-origin` headers.
 - **Admin Panel:** Supports a dedicated `ADMIN_SESSION_SECRET` cookie signing key, Upstash-backed server-side session revocation (`logout` and `revoke_all`), brute-force IP lockout, and optional RFC 6238 TOTP 2FA (`ADMIN_TOTP_SECRET`).
 - **CSP:** `vercel.json` intentionally includes `script-src 'unsafe-inline'` for small inline boot scripts on static HTML pages.

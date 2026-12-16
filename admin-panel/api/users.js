@@ -156,20 +156,6 @@ export default async function handler(req, res) {
         };
 
         try {
-          const sites = await supabaseFetch(
-            `/rest/v1/published_sites?user_id=eq.${encodeURIComponent(userId)}&select=storage_path`,
-          );
-          if (Array.isArray(sites)) {
-            await purgeBucketObjects(
-              "published-sites",
-              sites.map((s) => s?.storage_path).filter(Boolean),
-            );
-          }
-        } catch (err) {
-          storageCleanupErrors.push(`published-sites lookup: ${err?.message || "failed"}`);
-        }
-
-        try {
           const receipts = await supabaseFetch(
             `/rest/v1/payment_requests?user_id=eq.${encodeURIComponent(userId)}&select=receipt_path`,
           );
