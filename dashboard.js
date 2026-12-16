@@ -94,9 +94,27 @@ function setError(msg) {
     el.textContent = "";
     return;
   }
-  el.textContent = msg;
+  const hasNextStep = /try again|refresh|sign in|support@openmi\.space/i.test(msg);
+  el.textContent = hasNextStep ? msg : `${msg} Click Refresh to try again, or email support@openmi.space.`;
   el.classList.remove("hidden");
 }
+
+(function initOnboardingCard() {
+  const card = $("onboarding-card");
+  const btn = $("btn-dismiss-onboarding");
+  if (!card) return;
+  try {
+    if (localStorage.getItem("openmi_onboarding_dismissed") === "1") {
+      card.classList.add("hidden");
+    }
+  } catch (_) {}
+  btn?.addEventListener("click", () => {
+    card.classList.add("hidden");
+    try {
+      localStorage.setItem("openmi_onboarding_dismissed", "1");
+    } catch (_) {}
+  });
+})();
 
 function renderServiceStatus(aiEnabled) {
   const chip = $("service-status-chip");

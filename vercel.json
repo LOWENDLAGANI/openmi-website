@@ -20,6 +20,8 @@
     { "source": "/waitlist", "destination": "/waitlist.html" },
     { "source": "/docs", "destination": "/docs.html" },
     { "source": "/models", "destination": "/models.html" },
+    { "source": "/changelog", "destination": "/changelog.html" },
+    { "source": "/status", "destination": "/status.html" },
     { "source": "/features/tui", "destination": "/features/tui.html" },
     { "source": "/features/undo-checkpoints", "destination": "/features/undo-checkpoints.html" },
     { "source": "/features/headless-ci", "destination": "/features/headless-ci.html" },
@@ -37,7 +39,7 @@
         { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://esm.sh https://challenges.cloudflare.com https://va.vercel-scripts.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; connect-src 'self' https://umjlmqeghfrfpduhkits.supabase.co wss://umjlmqeghfrfpduhkits.supabase.co https://esm.sh https://challenges.cloudflare.com https://ipwho.is https://api.country.is https://open.er-api.com https://api.github.com https://vitals.vercel-insights.com https://va.vercel-scripts.com; frame-src 'self' https://challenges.cloudflare.com https://*.openmi.space blob: data:; frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://esm.sh https://challenges.cloudflare.com https://va.vercel-scripts.com https://plausible.io; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; connect-src 'self' https://umjlmqeghfrfpduhkits.supabase.co wss://umjlmqeghfrfpduhkits.supabase.co https://esm.sh https://challenges.cloudflare.com https://ipwho.is https://api.country.is https://open.er-api.com https://api.github.com https://vitals.vercel-insights.com https://va.vercel-scripts.com https://plausible.io; frame-src 'self' https://challenges.cloudflare.com https://*.openmi.space blob: data:; frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
         }
       ]
     },

@@ -267,10 +267,11 @@ $("email-form").addEventListener("submit", async (e) => {
 
   try {
     if (isSignUpMode) {
+      if (window.openmiTrack) window.openmiTrack("signup_start", { method: "email" });
       const captchaRequired = await fetchCaptchaEnabled();
       const captchaToken = captchaRequired ? getTurnstileToken("turnstile-signup") : "";
       if (captchaRequired && !captchaToken) {
-        showStatus("Please complete the Cloudflare verification check before creating an account.", "error");
+        showStatus("Please complete the verification check above, then click Create Account again.", "error");
         return;
       }
       const signUpOptions = {
@@ -288,13 +289,14 @@ $("email-form").addEventListener("submit", async (e) => {
         resetTurnstile("turnstile-signup");
         throw error;
       }
+      if (window.openmiTrack) window.openmiTrack("signup_done", { method: "email" });
       if (data.session && data.user?.email_confirmed_at) {
         await saveBrowserCredential(email, password);
         renderView(data.session);
       } else {
         resetTurnstile("turnstile-signup");
         showStatus(
-          "Account created! Check your email to confirm your address before activating your 1M starter quota.",
+          "Account created! Open your inbox (check spam too) and click the confirmation link to activate your 2M free starter tokens.",
           "ok",
         );
       }
@@ -305,7 +307,13 @@ $("email-form").addEventListener("submit", async (e) => {
       renderView(data.session);
     }
   } catch (err) {
-    showStatus(err.message || "Authentication failed.", "error");
+    const raw = err?.message || "Authentication failed.";
+    const hint = /invalid login/i.test(raw)
+      ? "Double-check your email and password, or click 'Forgot password?' to reset it."
+      : /network|fetch/i.test(raw)
+        ? "Check your internet connection and try again."
+        : "Please try again, or contact support@openmi.space if this keeps happening.";
+    showStatus(`${raw} ${hint}`, "error");
   } finally {
     btn.disabled = false;
   }

@@ -7,3 +7,7 @@ build/
 dist/
 *.tsbuildinfo
 supabase/.temp/
+
+# Prevent accidental root screenshots
+Screenshot_*.jpg
+Screenshot_*.png

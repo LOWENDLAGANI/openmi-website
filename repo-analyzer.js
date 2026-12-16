@@ -483,6 +483,10 @@ function initRepoAnalyzer() {
 
     let answerRaw = "";
 
+    if (window.openmiTrack && state.prompts_used === 0) {
+      window.openmiTrack("first_message_sent", { has_repo: Boolean(repoVal) });
+    }
+
     try {
       const resp = await fetch(ENDPOINT, {
         method: "POST",
@@ -514,7 +518,8 @@ function initRepoAnalyzer() {
         statusEl.remove();
         const errBox = document.createElement("div");
         errBox.className = "chat-error";
-        errBox.textContent = errData.error || `Request failed (HTTP ${resp.status}).`;
+        const baseErr = errData.error || `Request failed (HTTP ${resp.status}).`;
+        errBox.textContent = `${baseErr} Try sending your message again, verify the repo URL is public, or sign in for 2M free tokens.`;
         botBubble.appendChild(errBox);
         if (errData.code === "prompt_limit_reached" || errData.code === "token_limit_reached") {
           appendConvertBanner(errData.code);

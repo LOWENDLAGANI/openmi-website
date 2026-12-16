@@ -118,6 +118,33 @@
 
       <!-- Signed-in usage metrics -->
       <section id="usage-section" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
+        <section id="onboarding-card" class="pass-strip" style="border-color:#f59ec7;background:#fff8fc;flex-direction:column;align-items:stretch;gap:12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div>
+              <div class="pass-strip-title"><span>Welcome to Openmi &mdash; start in 3 steps</span></div>
+              <div class="pass-strip-sub">You have <strong>2M free tokens</strong> (no card required). Follow these steps to send your first message:</div>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-dismiss-onboarding">Dismiss</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+            <a href="/models" style="background:#fff;border:1px solid #e5e5e7;border-radius:10px;padding:12px;text-decoration:none;color:#141417;">
+              <div style="font-size:12px;font-weight:700;color:#9d174d;">Step 1</div>
+              <div style="font-weight:600;margin-top:2px;">Pick a model &rarr;</div>
+              <div style="font-size:12.5px;color:#6e6e77;margin-top:2px;">Browse free &amp; frontier models or add your own BYOK key.</div>
+            </a>
+            <a href="/try" style="background:#fff;border:1px solid #e5e5e7;border-radius:10px;padding:12px;text-decoration:none;color:#141417;">
+              <div style="font-size:12px;font-weight:700;color:#9d174d;">Step 2</div>
+              <div style="font-weight:600;margin-top:2px;">Open a repo &rarr;</div>
+              <div style="font-size:12.5px;color:#6e6e77;margin-top:2px;">Paste a GitHub repo URL in /try or open a folder on Android/Desktop.</div>
+            </a>
+            <a href="/download" style="background:#fff;border:1px solid #e5e5e7;border-radius:10px;padding:12px;text-decoration:none;color:#141417;">
+              <div style="font-size:12px;font-weight:700;color:#9d174d;">Step 3</div>
+              <div style="font-weight:600;margin-top:2px;">Send your first message &rarr;</div>
+              <div style="font-size:12.5px;color:#6e6e77;margin-top:2px;">Run on Android APK, Windows Desktop, or Terminal CLI.</div>
+            </a>
+          </div>
+        </section>
+
         <div class="metrics-grid">
           <article class="metric-card">
             <div class="metric-head">

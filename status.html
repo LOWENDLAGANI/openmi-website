@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="theme-color" content="#FFB5D8" />
+  <meta name="description" content="Live operational status for Openmi Cloud API, Auth, Models, and Website." />
+  <title>System Status — Openmi</title>
+  <link rel="canonical" href="https://www.openmi.space/status" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/site.css?v=20261214" />
+  <link rel="stylesheet" href="/nav.css" />
+  <style>
+    .status-banner { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:#ecfdf5; border:1px solid #a7f3d0; color:#0f6b47; border-radius:14px; padding:16px 20px; margin-top:20px; max-width:720px; font-weight:600; }
+    .status-banner.is-degraded { background:#fef2f2; border-color:#fecaca; color:#b91c1c; }
+    .status-list { display:flex; flex-direction:column; gap:12px; margin-top:18px; max-width:720px; }
+    .status-row { background:#fff; border:1px solid #e5e5e7; border-radius:14px; padding:16px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .status-name { font-weight:600; color:#141417; font-size:15px; }
+    .status-meta { font-size:12.5px; color:#6e6e77; margin-top:2px; }
+    .status-pill { font-size:12px; font-weight:600; padding:4px 10px; border-radius:999px; background:#f2f2f3; color:#4a4a52; font-family:"JetBrains Mono",monospace; }
+    .status-pill.ok { background:#ecfdf5; color:#0f6b47; border:1px solid #a7f3d0; }
+    .status-pill.err { background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; }
+  </style>
+</head>
+<body>
+  <div id="openmi-nav"></div>
+  <main>
+    <section class="section" style="padding-top:36px;padding-bottom:64px;">
+      <div class="container">
+        <div class="section-kicker">Reliability</div>
+        <h1 class="section-title" style="font-size:clamp(28px,4vw,40px);">System Status</h1>
+        <p class="hero-subtitle" style="margin:10px 0 0;max-width:640px;text-align:left;">
+          Live health checks against Openmi Cloud endpoints. Need help? Email <a href="mailto:support@openmi.space">support@openmi.space</a>.
+        </p>
+
+        <div id="overall-banner" class="status-banner">
+          <span id="overall-text">Checking live services…</span>
+          <button type="button" id="recheck-btn" class="btn btn-secondary btn-sm">Recheck</button>
+        </div>
+
+        <div class="status-list" id="status-list">
+          <div class="status-row" data-check="auth">
+            <div><div class="status-name">Authentication &amp; Device Login</div><div class="status-meta">Supabase Edge Function · cli-auth/config</div></div>
+            <span class="status-pill">Checking…</span>
+          </div>
+          <div class="status-row" data-check="models">
+            <div><div class="status-name">Model Catalog &amp; Routing</div><div class="status-meta">Supabase Edge Function · models</div></div>
+            <span class="status-pill">Checking…</span>
+          </div>
+          <div class="status-row" data-check="web">
+            <div><div class="status-name">Website &amp; Release Metadata</div><div class="status-meta">openmi.space · version.json</div></div>
+            <span class="status-pill">Checking…</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer"><div class="container footer-inner"></div></footer>
+  <script src="/nav.js"></script>
+  <script>
+    const CHECKS = [
+      { key: "auth", url: "https://umjlmqeghfrfpduhkits.supabase.co/functions/v1/cli-auth/config" },
+      { key: "models", url: "https://umjlmqeghfrfpduhkits.supabase.co/functions/v1/models" },
+      { key: "web", url: "/version.json" }
+    ];
+    async function runChecks() {
+      const banner = document.getElementById("overall-banner");
+      const overallText = document.getElementById("overall-text");
+      let allOk = true;
+      await Promise.all(CHECKS.map(async (c) => {
+        const pill = document.querySelector(`[data-check="${c.key}"] .status-pill`);
+        const t0 = performance.now();
+        try {
+          const r = await fetch(c.url, { cache: "no-store" });
+          const ms = Math.round(performance.now() - t0);
+          if (r.ok || r.status === 401) {
+            pill.textContent = `Operational · ${ms}ms`;
+            pill.className = "status-pill ok";
+          } else {
+            allOk = false;
+            pill.textContent = `Degraded (HTTP ${r.status})`;
+            pill.className = "status-pill err";
+          }
+        } catch {
+          allOk = false;
+          pill.textContent = "Unreachable";
+          pill.className = "status-pill err";
+        }
+      }));
+      banner.classList.toggle("is-degraded", !allOk);
+      overallText.textContent = allOk
+        ? "All Openmi systems operational"
+        : "One or more services are experiencing issues — try refreshing or contact support@openmi.space";
+    }
+    document.getElementById("recheck-btn").addEventListener("click", runChecks);
+    runChecks();
+  </script>
+</body>
+</html>

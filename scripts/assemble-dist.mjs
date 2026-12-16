@@ -75,7 +75,7 @@ async function fetchDesktopSha256(tag) {
 const versionFile = join(rootDir, "version.json");
 const fallbackVersions = existsSync(versionFile)
   ? JSON.parse(readFileSync(versionFile, "utf8"))
-  : { version: "0.3.24", cli: "0.3.24", android: "1.4.6", desktop: "1.0.0", desktop_sha256: "" };
+  : { version: "0.3.27", cli: "0.3.27", android: "1.4.7", desktop: "1.3.3", desktop_sha256: "" };
 
 const skipGithubFetch = (process.env.SKIP_GITHUB_VERSION_FETCH || "").trim().toLowerCase() === "true";
 const [liveCli, liveAndroid, liveDesktop] = skipGithubFetch
@@ -88,7 +88,7 @@ const [liveCli, liveAndroid, liveDesktop] = skipGithubFetch
 
 const resolvedCli = liveCli || fallbackVersions.cli || fallbackVersions.version;
 const resolvedAndroid = liveAndroid || fallbackVersions.android;
-const resolvedDesktop = liveDesktop || fallbackVersions.desktop || "1.0.0";
+const resolvedDesktop = liveDesktop || fallbackVersions.desktop || "1.3.3";
 const resolvedDesktopSha = skipGithubFetch
   ? fallbackVersions.desktop_sha256 || ""
   : (await fetchDesktopSha256(resolvedDesktop)) || fallbackVersions.desktop_sha256 || "";
@@ -132,6 +132,12 @@ if (existsSync(distNavPath)) {
 const featuresDir = join(rootDir, "features");
 if (existsSync(featuresDir)) {
   cpSync(featuresDir, join(distDir, "features"), { recursive: true });
+}
+
+const screenshotsDir = join(rootDir, "docs", "screenshots");
+if (existsSync(screenshotsDir)) {
+  mkdirSync(join(distDir, "docs"), { recursive: true });
+  cpSync(screenshotsDir, join(distDir, "docs", "screenshots"), { recursive: true });
 }
 
 console.log("Assembled clean Vercel output in dist/");

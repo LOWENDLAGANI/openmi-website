@@ -68,7 +68,14 @@ function showStatus(msg, kind = "") {
     el.textContent = "";
     return;
   }
-  el.textContent = msg;
+  let text = String(msg);
+  if (kind === "error" && !/try again|refresh|support@openmi\.space|sign in/i.test(text)) {
+    text += " Please try again or email support@openmi.space for help.";
+  }
+  if (kind === "ok" && /submitted|activated|completed|paid/i.test(text) && window.openmiTrack) {
+    window.openmiTrack("payment_done", { plan: selectedPassId });
+  }
+  el.textContent = text;
   el.className = `status-msg${kind ? ` is-${kind}` : ""}`;
 }
 
@@ -109,62 +116,30 @@ function renderPlans(plans, paymentLink, paused) {
   });
 
   const pass30 = byId.get("pass-30");
-  const pass15 = byId.get("pass-15");
-  const ultra30 = byId.get("ultra-30");
-  const ordered = [pass30, pass15, ultra30].filter(Boolean);
+  const ordered = [pass30].filter(Boolean);
 
   loadedPlans = ordered;
   lastPaymentLink = paymentLink;
   lastPaused = paused;
 
-  const is15Day = selectedPassId === "pass-15" && Boolean(pass15);
-  const activePass = is15Day ? pass15 : pass30;
+  const activePass = pass30;
   const currState = getCurrencyState();
   const passPrice = formatFromMyr(activePass.price_myr, currState.currency);
-  const ultraPrice = formatFromMyr(ultra30.price_myr, currState.currency);
   const freePriceRaw = formatFromMyr(0, currState.currency).text;
   const freePriceText = freePriceRaw.replace(/([.,]00)(?=\s|$)/, "");
 
-  // Real savings of one 30-day pass vs two 15-day passes
-  const savingsMyr = Math.max(0, (pass15?.price_myr || 0) * 2 - (pass30?.price_myr || 0));
-  const savingsFormatted = savingsMyr > 0 ? formatFromMyr(savingsMyr, currState.currency).text : "";
-
-  // Render top-level 30-day / 15-day pass switch
+  // Hide confusing multi-duration switch — one clear monthly Pro price
   const switchSlot = $("billing-switch-slot");
   if (switchSlot) {
-    switchSlot.innerHTML = `
-      <div class="billing-switch" role="tablist" aria-label="Pass duration">
-        <button type="button" role="tab" aria-selected="${is15Day}" class="billing-switch-btn${is15Day ? " is-active" : ""}" data-pass-toggle="pass-15">
-          15-day pass
-        </button>
-        <button type="button" role="tab" aria-selected="${!is15Day}" class="billing-switch-btn${!is15Day ? " is-active" : ""}" data-pass-toggle="pass-30">
-          30-day pass
-        </button>
-      </div>
-      <p class="billing-switch-caption">Choose a 15-day or 30-day one-time pass. No auto-renewal.</p>
-    `;
-
-    switchSlot.querySelectorAll("[data-pass-toggle]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const nextId = btn.getAttribute("data-pass-toggle");
-        if (nextId && nextId !== selectedPassId) {
-          selectedPassId = nextId;
-          renderPlans(loadedPlans, lastPaymentLink, lastPaused);
-        }
-      });
-    });
+    switchSlot.innerHTML = `<p class="billing-switch-caption">Simple pricing: Free to start, or Pro at ${escapeHtml(passPrice.text)} / month. No auto-renewal.</p>`;
   }
 
   const safePaymentLink = /^https?:\/\//i.test(String(paymentLink || "").trim())
     ? String(paymentLink).trim()
     : "#";
   const passCta = paused
-    ? `<button type="button" class="btn btn-secondary plan-cta" disabled>Paused</button>`
-    : `<a href="${escapeHtml(safePaymentLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-featured plan-cta" data-select-plan="${escapeHtml(activePass.id)}">Buy ${escapeHtml(activePass.days)}d Pass</a>`;
-
-  const ultraCta = paused
-    ? `<button type="button" class="btn btn-secondary plan-cta" disabled>Paused</button>`
-    : `<a href="${escapeHtml(safePaymentLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary plan-cta" data-select-plan="${escapeHtml(ultra30.id)}">Buy Ultra</a>`;
+    ? `<button type="button" class="btn btn-secondary plan-cta" disabled>Checkout Temporarily Paused</button>`
+    : `<a href="${escapeHtml(safePaymentLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-featured plan-cta" data-select-plan="${escapeHtml(activePass.id)}">Upgrade to Pro &mdash; ${escapeHtml(passPrice.text)}</a>`;
 
   const freeCard = `
     <article class="plan-card">
@@ -174,75 +149,60 @@ function renderPlans(plans, paymentLink, paused) {
       <div class="plan-price-block">
         <div class="plan-price-row">
           <span class="plan-price">${escapeHtml(freePriceText)}</span>
-          <span class="plan-period">/ one-time</span>
+          <span class="plan-period">/ no card</span>
         </div>
       </div>
-      <a href="/dashboard" class="btn btn-secondary plan-cta">Start free</a>
+      <a href="/try" class="btn btn-secondary plan-cta">Try now, no signup</a>
       ${renderFeatureList([
-        "1M starter tokens (one-time)",
-        "Gemini 2.5 Flash, GPT-4.1 Mini, DeepSeek V3",
-        "Unlimited local & cloud BYOK (0 quota used)",
+        "2M starter tokens, no card required",
+        "Free coding models included",
+        "Unlimited BYOK with your own API keys",
+        "Android app, Windows Desktop &amp; Terminal CLI",
       ])}
     </article>
   `;
-
-  const passBundleLabel = is15Day ? "25M weighted tokens (15d)" : "50M weighted tokens (30d)";
 
   const passCard = `
     <article class="plan-card is-popular">
       <div class="plan-head">
-        <h2 class="plan-title">Paid Pass</h2>
-        <span class="plan-kicker">Popular</span>
+        <h2 class="plan-title">Pro</h2>
+        <span class="plan-kicker">Recommended</span>
       </div>
       <div class="plan-price-block">
         <div class="plan-price-row">
           <span class="plan-price">${escapeHtml(passPrice.text)}</span>
-          <span class="plan-period">/ ${activePass.days}d</span>
+          <span class="plan-period">/ month</span>
         </div>
       </div>
       ${passCta}
       ${renderFeatureList([
-        passBundleLabel,
-        "Claude Sonnet 4.5, GPT-4.1, Gemini 2.5 Pro, DeepSeek R1",
-        "Works on Terminal CLI, Android & Web Studio",
-        "One-time · stacks with existing balance",
-      ])}
-    </article>
-  `;
-
-  const ultraCard = `
-    <article class="plan-card">
-      <div class="plan-head">
-        <h2 class="plan-title">Ultra</h2>
-      </div>
-      <div class="plan-price-block">
-        <div class="plan-price-row">
-          <span class="plan-price">${escapeHtml(ultraPrice.text)}</span>
-          <span class="plan-period">/ ${ultra30.days}d</span>
-        </div>
-      </div>
-      ${ultraCta}
-      ${renderFeatureList([
-        "200M weighted tokens (30d)",
-        "Claude Sonnet 4.5, GPT-4.1, Gemini 2.5 Pro, DeepSeek R1",
-        "Higher concurrency & priority routing",
-        "One-time · stacks with existing balance",
+        "50M tokens for 30 days (stacks with balance)",
+        "All frontier models (Claude, GPT, Gemini, DeepSeek)",
+        "Works on Android, Windows Desktop &amp; Terminal CLI",
+        "One-time payment &middot; cancel anytime (no auto-charge)",
       ])}
     </article>
   `;
 
   const grid = $("plans-grid");
   if (grid) {
-    grid.innerHTML = freeCard + passCard + ultraCard;
+    grid.innerHTML = freeCard + passCard;
 
-    // Clicking a pass button requires authentication, then opens the Sociabuzz confirmation modal
     grid.querySelectorAll("[data-select-plan]").forEach((el) => {
       el.addEventListener("click", (e) => {
         e.preventDefault();
-        const planId = el.getAttribute("data-select-plan");
+        const planId = el.getAttribute("data-select-plan") || "pass-30";
+        if (window.openmiTrack) {
+          window.openmiTrack("checkout_click", { plan: planId, currency: currState.currency });
+        }
         if (!currentSession?.access_token) {
-          const next = planId ? `/pay?plan=${encodeURIComponent(planId)}` : "/pay";
+          const next = `/pay?plan=${encodeURIComponent(planId)}`;
           window.location.href = `/login?next=${encodeURIComponent(next)}`;
+          return;
+        }
+        // If backend provides a direct Stripe/Paddle Checkout URL, redirect in one step
+        if (activePass.checkout_url && /^https?:\/\//i.test(activePass.checkout_url)) {
+          window.location.href = activePass.checkout_url;
           return;
         }
         const select = $("plan-select");

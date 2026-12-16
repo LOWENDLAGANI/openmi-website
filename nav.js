@@ -1,20 +1,28 @@
 (function () {
-  const DEFAULT_VERSION = "0.3.24";
-  const DEFAULT_ANDROID_VERSION = "1.4.6";
-  const DEFAULT_DESKTOP_VERSION = "1.0.0";
+  const DEFAULT_VERSION = "0.3.27";
+  const DEFAULT_ANDROID_VERSION = "1.4.7";
+  const DEFAULT_DESKTOP_VERSION = "1.3.3";
+
+  // Auto-load lightweight funnel analytics on every page
+  if (!window.openmiTrack && !document.querySelector('script[src^="/analytics.js"]')) {
+    const s = document.createElement("script");
+    s.src = "/analytics.js";
+    s.defer = true;
+    document.head.appendChild(s);
+  }
 
   const TABS = [
     { label: "Home", href: "/", match: ["/"] },
+    { label: "Try Free", href: "/try", match: ["/try", "/analyze"] },
     { label: "Download", href: "/download", match: ["/download"] },
+    { label: "Pricing", href: "/pay", match: ["/pay", "/pricing"] },
     { label: "Models", href: "/models", match: ["/models"] },
     { label: "Docs", href: "/docs", match: ["/docs"] },
-    { label: "Try", href: "/try", match: ["/try", "/analyze"] },
-    { label: "Passes", href: "/pay", match: ["/pay", "/pricing"] },
     { label: "Dashboard", href: "/dashboard", match: ["/dashboard"] },
-    { label: "BYOK", href: "/provider", match: ["/provider"] },
-    { label: "Receipt", href: "/receipt", match: ["/receipt"] },
+    { label: "Changelog", href: "/changelog", match: ["/changelog"] },
+    { label: "Status", href: "/status", match: ["/status"] },
     { label: "Support", href: "/support", match: ["/support"] },
-    { label: "GitHub", href: "https://github.com/LOWENDLAGANI/Openmi-cli", match: [], external: true }
+    { label: "GitHub", href: "https://github.com/LOWENDLAGANI/Openmi-Android", match: [], external: true }
   ];
 
   const SIDEBAR_GROUPS = [
@@ -22,11 +30,11 @@
       label: "Explore",
       items: [
         { label: "Home", href: "/", match: ["/"] },
+        { label: "Try Now (No Signup)", href: "/try", match: ["/try", "/analyze"] },
         { label: "Download", href: "/download", match: ["/download"] },
+        { label: "Pricing", href: "/pay", match: ["/pay", "/pricing"] },
         { label: "Models", href: "/models", match: ["/models"] },
-        { label: "Docs", href: "/docs", match: ["/docs"] },
-        { label: "Try in Browser", href: "/try", match: ["/try", "/analyze"] },
-        { label: "Passes & Pricing", href: "/pay", match: ["/pay", "/pricing"] }
+        { label: "Docs", href: "/docs", match: ["/docs"] }
       ]
     },
     {
@@ -41,7 +49,10 @@
     {
       label: "Community",
       items: [
-        { label: "GitHub", href: "https://github.com/LOWENDLAGANI/Openmi-cli", match: [], external: true },
+        { label: "Changelog", href: "/changelog", match: ["/changelog"] },
+        { label: "Status", href: "/status", match: ["/status"] },
+        { label: "Send Feedback", href: "mailto:support@openmi.space?subject=Openmi%20Feedback", match: [], external: true },
+        { label: "GitHub", href: "https://github.com/LOWENDLAGANI/Openmi-Android", match: [], external: true },
         { label: "Support", href: "/support", match: ["/support"] }
       ]
     }
@@ -49,15 +60,16 @@
 
   const FOOTER_LINKS = [
     { label: "Download", href: "/download" },
-    { label: "Models", href: "/models" },
+    { label: "Pricing", href: "/pay" },
     { label: "Docs", href: "/docs" },
-    { label: "Passes", href: "/pay" },
-    { label: "Desktop App", href: "/download#desktop" },
+    { label: "Changelog", href: "/changelog" },
+    { label: "Status", href: "/status" },
+    { label: "Feedback", href: "mailto:support@openmi.space?subject=Openmi%20Feedback", external: true },
     { label: "Support", href: "/support" },
     { label: "Privacy", href: "/privacy" },
     { label: "Terms", href: "/terms" },
     { label: "Refund Policy", href: "/refund-policy" },
-    { label: "GitHub", href: "https://github.com/LOWENDLAGANI/Openmi-cli", external: true }
+    { label: "GitHub", href: "https://github.com/LOWENDLAGANI/Openmi-Android", external: true }
   ];
 
   const LOGO_SVG =
@@ -172,10 +184,13 @@
         footer.appendChild(inner);
       }
       inner.innerHTML =
-        `<a href="/" class="brand-link" style="font-size:14px;">` +
-          `<span class="brand-mark" style="width:28px;height:28px;font-size:13px;" aria-hidden="true">${LOGO_SVG}</span>` +
-          `<span>Openmi</span>` +
-        `</a>` +
+        `<div style="display:flex;flex-direction:column;gap:4px;">` +
+          `<a href="/" class="brand-link" style="font-size:14px;">` +
+            `<span class="brand-mark" style="width:28px;height:28px;font-size:13px;" aria-hidden="true">${LOGO_SVG}</span>` +
+            `<span>Openmi — your AI coding agent, on your phone.</span>` +
+          `</a>` +
+          `<span style="font-size:12px;color:#6e6e77;">Built by <a href="https://github.com/LOWENDLAGANI" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;">LOWENDLAGANI</a> &middot; <a href="mailto:support@openmi.space" style="color:inherit;text-decoration:underline;">support@openmi.space</a></span>` +
+        `</div>` +
         `<div class="footer-links">${linksHtml}</div>`;
     });
   }
