@@ -2,12 +2,24 @@
 
 **Completed Security, Access, Data, Threat & Launch Compliance Package**
 - **Audit Date:** 2026-12-11
+- **Last Re-Checked:** 2026-12-16
 - **Source Checklist:** *Aprendio — Five Documents Before You Vibe Code (2026)*
-- **Scope (All 3 Connected Repositories + Shared Openmi Cloud Backend):**
-  1. **Web, Builder, Admin Panel & Edge Functions:** `LOWENDLAGANI/openmi-website` (`www.openmi.space`, `*.openmi.space`, Vercel + Supabase)
-  2. **Android App:** `LOWENDLAGANI/Openmi-Android` (`com.minetallest.openmi`, v1.3.6, Kotlin / Jetpack Compose + embedded PRoot Linux)
-  3. **Desktop & Terminal CLI/TUI:** `LOWENDLAGANI/Openmi-cli` (v0.3.21, Rust `ratatui` TUI + headless CI agent for Windows, Linux, macOS, Termux)
-  4. **Shared Backend:** Openmi Cloud / Supabase (`umjlmqeghfrfpduhkits.supabase.co`), Upstash Redis, Resend, Cloudflare Turnstile, Composio, SociaBuzz
+- **Scope (All 4 Connected Repositories + Shared Openmi Cloud Backend):**
+  1. **Web, Admin Panel & Edge Functions:** `LOWENDLAGANI/openmi-website` (`www.openmi.space`, Vercel + Supabase) — *Note: `/build` web builder and `ads.js` / `guard.js` were completely removed; `vercel.json` security headers (HSTS, CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy) and `privacy.html` accuracy were fixed prior to/on 2026-12-16.*
+  2. **Android App:** `LOWENDLAGANI/Openmi-Android` (`com.minetallest.openmi`, Kotlin / Jetpack Compose + embedded PRoot Linux)
+  3. **Desktop App:** `LOWENDLAGANI/Openmi-Desktop` (Windows Desktop client)
+  4. **Terminal CLI/TUI:** `LOWENDLAGANI/Openmi-cli` (Rust `ratatui` TUI + headless CI agent for Windows, Linux, macOS, Termux)
+  5. **Shared Backend:** Openmi Cloud / Supabase (`umjlmqeghfrfpduhkits.supabase.co`), Upstash Redis, Resend, Cloudflare Turnstile, SociaBuzz
+
+> **2026-12-16 Re-Check Summary (Fixed Items):**
+> - **[FIXED 2026-12-16 — Web]** `ads.js` / `guard.js` third-party ad iframes removed completely; `privacy.html` accurately reflects zero third-party ads.
+> - **[FIXED 2026-12-16 — Web]** `vercel.json` now enforces `Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy` on `www.openmi.space`.
+> - **[FIXED 2026-12-16 — Web]** Web builder (`/build`, `builder-chat`, `builder-publish`, `composio-supabase`) was removed from `openmi-website`.
+> - **[FIXED 2026-12-16 — Web & Backend]** `free_starter_quota` unified to `2,000,000` (2M) across migrations, backend fallbacks, admin panel, and site copy.
+> - **[FIXED 2026-12-16 — Android]** Verified OAuth PKCE S256 + `state`, Android Keystore AES-GCM `securePrefs` + `allowBackup="false"`, `network_security_config.xml` `cleartextTrafficPermitted="false"` (loopback-only exception), `resolveAllowedPath()` + risky `run_command` confirmation, fail-closed APK & Linux rootfs SHA-256 verification, and fail-closed `SOCIABUZZ_WEBHOOK_TOKEN` (`sociabuzz-webhook`). Added server-side `/auth/v1/logout` revocation on sign-out (`OpenmiApi.kt`, `MainViewModel.kt`).
+> - **[FIXED 2026-12-16 — CLI]** Fixed `web_fetch` redirect SSRF bypass + DNS pinning (`web_fetch.rs`), defaulted `UserSettings.auto_approve` to `false` (`PermissionMode::Ask`), made boot auto-update opt-in (`OPENMI_AUTO_UPDATE=1`) with GitHub host pinning (`cmd/update.rs`), enforced Windows owner-only ACLs (`fs_atomic.rs`), guarded `read_file`/`grep` on sensitive paths like `.env` and `.ssh` (`permissions.rs`), and added `/auth/v1/logout` revocation (`cmd/logout.rs`).
+> - **[FIXED 2026-12-16 — Desktop]** Verified OS keyring (`keyring`) token storage, Tauri minisign Ed25519 updater signature verification, strict CSP, and zero persisted plaintext keys. Changed default `permissionMode` to `"ask"` (`appStore.ts`) and added `/auth/v1/logout` revocation (`src-tauri/src/auth.rs`).
+> - Historical audit entries below are preserved for tracking; remaining open items (e.g. CLI Ed25519 release signing, automated Dependabot/audit workflows) remain tracked.
 
 > **Checkbox Standard (per Section 00 of the checklist):**
 > A box is ticked `[x]` **only** when the protection is verifiably built, enforced, and complete across the ecosystem. Partial implementations or controls with known bypasses remain `[ ]` with exact file paths and remediation steps documented.

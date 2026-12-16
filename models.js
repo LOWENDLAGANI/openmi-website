@@ -66,15 +66,13 @@
   }
 
   function getTierKey(m) {
-    if (m.ultra_only) return "ultra";
-    if (m.paid_only) return "paid";
+    if (m.ultra_only || m.paid_only) return "paid";
     return "free";
   }
 
   function getTierMeta(m) {
     const key = getTierKey(m);
-    if (key === "ultra") return { key, label: "Ultra", cls: "is-ultra" };
-    if (key === "paid") return { key, label: "Paid / Ultra", cls: "is-paid" };
+    if (key === "paid") return { key, label: "Pro", cls: "is-paid" };
     return { key, label: "Free", cls: "is-free" };
   }
 
@@ -151,13 +149,11 @@
     const all = state.models;
     const freeCount = all.filter((m) => getTierKey(m) === "free").length;
     const paidCount = all.filter((m) => getTierKey(m) === "paid").length;
-    const ultraCount = all.filter((m) => getTierKey(m) === "ultra").length;
     const visionCount = all.filter((m) => m.supports_vision === true).length;
 
     $("stat-total").textContent = String(all.length);
     $("stat-free").textContent = String(freeCount);
     $("stat-paid").textContent = String(paidCount);
-    $("stat-ultra").textContent = String(ultraCount);
     $("stat-vision").textContent = String(visionCount);
   }
 

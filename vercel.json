@@ -1,6 +1,10 @@
 {
   "buildCommand": "node scripts/assemble-dist.mjs",
   "outputDirectory": "dist",
+  "redirects": [
+    { "source": "/waitlist", "destination": "/download#desktop", "permanent": true },
+    { "source": "/waitlist.html", "destination": "/download#desktop", "permanent": true }
+  ],
   "rewrites": [
     { "source": "/try", "destination": "/try.html" },
     { "source": "/analyze", "destination": "/try.html" },
@@ -17,7 +21,6 @@
     { "source": "/terms", "destination": "/terms.html" },
     { "source": "/refund-policy", "destination": "/refund-policy.html" },
     { "source": "/support", "destination": "/support.html" },
-    { "source": "/waitlist", "destination": "/waitlist.html" },
     { "source": "/docs", "destination": "/docs.html" },
     { "source": "/models", "destination": "/models.html" },
     { "source": "/changelog", "destination": "/changelog.html" },

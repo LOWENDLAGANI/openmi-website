@@ -3,6 +3,14 @@
   const DEFAULT_ANDROID_VERSION = "1.4.7";
   const DEFAULT_DESKTOP_VERSION = "1.3.3";
 
+  // Single shared source of truth for starter token copy across website scripts & HTML
+  const OPENMI_CONFIG = Object.freeze({
+    STARTER_TOKENS: 2_000_000,
+    STARTER_TOKENS_LABEL: "2M",
+    STARTER_TOKENS_FULL: "2,000,000",
+  });
+  window.OPENMI_CONFIG = OPENMI_CONFIG;
+
   // Auto-load lightweight funnel analytics on every page
   if (!window.openmiTrack && !document.querySelector('script[src^="/analytics.js"]')) {
     const s = document.createElement("script");
@@ -22,7 +30,7 @@
     { label: "Changelog", href: "/changelog", match: ["/changelog"] },
     { label: "Status", href: "/status", match: ["/status"] },
     { label: "Support", href: "/support", match: ["/support"] },
-    { label: "GitHub", href: "https://github.com/LOWENDLAGANI/Openmi-Android", match: [], external: true }
+    { label: "GitHub", href: "https://github.com/LOWENDLAGANI", match: [], external: true }
   ];
 
   const SIDEBAR_GROUPS = [
@@ -52,7 +60,7 @@
         { label: "Changelog", href: "/changelog", match: ["/changelog"] },
         { label: "Status", href: "/status", match: ["/status"] },
         { label: "Send Feedback", href: "mailto:support@openmi.space?subject=Openmi%20Feedback", match: [], external: true },
-        { label: "GitHub", href: "https://github.com/LOWENDLAGANI/Openmi-Android", match: [], external: true },
+        { label: "GitHub", href: "https://github.com/LOWENDLAGANI", match: [], external: true },
         { label: "Support", href: "/support", match: ["/support"] }
       ]
     }
@@ -69,7 +77,7 @@
     { label: "Privacy", href: "/privacy" },
     { label: "Terms", href: "/terms" },
     { label: "Refund Policy", href: "/refund-policy" },
-    { label: "GitHub", href: "https://github.com/LOWENDLAGANI/Openmi-Android", external: true }
+    { label: "GitHub", href: "https://github.com/LOWENDLAGANI", external: true }
   ];
 
   const LOGO_SVG =
@@ -273,6 +281,12 @@
     }
 
     mount.innerHTML = topbarHtml + sidebarHtml;
+    document.querySelectorAll("[data-openmi-starter-tokens]").forEach((el) => {
+      el.textContent = OPENMI_CONFIG.STARTER_TOKENS_LABEL;
+    });
+    document.querySelectorAll("[data-openmi-starter-tokens-full]").forEach((el) => {
+      el.textContent = OPENMI_CONFIG.STARTER_TOKENS_FULL;
+    });
     renderUnifiedFooters(initialLabel);
     injectExtraVersionBadges(initialLabel);
     syncVersionFromConfig();

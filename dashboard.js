@@ -139,13 +139,16 @@ function formatTokens(n) {
 
 function renderCredits(c) {
   currentCredits = c;
-  const isUltra = Boolean(c.is_ultra);
-  const isPaid = Boolean(c.is_paid);
+  const isPaid = Boolean(c.is_paid || c.is_ultra);
   const wallet = Number(c.wallet_credit ?? 0);
   const hasPaid = Boolean(c.has_paid);
-  const starterQuota = Number(c.free_starter_quota ?? 1_000_000);
+  const defaultStarter = window.OPENMI_CONFIG?.STARTER_TOKENS ?? 2_000_000;
+  const starterQuota = Number(c.free_starter_quota ?? defaultStarter);
+  const starterLabel = starterQuota >= 1_000_000
+    ? `${+(starterQuota / 1_000_000).toFixed(1)}M`
+    : starterQuota.toLocaleString();
   const quotaUsed = Number(c.daily_quota_used ?? 0);
-  const quotaLimit = Number(c.daily_quota_limit ?? (isUltra ? 200_000_000 : isPaid ? 50_000_000 : 0));
+  const quotaLimit = Number(c.daily_quota_limit ?? (isPaid ? 50_000_000 : 0));
   const passRemaining = Number(c.pass_quota_remaining ?? Math.max(0, quotaLimit - quotaUsed));
   const passTotal = Number(c.pass_quota_total ?? quotaLimit);
   const quotaWallet = Number(c.quota_wallet ?? 0);
@@ -154,8 +157,8 @@ function renderCredits(c) {
   renderServiceStatus(c.ai_enabled !== false);
 
   // Tier badges & CTA
-  const tierText = isUltra ? "ULTRA" : isPaid ? "PAID" : (hasPaid && quotaWallet > 0) ? "QUOTA" : "FREE";
-  const tierClass = isUltra ? "badge badge-ultra" : isPaid || (hasPaid && quotaWallet > 0) ? "badge badge-paid" : "badge badge-free";
+  const tierText = isPaid ? "PRO" : (hasPaid && quotaWallet > 0) ? "QUOTA" : "STARTER";
+  const tierClass = isPaid || (hasPaid && quotaWallet > 0) ? "badge badge-paid" : "badge badge-free";
   if ($("sidebar-tier")) {
     $("sidebar-tier").textContent = tierText;
     $("sidebar-tier").className = tierClass;
@@ -165,7 +168,7 @@ function renderCredits(c) {
     $("metric-tier-badge").className = tierClass;
   }
   if ($("btn-upgrade-cta")) {
-    $("btn-upgrade-cta").textContent = isPaid ? "Extend Pass" : "Top Up / Upgrade";
+    $("btn-upgrade-cta").textContent = isPaid ? "Extend Pro" : "Upgrade to Pro";
   }
 
   const starterPct = Math.max(0, Math.min(100, Math.round((Math.max(0, quotaWallet) / Math.max(1, starterQuota)) * 100)));
@@ -174,9 +177,9 @@ function renderCredits(c) {
     : 0;
   const totalAvailableTokens = Math.max(0, (isPaid ? passRemaining : 0) + quotaWallet);
 
-  const activeUntil = isUltra && c.ultra_until ? c.ultra_until : c.paid_until;
+  const activeUntil = c.ultra_until || c.paid_until;
   const paidNote = isPaid && activeUntil
-    ? `${isUltra ? "Ultra" : "Pass"} until ${fmtDate(activeUntil)}`
+    ? `Pro until ${fmtDate(activeUntil)}`
     : hasPaid && quotaWallet > 0
       ? `Quota · ${formatTokens(quotaWallet)}`
       : quotaWallet > 0
@@ -196,7 +199,7 @@ function renderCredits(c) {
       passRemaining === 0
         ? quotaWallet > 0
           ? "Pass bundle used · drawing from Quota wallet"
-          : "Pass bundle exhausted · renew or top up"
+          : "Pass bundle exhausted · renew or upgrade"
         : `${passPct}% of pass bundle remaining`;
   } else if (!hasPaid) {
     const rem = Math.max(0, quotaWallet);
@@ -207,7 +210,7 @@ function renderCredits(c) {
     $("metric-token-sub").textContent =
       rem === 0
         ? "One-time free starter finished"
-        : `${starterPct}% of 1M starter left (no daily reset)`;
+        : `${starterPct}% of ${starterLabel} starter left (no daily reset)`;
   } else {
     const hasBalance = quotaWallet > 0 && debtUnits === 0;
     const paygPct = hasBalance ? 100 : 0;
@@ -217,42 +220,41 @@ function renderCredits(c) {
     tokBar.className = `progress-fill${!hasBalance ? " is-danger" : ""}`;
     $("metric-token-sub").textContent =
       debtUnits > 0
-        ? "Overage balance pending · top up to settle"
+        ? "Overage balance pending · settle via Pricing"
         : hasBalance
           ? "Never-expiring Quota balance active"
-          : "No quota left · top up or grab a pass";
+          : "No quota left · upgrade to Pro";
   }
 
   // Card 2: Plan & Expiry (distinct from token count)
   if (isPaid && activeUntil) {
-    $("metric-quota-wallet").textContent = isUltra ? "Ultra Pass" : "Paid Pass";
+    $("metric-quota-wallet").textContent = "Pro Pass";
     $("metric-token-pct").textContent = "Active";
     $("metric-reset-countdown").textContent = `Valid until ${fmtDate(activeUntil)}`;
   } else if (debtUnits > 0) {
     $("metric-quota-wallet").textContent = "Overdue";
     $("metric-token-pct").textContent = "Action needed";
-    $("metric-reset-countdown").textContent = "Top up or buy a pass to settle overage";
+    $("metric-reset-countdown").textContent = "Upgrade or settle overage on Pricing";
   } else if (hasPaid && quotaWallet > 0) {
     $("metric-quota-wallet").textContent = "Pay-As-You-Go";
     $("metric-token-pct").textContent = "No expiry";
     $("metric-reset-countdown").textContent = "All models unlocked · never expires";
   } else {
-    $("metric-quota-wallet").textContent = "Free Starter";
+    $("metric-quota-wallet").textContent = "Starter";
     $("metric-token-pct").textContent = quotaWallet > 0 ? "Active" : "Empty";
-    $("metric-reset-countdown").textContent = "Free models only · BYOK always unlimited";
+    $("metric-reset-countdown").textContent = "Free models only · BYOK uses 0 Openmi tokens";
   }
 
   // Card 3: Rewards
   $("metric-max-steps").textContent = `${wallet} ${wallet === 1 ? "Reward" : "Rewards"}`;
   $("metric-wallet-line").textContent =
     wallet >= 15
-      ? "Ready to convert into a Paid Pass below"
+      ? "Ready to convert into a Pro Pass below"
       : "Earn via promo codes or convert to pass days";
 
   // Rewards -> Pass conversion panel
   const cost15 = Number(c.pass_15_coin_cost ?? 15);
   const cost30 = Number(c.pass_30_coin_cost ?? 29);
-  const costUltra = Number(c.ultra_30_coin_cost ?? 89);
   const walletBadge = $("convert-wallet-badge");
   if (walletBadge) walletBadge.textContent = `${wallet} ${wallet === 1 ? "Reward" : "Rewards"}`;
 
@@ -275,7 +277,6 @@ function renderCredits(c) {
   };
   updateConvertCard("15", cost15);
   updateConvertCard("30", cost30);
-  updateConvertCard("ultra", costUltra);
 
   // Reveal dashboard now that real data is populated
   $("dashboard-skeleton")?.classList.add("hidden");
@@ -289,8 +290,7 @@ function renderModels() {
   const tbody = $("models-tbody");
   if (!tbody) return;
   const q = ($("model-search")?.value || "").trim().toLowerCase();
-  const isUltra = Boolean(currentCredits?.is_ultra);
-  const isPaid = isUltra || Boolean(currentCredits?.is_paid) || (Boolean(currentCredits?.has_paid) && Number(currentCredits?.quota_wallet ?? 0) > 0);
+  const isPaid = Boolean(currentCredits?.is_ultra) || Boolean(currentCredits?.is_paid) || (Boolean(currentCredits?.has_paid) && Number(currentCredits?.quota_wallet ?? 0) > 0);
   const aiOnline = currentCredits ? currentCredits.ai_enabled !== false : true;
   const activeModel = null;
 
@@ -314,10 +314,8 @@ function renderModels() {
         availHtml = `<span class="badge badge-danger">Service Paused</span>`;
       } else if (activeModel && activeModel === m.id) {
         availHtml = `<span class="badge badge-paid">Active Pass</span>`;
-      } else if (m.ultra_only && !isUltra) {
-        availHtml = `<span class="badge badge-ultra">Ultra Only</span> <a href="/pay" class="link-btn" style="margin-left:6px;">Upgrade</a>`;
-      } else if (m.paid_only && !isPaid) {
-        availHtml = `<span class="badge badge-warn">Paid Only</span> <a href="/pay" class="link-btn" style="margin-left:6px;">Unlock</a>`;
+      } else if ((m.paid_only || m.ultra_only) && !isPaid) {
+        availHtml = `<span class="badge badge-warn">Pro Only</span> <a href="/pay" class="link-btn" style="margin-left:6px;">Unlock</a>`;
       } else {
         availHtml = `<span class="badge badge-paid">Available</span>`;
       }

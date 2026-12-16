@@ -386,15 +386,18 @@
         <p style="margin:0 0 12px;font-size:13.5px;color:var(--ink-secondary);line-height:1.55;">
           Openmi supports <strong>OpenAI</strong>, <strong>Anthropic</strong>, <strong>Google Gemini</strong>, <strong>OpenRouter</strong>, <strong>Groq</strong>, <strong>DeepSeek</strong>, and <strong>Ollama / custom OpenAI-compatible</strong> endpoints.
         </p>
+        <p style="margin:0 0 8px;font-size:13px;color:var(--ink-secondary);background:var(--surface-subtle);border:1px solid var(--border-strong);border-radius:10px;padding:10px 12px;">
+          <strong style="color:var(--ink);">Local CLI key (never uploaded):</strong> You do not need to upload API keys to Openmi's cloud. Set <code>OPENAI_API_KEY</code>, <code>ANTHROPIC_API_KEY</code>, <code>GEMINI_API_KEY</code>, or configure <code>~/.openmi/config.toml</code> locally. <a href="/docs#byok" style="color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:2px;">Read local BYOK docs &rarr;</a>
+        </p>
         <p style="margin:0;font-size:13px;color:var(--ink-secondary);background:var(--surface-subtle);border:1px solid var(--border-strong);border-radius:10px;padding:10px 12px;">
-          <strong style="color:var(--ink);">Local-first CLI users:</strong> You do not need to upload API keys to Openmi's cloud. Set <code>OPENAI_API_KEY</code>, <code>ANTHROPIC_API_KEY</code>, <code>GEMINI_API_KEY</code>, or configure <code>~/.openmi/config.toml</code> locally. <a href="/docs#byok" style="color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:2px;">Read local BYOK docs &rarr;</a>
+          <strong style="color:var(--ink);">Saved in Openmi account (encrypted):</strong> Keys added below are stored encrypted with AES-256-GCM in your Openmi account so they sync across Web, Android, Desktop, and CLI.
         </p>
       </section>
 
       <section id="signed-out-section" class="signed-out-card hidden">
         <div>
-          <h2>Sign in to sync encrypted keys across Web &amp; Android</h2>
-          <p>Optional cloud sync: keys are encrypted with AES-256-GCM and available in <code>/model</code>.</p>
+          <h2>Sign in to manage keys saved in your Openmi account</h2>
+          <p>Saved in Openmi account (encrypted with AES-256-GCM) and available in <code>/model</code>.</p>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
           <a href="/login?next=/provider" class="btn btn-primary">Sign in to Console</a>

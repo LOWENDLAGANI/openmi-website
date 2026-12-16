@@ -4,7 +4,7 @@
 import type { SupabaseClient, User } from "https://esm.sh/@supabase/supabase-js@2";
 
 export const EMAIL_VERIFY_CUTOFF_MS = Date.parse("2026-12-02T00:00:00Z");
-const DEFAULT_FREE_STARTER_QUOTA = 1_000_000;
+const DEFAULT_FREE_STARTER_QUOTA = 2_000_000;
 
 export type AuthCheckResult =
   | { ok: true; user: User; userId: string }

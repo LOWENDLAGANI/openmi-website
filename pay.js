@@ -125,22 +125,23 @@ function renderPlans(plans, paymentLink, paused) {
     ? `<button type="button" class="btn btn-secondary plan-cta" disabled>Checkout Temporarily Paused</button>`
     : `<a href="${escapeHtml(safePaymentLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-featured plan-cta" data-select-plan="${escapeHtml(activePass.id)}">Upgrade to Pro &mdash; ${escapeHtml(passPrice.text)}</a>`;
 
+  const starterLabel = window.OPENMI_CONFIG?.STARTER_TOKENS_LABEL || "2M";
   const freeCard = `
     <article class="plan-card">
       <div class="plan-head">
-        <h2 class="plan-title">Free</h2>
+        <h2 class="plan-title">Starter</h2>
       </div>
       <div class="plan-price-block">
         <div class="plan-price-row">
           <span class="plan-price">${escapeHtml(freePriceText)}</span>
-          <span class="plan-period">/ no card</span>
+          <span class="plan-period">/ starter trial</span>
         </div>
       </div>
       <a href="/try" class="btn btn-secondary plan-cta">Try now, no signup</a>
       ${renderFeatureList([
-        "2M starter tokens, no card required",
+        `${escapeHtml(starterLabel)} starter tokens, no card required`,
         "Free coding models included",
-        "Unlimited BYOK with your own API keys",
+        "Use your own API key at no Openmi token cost",
         "Android app, Windows Desktop &amp; Terminal CLI",
       ])}
     </article>
@@ -596,11 +597,11 @@ async function loadPayments() {
     const quotaWallet = Number(c.quota_wallet ?? 0);
     const passRemaining = Number(c.pass_quota_remaining ?? 0);
     const hasPaid = Boolean(c.has_paid);
-    const starterQuota = Number(c.free_starter_quota ?? 1_000_000);
+    const starterQuota = Number(c.free_starter_quota ?? window.OPENMI_CONFIG?.STARTER_TOKENS ?? 2_000_000);
     const tierEl = $("stat-tier");
     if (tierEl) {
-      tierEl.textContent = isUltra ? "ULTRA" : isPaid ? "PAID" : (hasPaid && quotaWallet > 0) ? "QUOTA" : "FREE";
-      tierEl.className = `tier-badge ${isPaid || (hasPaid && quotaWallet > 0) ? "is-paid" : "is-free"}`;
+      tierEl.textContent = (isUltra || isPaid) ? "PRO" : (hasPaid && quotaWallet > 0) ? "QUOTA" : "STARTER";
+      tierEl.className = `tier-badge ${isUltra || isPaid || (hasPaid && quotaWallet > 0) ? "is-paid" : "is-free"}`;
     }
 
     const paidPill = $("stat-paid-until");
@@ -831,7 +832,7 @@ async function hydrateModelWeightsTable() {
         const mult = Number(m.token_multiplier ?? 1);
         const ctxNum = Number(m.context_window) || 128000;
         const ctxLabel = ctxNum >= 1000 ? `${Math.round(ctxNum / 1000)}k` : String(ctxNum);
-        const tierLabel = m.ultra_only ? "Ultra" : m.paid_only ? "Paid / Ultra" : "Free / Paid";
+        const tierLabel = (m.ultra_only || m.paid_only) ? "Pro" : "Starter / Pro";
         return `
           <tr>
             <td><strong>${escapeHtml(name)}</strong> <span class="muted mono">${escapeHtml(m.id)}</span></td>

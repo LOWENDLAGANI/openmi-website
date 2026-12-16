@@ -2,10 +2,11 @@
 
 Thank you for contributing to `LOWENDLAGANI/openmi-website`!
 
-Openmi is a single open-source project (GPL-3.0) split across three repositories:
+Openmi is a single project split across four repositories:
 - **Web & Admin (this repo):** [LOWENDLAGANI/openmi-website](https://github.com/LOWENDLAGANI/openmi-website)
-- **Desktop & Terminal CLI:** [LOWENDLAGANI/Openmi-cli](https://github.com/LOWENDLAGANI/Openmi-cli)
 - **Android App:** [LOWENDLAGANI/Openmi-Android](https://github.com/LOWENDLAGANI/Openmi-Android)
+- **Desktop App:** [LOWENDLAGANI/Openmi-Desktop](https://github.com/LOWENDLAGANI/Openmi-Desktop)
+- **Terminal CLI:** [LOWENDLAGANI/Openmi-cli](https://github.com/LOWENDLAGANI/Openmi-cli)
 
 ## Local Development
 

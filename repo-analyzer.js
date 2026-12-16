@@ -274,10 +274,11 @@ function initRepoAnalyzer() {
 
     const locked = isRunning || isExhausted();
     if (sendBtn) sendBtn.disabled = locked;
+    const starterLabel = window.OPENMI_CONFIG?.STARTER_TOKENS_LABEL || "2M";
     if (promptInput) {
       promptInput.disabled = isExhausted();
       promptInput.placeholder = isExhausted()
-        ? `Resets in ${formatResetCountdown(state.reset_at)} · Install Openmi for 1M free tokens`
+        ? `Resets in ${formatResetCountdown(state.reset_at)} · Install Openmi for ${starterLabel} free starter tokens`
         : "Ask anything...";
     }
     chips.forEach((btn) => {
@@ -327,11 +328,12 @@ function initRepoAnalyzer() {
 
   function appendConvertBanner(reason) {
     if (!transcriptEl || transcriptEl.querySelector(".analyzer-convert-card")) return;
+    const starterLabel = window.OPENMI_CONFIG?.STARTER_TOKENS_LABEL || "2M";
     const card = document.createElement("div");
     card.className = "analyzer-convert-card";
     const headline =
       reason === "token_limit_reached"
-        ? "1M free web analysis tokens used."
+        ? "1M free web demo tokens used."
         : "3/3 free web chats complete.";
     card.innerHTML = `
       <div class="analyzer-convert-head">
@@ -340,11 +342,11 @@ function initRepoAnalyzer() {
       </div>
       <p class="chat-convert-text">
         Want Openmi to edit files, run tests, and roll back with exact-byte <code>/diff</code> &amp; <code>/undo</code> on your local repo?
-        Includes <strong>1M free starter tokens</strong> or bring your own API key (BYOK).
+        Includes <strong>${escapeHtml(starterLabel)} free starter tokens</strong> or bring your own API key (BYOK).
       </p>
       <div class="analyzer-convert-actions">
         <a href="/download" class="btn btn-primary btn-sm">Install Openmi</a>
-        <a href="/dashboard" class="btn btn-secondary btn-sm">Claim 1M Free Tokens</a>
+        <a href="/dashboard" class="btn btn-secondary btn-sm">Claim ${escapeHtml(starterLabel)} Free Tokens</a>
       </div>
     `;
     transcriptEl.appendChild(card);
@@ -603,7 +605,29 @@ function initRepoAnalyzer() {
                 foot.className = "chat-turn-meta";
                 const turnTok = Number(evt.turn_tokens) || 0;
                 const remP = Math.max(0, MAX_PROMPTS - state.prompts_used);
-                foot.innerHTML = `<span>${remP} free chat${remP === 1 ? "" : "s"} left · ${formatTokens(turnTok)} tokens</span><span><a href="/download">Install Openmi for 1M free tokens</a></span>`;
+                const starterLabel = window.OPENMI_CONFIG?.STARTER_TOKENS_LABEL || "2M";
+                const shareBtn = document.createElement("button");
+                shareBtn.type = "button";
+                shareBtn.className = "btn btn-secondary btn-sm";
+                shareBtn.style.cssText = "padding:2px 8px;font-size:11px;margin-left:8px;";
+                shareBtn.textContent = "Share";
+                shareBtn.addEventListener("click", async () => {
+                  try {
+                    const u = new URL(window.location.href);
+                    u.search = "";
+                    const rv = (repoInput?.value || "").trim();
+                    if (rv) u.searchParams.set("repo", rv);
+                    if (promptVal) u.searchParams.set("q", promptVal.slice(0, 300));
+                    await navigator.clipboard.writeText(u.toString());
+                    shareBtn.textContent = "Link copied!";
+                    setTimeout(() => { shareBtn.textContent = "Share"; }, 2000);
+                  } catch (_) {
+                    shareBtn.textContent = "Copy failed";
+                    setTimeout(() => { shareBtn.textContent = "Share"; }, 2000);
+                  }
+                });
+                foot.innerHTML = `<span>${remP} free chat${remP === 1 ? "" : "s"} left · ${formatTokens(turnTok)} tokens</span><span><a href="/download">Install Openmi for ${escapeHtml(starterLabel)} free starter tokens</a></span>`;
+                foot.querySelector("span:last-child")?.appendChild(shareBtn);
                 botBubble.appendChild(foot);
               }
 
@@ -676,6 +700,15 @@ function initRepoAnalyzer() {
       }
     });
   });
+
+  // Prefill from shared /try?repo=...&q=... links
+  try {
+    const sp = new URLSearchParams(window.location.search);
+    const sharedRepo = sp.get("repo");
+    const sharedQ = sp.get("q");
+    if (sharedRepo && repoInput) repoInput.value = sharedRepo.slice(0, 300);
+    if (sharedQ && promptInput) promptInput.value = sharedQ.slice(0, 1000);
+  } catch (_) {}
 
   updateQuotaUI();
   syncServerQuota();

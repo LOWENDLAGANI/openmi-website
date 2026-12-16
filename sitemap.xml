@@ -56,9 +56,19 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://www.openmi.space/waitlist</loc>
-    <changefreq>monthly</changefreq>
+    <loc>https://www.openmi.space/docs</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.openmi.space/changelog</loc>
+    <changefreq>weekly</changefreq>
     <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://www.openmi.space/status</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.5</priority>
   </url>
   <url>
     <loc>https://www.openmi.space/support</loc>

@@ -163,7 +163,7 @@
             <div class="docs-code-block">
               <div class="docs-code-head">
                 <span>bash</span>
-                <button type="button" class="copy-btn" data-copy="npm install -g @minetallestmc/openmi&#10;&#10;# Option A: Use your own API key locally (no account required)&#10;export OPENAI_API_KEY=&quot;sk-...&quot;&#10;openmi&#10;&#10;# Option B: Sign in to Openmi Cloud for 1M free starter tokens&#10;openmi login&#10;openmi" aria-label="Copy quickstart commands">
+                <button type="button" class="copy-btn" data-copy="npm install -g @minetallestmc/openmi&#10;&#10;# Option A: Use your own API key locally (no account required)&#10;export OPENAI_API_KEY=&quot;sk-...&quot;&#10;openmi&#10;&#10;# Option B: Sign in to Openmi Cloud for 2M free starter tokens&#10;openmi login&#10;openmi" aria-label="Copy quickstart commands">
                   <span data-copy-label>Copy</span>
                 </button>
               </div>
@@ -173,7 +173,7 @@
 export OPENAI_API_KEY="sk-..."
 openmi
 
-# Option B: Sign in to Openmi Cloud for 1M free starter tokens
+# Option B: Sign in to Openmi Cloud for 2M free starter tokens
 openmi login
 openmi</pre>
             </div>
@@ -246,9 +246,12 @@ env = { GITHUB_PERSONAL_ACCESS_TOKEN = "${GITHUB_TOKEN}" }</pre>
           </section>
 
           <section class="docs-section" id="byok">
-            <h2>6. Local-First BYOK Configuration</h2>
+            <h2>6. BYOK Configuration</h2>
             <p>
-              You never need an Openmi Cloud account to use Openmi CLI. Set a provider environment variable or configure <code>~/.openmi/config.toml</code> locally — your API keys stay on your machine and are never uploaded to Openmi's servers.
+              <strong>Local CLI key (never uploaded):</strong> You never need an Openmi Cloud account to use Openmi CLI. Set a provider environment variable or configure <code>~/.openmi/config.toml</code> locally — your API keys stay on your machine and are never uploaded to Openmi's servers.
+            </p>
+            <p>
+              <strong>Saved in Openmi account (encrypted):</strong> If you want your keys synced across Android, Desktop, and Web, configure them on <a href="/provider">Providers (BYOK)</a> — keys are encrypted with AES-256-GCM at rest.
             </p>
             <div class="docs-code-block">
               <div class="docs-code-head">

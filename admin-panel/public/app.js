@@ -132,7 +132,15 @@ function renderSettings(s) {
 
   $("llm-base-url").value = s.llm_base_url || "";
   $("llm-default-model").value = s.llm_default_model || "";
-  $("free-starter-quota").value = s.free_starter_quota ?? 1000000;
+  const starterQuota = s.free_starter_quota ?? 2000000;
+  $("free-starter-quota").value = starterQuota;
+  const freePlanOpt = document.querySelector('#new-user-plan option[value="free"]');
+  if (freePlanOpt) {
+    const label = starterQuota >= 1_000_000
+      ? `${+(starterQuota / 1_000_000).toFixed(1)}M`
+      : starterQuota.toLocaleString();
+    freePlanOpt.textContent = `free (${label} starter)`;
+  }
   $("pass-15-quota").value = s.pass_15_quota ?? 25000000;
   $("pass-30-quota").value = s.pass_30_quota ?? 50000000;
   $("ultra-30-quota").value = s.ultra_30_quota ?? 200000000;
