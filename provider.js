@@ -5,24 +5,24 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5VfWWlMRio4X-dCfq8IZnw_oYPbh6db
 const PROVIDERS_ENDPOINT = `${SUPABASE_URL}/functions/v1/providers`;
 
 const PRESETS = {
-  gemini: { label: "Google Gemini", base_url: "https://generativelanguage.googleapis.com/v1beta/openai", exampleModel: "gemini-2.5-flash" },
-  groq: { label: "Groq", base_url: "https://api.groq.com/openai/v1", exampleModel: "llama-3.3-70b-versatile" },
+  gemini: { label: "Google Gemini", base_url: "https://generativelanguage.googleapis.com/v1beta/openai", exampleModel: "gemini-3.8-flash" },
+  groq: { label: "Groq", base_url: "https://api.groq.com/openai/v1", exampleModel: "openai/gpt-oss-120b" },
   openrouter: { label: "OpenRouter", base_url: "https://openrouter.ai/api/v1", exampleModel: "openrouter/free" },
   mistral: { label: "Mistral", base_url: "https://api.mistral.ai/v1", exampleModel: "mistral-small-latest" },
   cerebras: { label: "Cerebras", base_url: "https://api.cerebras.ai/v1", exampleModel: "llama-3.3-70b" },
-  sambanova: { label: "SambaNova", base_url: "https://api.sambanova.ai/v1", exampleModel: "Meta-Llama-3.3-70B-Instruct" },
+  sambanova: { label: "SambaNova", base_url: "https://api.sambanova.ai/v1", exampleModel: "gpt-oss-120b" },
   openai: { label: "OpenAI", base_url: "https://api.openai.com/v1", exampleModel: "gpt-4o" },
   deepseek: { label: "DeepSeek", base_url: "https://api.deepseek.com/v1", exampleModel: "deepseek-chat" },
   custom: { label: "Custom Provider", base_url: "", exampleModel: "model-id" },
 };
 
 const DEFAULT_FREE_API_PRESETS = [
-  { id: "gemini", label: "Google Gemini", base_url: "https://generativelanguage.googleapis.com/v1beta/openai", default_model: "gemini-2.5-flash", context_window: 1000000, key_url: "https://aistudio.google.com/apikey", hint: "Free tier via Google AI Studio (1M context)" },
-  { id: "groq", label: "Groq", base_url: "https://api.groq.com/openai/v1", default_model: "llama-3.3-70b-versatile", context_window: 32768, key_url: "https://console.groq.com/keys", hint: "Ultra-fast free tier (Llama 3.3 70B)" },
+  { id: "gemini", label: "Google Gemini", base_url: "https://generativelanguage.googleapis.com/v1beta/openai", default_model: "gemini-3.8-flash", context_window: 1000000, key_url: "https://aistudio.google.com/apikey", hint: "Free tier via Google AI Studio (1M context)" },
+  { id: "groq", label: "Groq", base_url: "https://api.groq.com/openai/v1", default_model: "openai/gpt-oss-120b", context_window: 32768, key_url: "https://console.groq.com/keys", hint: "Ultra-fast free tier (GPT-OSS 120B)" },
   { id: "openrouter", label: "OpenRouter", base_url: "https://openrouter.ai/api/v1", default_model: "openrouter/free", context_window: 128000, key_url: "https://openrouter.ai/keys", hint: "Free community models router" },
   { id: "mistral", label: "Mistral", base_url: "https://api.mistral.ai/v1", default_model: "mistral-small-latest", context_window: 32768, key_url: "https://console.mistral.ai/api-keys", hint: "Free La Plateforme experiment tier" },
   { id: "cerebras", label: "Cerebras", base_url: "https://api.cerebras.ai/v1", default_model: "llama-3.3-70b", context_window: 65536, key_url: "https://cloud.cerebras.ai", hint: "High-speed free inference tier" },
-  { id: "sambanova", label: "SambaNova", base_url: "https://api.sambanova.ai/v1", default_model: "Meta-Llama-3.3-70B-Instruct", context_window: 16384, key_url: "https://cloud.sambanova.ai/apis", hint: "Free developer tier (Llama 3.3 70B)" },
+  { id: "sambanova", label: "SambaNova", base_url: "https://api.sambanova.ai/v1", default_model: "gpt-oss-120b", context_window: 16384, key_url: "https://cloud.sambanova.ai/apis", hint: "Free developer tier (GPT-OSS 120B)" },
 ];
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
