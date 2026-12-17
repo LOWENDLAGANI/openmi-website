@@ -1,15 +1,20 @@
 // Lightweight Upstash Redis REST helper for Admin Panel Vercel API routes.
-// Uses UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN when configured; fails open if unset.
+// Uses UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN when configured.
 
 const REDIS_TIMEOUT_MS = 2500;
 const ADMIN_MAX_FAILURES = 5;
 const ADMIN_LOCKOUT_SECS = 900; // 15 minutes
 
-function getUpstashConfig() {
+function getUpstashSettings() {
   const url = String(process.env.UPSTASH_REDIS_REST_URL || "").trim().replace(/\/+$/, "");
   const token = String(process.env.UPSTASH_REDIS_REST_TOKEN || "").trim();
-  if (!url || !token) return null;
+  if (!url && !token) return null;
   return { url, token };
+}
+
+function getUpstashConfig() {
+  const cfg = getUpstashSettings();
+  return cfg?.url && cfg.token ? cfg : null;
 }
 
 export function getRequestIp(req) {
@@ -32,9 +37,9 @@ export function getRequestIp(req) {
 
 async function redisCommand(command) {
   const cfg = getUpstashConfig();
-  if (!cfg) {
+  if (!cfg?.url || !cfg.token) {
     console.warn("[admin:_upstash] UPSTASH_REDIS_REST_URL/TOKEN not configured; lockout and session revocation degraded.");
-    return null;
+    return undefined;
   }
   try {
     const resp = await fetch(cfg.url, {
@@ -48,40 +53,57 @@ async function redisCommand(command) {
     });
     if (!resp.ok) {
       console.error("[admin:_upstash] Upstash HTTP", resp.status);
-      return null;
+      return undefined;
     }
     const json = await resp.json();
-    if (json?.error) {
+    if (json && Object.hasOwn(json, "error")) {
       console.error("[admin:_upstash] Upstash error:", json.error);
-      return null;
+      return undefined;
     }
-    return json?.result ?? null;
+    return json?.result;
   } catch (err) {
     console.error("[admin:_upstash] Upstash request failed:", err);
-    return null;
+    return undefined;
   }
 }
 
-export async function checkAdminLoginLockout(ip) {
-  if (!ip || ip === "unknown" || !getUpstashConfig()) return { locked: false, retryAfterSecs: 0 };
-  const ttl = await redisCommand(["TTL", `openmi:admin:lock:${ip}`]);
-  if (typeof ttl === "number" && ttl > 0) {
-    return { locked: true, retryAfterSecs: ttl };
-  }
-  return { locked: false, retryAfterSecs: 0 };
-}
+// Reserve an attempt before checking credentials. The lock check and write must
+// be atomic so concurrent requests cannot all pass the same lock check.
+const RESERVE_ADMIN_LOGIN_ATTEMPT = `
+local lockTtl = redis.call("TTL", KEYS[1])
+if lockTtl >= 0 then
+  return math.max(1, lockTtl)
+end
+if lockTtl ~= -2 then
+  return redis.error_reply("Admin login lock has no expiry")
+end
 
-export async function recordAdminLoginFailure(ip) {
-  if (!ip || ip === "unknown" || !getUpstashConfig()) return;
-  const failKey = `openmi:admin:fail:${ip}`;
-  const count = await redisCommand(["INCR", failKey]);
-  if (count === 1) {
-    await redisCommand(["EXPIRE", failKey, ADMIN_LOCKOUT_SECS]);
+local count = tonumber(redis.call("GET", KEYS[2]) or "0")
+if count + 1 >= tonumber(ARGV[1]) then
+  redis.call("SET", KEYS[1], "1", "EX", ARGV[2])
+  redis.call("DEL", KEYS[2])
+elseif count == 0 or redis.call("TTL", KEYS[2]) == -1 then
+  redis.call("SET", KEYS[2], count + 1, "EX", ARGV[2])
+else
+  redis.call("INCR", KEYS[2])
+end
+return 0
+`;
+
+export async function reserveAdminLoginAttempt(ip) {
+  // Redis is optional only when both settings are absent.
+  if (!getUpstashSettings()) return { status: "allowed" };
+  if (!ip || ip === "unknown") return { status: "unavailable" };
+  const result = await redisCommand([
+    "EVAL", RESERVE_ADMIN_LOGIN_ATTEMPT, 2,
+    `openmi:admin:lock:${ip}`, `openmi:admin:fail:${ip}`,
+    ADMIN_MAX_FAILURES, ADMIN_LOCKOUT_SECS,
+  ]);
+  if (result === 0) return { status: "allowed" };
+  if (Number.isSafeInteger(result) && result > 0) {
+    return { status: "locked", retryAfterSecs: result };
   }
-  if (typeof count === "number" && count >= ADMIN_MAX_FAILURES) {
-    await redisCommand(["SET", `openmi:admin:lock:${ip}`, "1", "EX", ADMIN_LOCKOUT_SECS]);
-    await redisCommand(["DEL", failKey]);
-  }
+  return { status: "unavailable" };
 }
 
 export async function clearAdminLoginFailures(ip) {
@@ -93,30 +115,30 @@ export async function revokeAdminSessionNonce(nonce, ttlSecs = 12 * 60 * 60) {
   if (!nonce || !getUpstashConfig()) return false;
   const boundedTtl = Math.max(60, Math.min(24 * 60 * 60, Math.ceil(ttlSecs)));
   const res = await redisCommand(["SET", `openmi:admin:revoked:${nonce}`, "1", "EX", boundedTtl]);
-  return res !== null;
+  return res === "OK";
 }
 
 export async function revokeAllAdminSessions() {
   if (!getUpstashConfig()) return false;
   const nowMs = String(Date.now());
   const res = await redisCommand(["SET", "openmi:admin:revoked_before", nowMs]);
-  return res !== null;
+  return res === "OK";
 }
 
+// null means revocation could not be checked; false requires a successful
+// lookup (unless both Redis settings are intentionally absent).
 export async function isAdminSessionRevoked(nonce, issuedAtMs) {
   if (!getUpstashConfig()) return false;
-  if (nonce) {
-    const revoked = await redisCommand(["GET", `openmi:admin:revoked:${nonce}`]);
-    if (revoked) return true;
-  }
-  if (Number.isFinite(issuedAtMs)) {
-    const revokedBeforeRaw = await redisCommand(["GET", "openmi:admin:revoked_before"]);
-    const revokedBefore = Number(revokedBeforeRaw);
-    if (Number.isFinite(revokedBefore) && revokedBefore > 0 && issuedAtMs < revokedBefore) {
-      return true;
-    }
-  }
-  return false;
+  const revoked = await redisCommand(["GET", `openmi:admin:revoked:${nonce}`]);
+  if (revoked === "1") return true;
+  if (revoked !== null) return null;
+
+  const raw = await redisCommand(["GET", "openmi:admin:revoked_before"]);
+  if (raw === null) return false;
+  if (typeof raw !== "string" || !/^\d+$/.test(raw)) return null;
+  const revokedBefore = Number(raw);
+  if (!Number.isSafeInteger(revokedBefore) || revokedBefore <= 0) return null;
+  return issuedAtMs <= revokedBefore;
 }
 
 export async function clearUserCooldown(userId) {

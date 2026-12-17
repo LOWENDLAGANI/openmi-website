@@ -1305,8 +1305,9 @@ $("lock-btn").addEventListener("click", async () => {
       method: "POST",
       body: JSON.stringify({ action: "logout" }),
     });
-  } catch {
-    // ignore logout network error
+  } catch (err) {
+    showAuthGate(err.message || "Sign-out could not be confirmed.");
+    return;
   }
   showAuthGate("");
 });

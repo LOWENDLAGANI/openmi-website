@@ -1,10 +1,9 @@
 import crypto from "node:crypto";
 import {
-  checkAdminLoginLockout,
   clearAdminLoginFailures,
   getRequestIp,
   isAdminSessionRevoked,
-  recordAdminLoginFailure,
+  reserveAdminLoginAttempt,
   revokeAdminSessionNonce,
 } from "./_upstash.js";
 
@@ -89,7 +88,8 @@ function getSessionSigningSecret() {
       .update("openmi-admin-session-v1", "utf8")
       .digest("hex");
   }
-  return getAdminPassphrase();
+  // The first factor must never be able to sign an MFA session.
+  return isAdminTotpEnabled() ? "" : getAdminPassphrase();
 }
 
 function sha256Buf(str) {
@@ -173,10 +173,17 @@ function isSecureRequest(req) {
 export function buildSessionCookie(reqOrUnused, maybeReq) {
   const req = maybeReq || reqOrUnused;
   const secret = getSessionSigningSecret();
+  if (!secret) {
+    const err = new Error("Admin session signing key is not configured.");
+    err.status = 503;
+    throw err;
+  }
   const issuedAtMs = Date.now();
   const expiresMs = issuedAtMs + SESSION_TTL_SECONDS * 1000;
   const nonce = crypto.randomBytes(16).toString("base64url");
-  const payload = `v2.${issuedAtMs}.${expiresMs}.${nonce}`;
+  // The login handler issues v3 only after checking both factors.
+  const version = isAdminTotpEnabled() ? "v3" : "v2";
+  const payload = `${version}.${issuedAtMs}.${expiresMs}.${nonce}`;
   const sig = signTokenPayload(payload, secret);
   const parts = [
     `${SESSION_COOKIE_NAME}=${payload}.${sig}`,
@@ -210,7 +217,9 @@ export function parseVerifiedSessionCookie(req) {
   if (!raw) return null;
 
   const parts = raw.split(".");
-  if (parts.length === 5 && parts[0] === "v2") {
+  const version = parts[0];
+  if (isAdminTotpEnabled() && version !== "v3") return null;
+  if (parts.length === 5 && (version === "v2" || version === "v3")) {
     const issuedAtMs = Number(parts[1]);
     const expiresMs = Number(parts[2]);
     const nonce = parts[3];
@@ -224,7 +233,7 @@ export function parseVerifiedSessionCookie(req) {
       expectedSig.length === actualSig.length &&
       crypto.timingSafeEqual(Buffer.from(actualSig, "utf8"), Buffer.from(expectedSig, "utf8"))
     ) {
-      return { version: "v2", issuedAtMs, expiresMs, nonce };
+      return { version, issuedAtMs, expiresMs, nonce };
     }
     return null;
   }
@@ -263,12 +272,12 @@ export async function verifyAdminSession(req) {
   const session = parseVerifiedSessionCookie(req);
   if (!session) return false;
   const revoked = await isAdminSessionRevoked(session.nonce, session.issuedAtMs);
-  return !revoked;
+  return revoked === null ? null : !revoked;
 }
 
 export async function revokeCurrentAdminSession(req) {
   const session = parseVerifiedSessionCookie(req);
-  if (!session) return false;
+  if (!session) return true; // No valid cookie to revoke.
   const remainingSecs = Math.max(60, Math.ceil((session.expiresMs - Date.now()) / 1000));
   return await revokeAdminSessionNonce(session.nonce, remainingSecs);
 }
@@ -284,9 +293,36 @@ function extractHeaderPassphrase(req) {
   return "";
 }
 
+export async function allowAdminLoginAttempt(clientIp, res) {
+  const attempt = await reserveAdminLoginAttempt(clientIp);
+  if (attempt.status === "allowed") return true;
+  if (attempt.status === "locked") {
+    res.setHeader("Retry-After", String(attempt.retryAfterSecs));
+    sendJson(res, 429, {
+      error: `Too many failed attempts. Locked for ${Math.ceil(attempt.retryAfterSecs / 60)} min.`,
+      code: "rate_limited",
+    });
+  } else {
+    sendJson(res, 503, {
+      error: "Admin login is temporarily unavailable.",
+      code: "login_lockout_unavailable",
+    });
+  }
+  return false;
+}
+
 export async function requireAdminAuth(req, res) {
-  if (await verifyAdminSession(req)) {
+  const authenticated = await verifyAdminSession(req);
+  if (authenticated === true) {
     return true;
+  }
+
+  if (isAdminTotpEnabled()) {
+    sendJson(res, 401, {
+      error: "Admin session required. Sign in with your authenticator code.",
+      code: "unauthorized",
+    });
+    return false;
   }
 
   // Optional header auth for automated scripts — enforces the same Upstash IP
@@ -294,15 +330,7 @@ export async function requireAdminAuth(req, res) {
   const candidate = extractHeaderPassphrase(req);
   if (candidate) {
     const clientIp = getRequestIp(req);
-    const lockout = await checkAdminLoginLockout(clientIp);
-    if (lockout.locked) {
-      res.setHeader("Retry-After", String(lockout.retryAfterSecs));
-      sendJson(res, 429, {
-        error: `Too many failed attempts. Locked for ${Math.ceil(lockout.retryAfterSecs / 60)} min.`,
-        code: "rate_limited",
-      });
-      return false;
-    }
+    if (!(await allowAdminLoginAttempt(clientIp, res))) return false;
 
     const check = await verifyAdminPassphrase(candidate);
     if (!check.configured) {
@@ -318,8 +346,12 @@ export async function requireAdminAuth(req, res) {
       return true;
     }
 
-    await recordAdminLoginFailure(clientIp);
     await new Promise((resolve) => setTimeout(resolve, HEADER_AUTH_FAIL_DELAY_MS));
+  }
+
+  if (authenticated === null && !candidate) {
+    sendSessionRevocationUnavailable(res);
+    return false;
   }
 
   sendJson(res, 401, {
@@ -327,6 +359,13 @@ export async function requireAdminAuth(req, res) {
     code: "unauthorized",
   });
   return false;
+}
+
+export function sendSessionRevocationUnavailable(res) {
+  return sendJson(res, 503, {
+    error: "Admin session revocation could not be verified.",
+    code: "session_revocation_unavailable",
+  });
 }
 
 export function getSupabaseConfig() {
