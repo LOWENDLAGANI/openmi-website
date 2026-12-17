@@ -104,6 +104,7 @@ function normalizeModels(list, existing = []) {
         paid_only: Boolean(m.ultra_only) || Boolean(m.paid_only),
         ultra_only: Boolean(m.ultra_only),
         free_unlimited: freeUnlimited,
+        requires_data_consent: Boolean(m.requires_data_consent),
         secret_daily_token_limit:
           Number.isFinite(rawTokenLimit) && rawTokenLimit > 0 ? Math.floor(rawTokenLimit) : 0,
         secret_daily_request_limit:

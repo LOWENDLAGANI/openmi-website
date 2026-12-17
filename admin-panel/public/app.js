@@ -350,7 +350,7 @@ function renderModels() {
   const tbody = $("models-tbody");
   tbody.innerHTML = "";
   if (state.models.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="12" class="empty-cell">No models configured. Click "+ Add Model".</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="13" class="empty-cell">No models configured. Click "+ Add Model".</td></tr>`;
     return;
   }
 
@@ -360,6 +360,7 @@ function renderModels() {
     const minPlan = m.ultra_only ? "ultra" : m.paid_only ? "paid" : "free";
     const visionVal = m.supports_vision === true ? "yes" : m.supports_vision === false ? "no" : "auto";
     const isFreeUnlimited = Boolean(m.free_unlimited);
+    const requiresDataConsent = Boolean(m.requires_data_consent);
     const secretTokLimit = Number(m.secret_daily_token_limit) > 0 ? Math.floor(Number(m.secret_daily_token_limit)) : 0;
     const secretReqLimit = Number(m.secret_daily_request_limit) > 0 ? Math.floor(Number(m.secret_daily_request_limit)) : 0;
     const tr = document.createElement("tr");
@@ -412,6 +413,12 @@ function renderModels() {
           <option value="no" ${visionVal === "no" ? "selected" : ""}>No</option>
         </select>
       </td>
+      <td>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;white-space:nowrap;" title="Prompt users once with a data-collection consent checkbox before using this model">
+          <input type="checkbox" data-field="requires_data_consent" ${requiresDataConsent ? "checked" : ""} />
+          <span>Ask once</span>
+        </label>
+      </td>
       <td class="col-actions"><button type="button" class="btn btn-sm btn-danger-ghost" data-remove="${idx}">Remove</button></td>
     `;
 
@@ -427,6 +434,8 @@ function renderModels() {
         } else if (field === "free_unlimited") {
           state.models[idx].free_unlimited = Boolean(inp.checked);
           renderModels();
+        } else if (field === "requires_data_consent") {
+          state.models[idx].requires_data_consent = Boolean(inp.checked);
         } else if (field === "secret_daily_token_limit" || field === "secret_daily_request_limit") {
           const v = Number(inp.value);
           state.models[idx][field] = Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
@@ -490,7 +499,7 @@ function renderModels() {
           `).join("");
 
       fbTr.innerHTML = `
-        <td colspan="12">
+        <td colspan="13">
           <div class="fallbacks-box">
             <div class="fallbacks-head">
               <div>
@@ -1218,6 +1227,7 @@ $("add-model-btn").addEventListener("click", () => {
     paid_only: false,
     ultra_only: false,
     free_unlimited: false,
+    requires_data_consent: false,
     secret_daily_token_limit: 0,
     secret_daily_request_limit: 0,
     fallbacks: [],
