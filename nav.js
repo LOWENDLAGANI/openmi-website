@@ -19,6 +19,20 @@
     document.head.appendChild(s);
   }
 
+  // Auto-load unified Openmi Motion system (View Transitions, Spring, Morph, Stagger, Rolling Numbers)
+  if (!document.querySelector('link[href^="/motion.css"]')) {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "/motion.css";
+    document.head.appendChild(link);
+  }
+  if (!window.OpenmiMotion && !document.querySelector('script[src^="/motion.js"]')) {
+    const ms = document.createElement("script");
+    ms.src = "/motion.js";
+    ms.defer = true;
+    document.head.appendChild(ms);
+  }
+
   const HEADER_LINKS = [
     { label: "Try", href: "/try", match: ["/try", "/analyze"] },
     { label: "Download", href: "/download", match: ["/download"] },

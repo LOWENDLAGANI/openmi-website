@@ -1,0 +1,296 @@
+/* Openmi Website Motion System
+ * Covers: Shared Element (View Transitions + FLIP sliding pills), Spring physics,
+ * Morphing controls, Staggered reveals, and Rolling Number digit reels.
+ */
+
+@view-transition {
+  navigation: auto;
+}
+
+:root {
+  /* True spring easing curves approximated via CSS linear() */
+  --om-spring: linear(
+    0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%,
+    1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%,
+    1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%,
+    0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1
+  );
+  --om-spring-snappy: linear(
+    0, 0.014, 0.056 2%, 0.214 4.3%, 0.875 12.1%, 1.057 16.3%,
+    1.106 19.6%, 1.104 22.8%, 1.045 30.8%, 1.002 39.1%, 0.988 47.4%,
+    0.994 58.6%, 1.001 73.2%, 1
+  );
+  --om-spring-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --om-dur-spring: 560ms;
+  --om-dur-snappy: 420ms;
+}
+
+/* ============================================================
+   1. SHARED ELEMENT — Cross-document View Transitions + FLIP Pill
+   ============================================================ */
+.openmi-topbar {
+  view-transition-name: openmi-topbar;
+}
+.openmi-brand-mark {
+  view-transition-name: openmi-brand-mark;
+}
+.sidebar {
+  view-transition-name: openmi-console-sidebar;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
+  animation-timing-function: var(--om-spring-smooth);
+}
+
+.om-tab-host {
+  position: relative;
+  isolation: isolate;
+}
+.om-tab-host > * {
+  position: relative;
+  z-index: 1;
+}
+.om-shared-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 8px;
+  background: rgba(18, 18, 21, 0.08);
+  transition:
+    transform var(--om-dur-snappy) var(--om-spring-snappy),
+    width var(--om-dur-snappy) var(--om-spring-snappy),
+    height var(--om-dur-snappy) var(--om-spring-snappy),
+    opacity 180ms ease;
+  will-change: transform, width, height;
+}
+.hero-demo-tabs .om-shared-pill {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+}
+.om-desktop-nav .om-shared-pill {
+  background: rgba(18, 18, 21, 0.06);
+  border-radius: 8px;
+}
+
+/* ============================================================
+   2. SPRING — Tactile buttons, cards, progress bars & modals
+   ============================================================ */
+.btn,
+.btn-hero,
+.btn-primary,
+.btn-secondary,
+.om-nav-cta,
+.copy-btn,
+.model-copy-btn {
+  transition:
+    transform var(--om-dur-snappy) var(--om-spring-snappy),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    box-shadow 220ms ease,
+    border-radius 240ms var(--om-spring-smooth);
+}
+.btn:active,
+.btn-hero:active,
+.btn-primary:active,
+.btn-secondary:active,
+.om-nav-cta:active,
+.copy-btn:active,
+.model-copy-btn:active {
+  transform: scale(0.96);
+}
+
+.surface-card,
+.model-box,
+.shot-item,
+.dl-card,
+.model-card,
+.metric-card,
+.plan-card,
+.models-cta-card {
+  transition:
+    transform var(--om-dur-spring) var(--om-spring-snappy),
+    border-color 200ms ease,
+    box-shadow 240ms ease;
+}
+.surface-card:hover,
+.model-box:hover,
+.dl-card:hover,
+.model-card:hover,
+.plan-card:hover,
+.models-cta-card:hover {
+  transform: translateY(-3px);
+}
+
+/* Progress bars spring smoothly */
+#bar-daily-tokens,
+#convert-bar-15,
+#convert-bar-30,
+.progress-fill {
+  transition: width var(--om-dur-spring) var(--om-spring-smooth);
+}
+
+/* Modals & Mobile Drawer spring entrance */
+.modal-dialog {
+  animation: omSpringModalIn var(--om-dur-snappy) var(--om-spring-snappy) both;
+}
+#om-mobile-drawer:not([hidden]) {
+  animation: omSpringDrawerIn 360ms var(--om-spring-smooth) both;
+}
+#toast.show,
+.toast.show {
+  animation: omSpringToastIn var(--om-dur-snappy) var(--om-spring-snappy) both;
+}
+
+@keyframes omSpringModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes omSpringDrawerIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes omSpringToastIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 14px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+/* ============================================================
+   3. MORPH — Copy buttons, toggles, hamburger menu icon
+   ============================================================ */
+.copy-btn.om-morphed,
+.copy-btn.copied,
+.model-copy-btn.om-morphed,
+.model-copy-btn.copied {
+  border-radius: 999px !important;
+  transform: scale(1.03);
+}
+
+#filter-vision-btn,
+.status-switch,
+.toggle-track,
+.toggle-thumb {
+  transition:
+    transform var(--om-dur-snappy) var(--om-spring-snappy),
+    background-color 220ms ease,
+    border-color 220ms ease,
+    border-radius 240ms var(--om-spring-smooth);
+}
+#filter-vision-btn.is-vision-active {
+  border-radius: 999px;
+}
+
+#om-menu-toggle svg {
+  transition: transform var(--om-dur-snappy) var(--om-spring-snappy);
+}
+#om-menu-toggle[aria-expanded="true"] svg {
+  transform: rotate(90deg) scale(1.05);
+}
+
+/* ============================================================
+   4. STAGGER — Scroll & dynamic list/grid reveals
+   ============================================================ */
+.om-stagger-item {
+  opacity: 0;
+  transform: translateY(14px) scale(0.985);
+  transition:
+    opacity 420ms var(--om-spring-smooth),
+    transform var(--om-dur-spring) var(--om-spring-snappy);
+  transition-delay: var(--om-stagger-delay, 0ms);
+  will-change: opacity, transform;
+}
+.om-stagger-item.om-in {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* ============================================================
+   5. ROLLING NUMBER — Odometer digit reels
+   ============================================================ */
+.om-roll-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.om-roll-slot {
+  position: relative;
+  display: inline-flex;
+  height: 1.15em;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+.om-roll-reel {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15em;
+  transform: translateY(0%);
+  transition: transform 620ms var(--om-spring-snappy);
+  will-change: transform;
+}
+.om-roll-digit {
+  display: block;
+  height: 1.15em;
+  line-height: 1.15em;
+  text-align: center;
+}
+.om-roll-static {
+  display: inline-block;
+  white-space: pre;
+}
+
+/* ============================================================
+   ACCESSIBILITY — Reduced Motion
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+  .om-shared-pill,
+  .om-stagger-item,
+  .om-roll-reel,
+  .btn,
+  .btn-hero,
+  .btn-primary,
+  .btn-secondary,
+  .surface-card,
+  .model-box,
+  .dl-card,
+  .model-card,
+  .plan-card,
+  .modal-dialog,
+  #om-mobile-drawer,
+  #toast {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+  .om-stagger-item {
+    opacity: 1 !important;
+  }
+}
