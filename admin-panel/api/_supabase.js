@@ -262,12 +262,12 @@ export async function verifyAdminSession(req) {
   const session = parseVerifiedSessionCookie(req);
   if (!session) return false;
   const revoked = await isAdminSessionRevoked(session.nonce, session.issuedAtMs);
-  return !revoked;
+  return revoked === null ? null : !revoked;
 }
 
 export async function revokeCurrentAdminSession(req) {
   const session = parseVerifiedSessionCookie(req);
-  if (!session) return false;
+  if (!session) return true; // No valid cookie to revoke.
   const remainingSecs = Math.max(60, Math.ceil((session.expiresMs - Date.now()) / 1000));
   return await revokeAdminSessionNonce(session.nonce, remainingSecs);
 }
@@ -302,7 +302,8 @@ export async function allowAdminLoginAttempt(clientIp, res) {
 }
 
 export async function requireAdminAuth(req, res) {
-  if (await verifyAdminSession(req)) {
+  const authenticated = await verifyAdminSession(req);
+  if (authenticated === true) {
     return true;
   }
 
@@ -330,11 +331,23 @@ export async function requireAdminAuth(req, res) {
     await new Promise((resolve) => setTimeout(resolve, HEADER_AUTH_FAIL_DELAY_MS));
   }
 
+  if (authenticated === null && !candidate) {
+    sendSessionRevocationUnavailable(res);
+    return false;
+  }
+
   sendJson(res, 401, {
     error: "Admin passphrase required.",
     code: "unauthorized",
   });
   return false;
+}
+
+export function sendSessionRevocationUnavailable(res) {
+  return sendJson(res, 503, {
+    error: "Admin session revocation could not be verified.",
+    code: "session_revocation_unavailable",
+  });
 }
 
 export function getSupabaseConfig() {
