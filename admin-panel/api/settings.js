@@ -1,3 +1,4 @@
+import { providerModelsUrl, requestProviderModels } from "./_provider-probe.js";
 import { getSupabaseConfig, maskApiKey, readBody, requireAdminAuth, sendJson, supabaseFetch } from "./_supabase.js";
 
 const DEFAULT_PAYMENT_LINK = "https://sociabuzz.com/minetallestmc/tribe";
@@ -209,30 +210,12 @@ export default async function handler(req, res) {
         if (!/^https:\/\//i.test(requestedBaseUrl)) {
           return sendJson(res, 400, { ok: false, error: "llm_base_url must be an https:// URL." });
         }
-        let parsedProbeUrl;
+        let probeUrl;
         try {
-          parsedProbeUrl = new URL(requestedBaseUrl);
-        } catch {
-          return sendJson(res, 400, { ok: false, error: "Invalid llm_base_url." });
-        }
-        const host = parsedProbeUrl.hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
-        const isPrivateHost =
-          !host ||
-          host === "localhost" ||
-          host === "0.0.0.0" ||
-          host === "::" ||
-          host === "::1" ||
-          host.endsWith(".localhost") ||
-          host.endsWith(".local") ||
-          host.endsWith(".internal") ||
-          /^(0|10|127)\./.test(host) ||
-          /^169\.254\./.test(host) ||
-          /^192\.168\./.test(host) ||
-          /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
-          /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host) ||
-          (host.includes(":") && /^(fc|fd|fe80|::ffff:)/.test(host));
-        if (isPrivateHost) {
-          return sendJson(res, 400, { ok: false, error: "Private, loopback, and internal hosts are not allowed." });
+          probeUrl = providerModelsUrl(requestedBaseUrl);
+        } catch (err) {
+          if (err.status !== 400) throw err;
+          return sendJson(res, 400, { ok: false, error: err.message });
         }
         const suppliedKey = typeof body.llm_api_key === "string" ? body.llm_api_key.trim() : "";
         // Never transmit the stored API key to a different (unsaved) host to prevent key exfiltration.
@@ -247,11 +230,13 @@ export default async function handler(req, res) {
           return sendJson(res, 400, { ok: false, error: "No API key configured to test." });
         }
         const t0 = Date.now();
-        const probe = await fetch(`${requestedBaseUrl}/models`, {
-          redirect: "manual",
-          headers: { Authorization: `Bearer ${key}` },
-          signal: AbortSignal.timeout(10000),
-        });
+        let probe;
+        try {
+          probe = await requestProviderModels(probeUrl, key, 10000);
+        } catch (err) {
+          if (err.status !== 400) throw err;
+          return sendJson(res, 400, { ok: false, error: err.message });
+        }
         const latencyMs = Date.now() - t0;
         if (!probe.ok) {
           const errText = (await probe.text().catch(() => "")).slice(0, 240);
@@ -262,6 +247,7 @@ export default async function handler(req, res) {
             error: errText || probe.statusText,
           });
         }
+        await probe.body?.cancel().catch(() => {});
         return sendJson(res, 200, { ok: true, status: probe.status, latency_ms: latencyMs });
       }
 
