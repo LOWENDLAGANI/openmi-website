@@ -89,7 +89,8 @@ function getSessionSigningSecret() {
       .update("openmi-admin-session-v1", "utf8")
       .digest("hex");
   }
-  return getAdminPassphrase();
+  // The first factor must never be able to sign an MFA session.
+  return isAdminTotpEnabled() ? "" : getAdminPassphrase();
 }
 
 function sha256Buf(str) {
@@ -173,10 +174,17 @@ function isSecureRequest(req) {
 export function buildSessionCookie(reqOrUnused, maybeReq) {
   const req = maybeReq || reqOrUnused;
   const secret = getSessionSigningSecret();
+  if (!secret) {
+    const err = new Error("Admin session signing key is not configured.");
+    err.status = 503;
+    throw err;
+  }
   const issuedAtMs = Date.now();
   const expiresMs = issuedAtMs + SESSION_TTL_SECONDS * 1000;
   const nonce = crypto.randomBytes(16).toString("base64url");
-  const payload = `v2.${issuedAtMs}.${expiresMs}.${nonce}`;
+  // The login handler issues v3 only after checking both factors.
+  const version = isAdminTotpEnabled() ? "v3" : "v2";
+  const payload = `${version}.${issuedAtMs}.${expiresMs}.${nonce}`;
   const sig = signTokenPayload(payload, secret);
   const parts = [
     `${SESSION_COOKIE_NAME}=${payload}.${sig}`,
@@ -210,7 +218,9 @@ export function parseVerifiedSessionCookie(req) {
   if (!raw) return null;
 
   const parts = raw.split(".");
-  if (parts.length === 5 && parts[0] === "v2") {
+  const version = parts[0];
+  if (isAdminTotpEnabled() && version !== "v3") return null;
+  if (parts.length === 5 && (version === "v2" || version === "v3")) {
     const issuedAtMs = Number(parts[1]);
     const expiresMs = Number(parts[2]);
     const nonce = parts[3];
@@ -224,7 +234,7 @@ export function parseVerifiedSessionCookie(req) {
       expectedSig.length === actualSig.length &&
       crypto.timingSafeEqual(Buffer.from(actualSig, "utf8"), Buffer.from(expectedSig, "utf8"))
     ) {
-      return { version: "v2", issuedAtMs, expiresMs, nonce };
+      return { version, issuedAtMs, expiresMs, nonce };
     }
     return null;
   }
@@ -287,6 +297,14 @@ function extractHeaderPassphrase(req) {
 export async function requireAdminAuth(req, res) {
   if (await verifyAdminSession(req)) {
     return true;
+  }
+
+  if (isAdminTotpEnabled()) {
+    sendJson(res, 401, {
+      error: "Admin session required. Sign in with your authenticator code.",
+      code: "unauthorized",
+    });
+    return false;
   }
 
   // Optional header auth for automated scripts — enforces the same Upstash IP
