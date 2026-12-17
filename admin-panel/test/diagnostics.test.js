@@ -17,7 +17,13 @@ function fixture(t, { addresses = [{ address: "8.8.8.8", family: 4 }], status = 
     UPSTASH_REDIS_REST_URL: redisUrl,
     UPSTASH_REDIS_REST_TOKEN: "fixture-redis-token",
   });
-  t.mock.method(globalThis, "fetch", async (url) => {
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (String(url) === redisUrl) {
+      const cmd = Array.isArray(options?.body) ? options.body : JSON.parse(options?.body || "[]");
+      if (cmd[0] === "EVAL") return Response.json({ result: 0 });
+      if (cmd[0] === "DEL") return Response.json({ result: "OK" });
+      return Response.json({ result: null });
+    }
     if (url === "https://supabase.example.com/functions/v1/mobile-admin") {
       return Response.json({ configured: true, valid: true });
     }
@@ -50,7 +56,13 @@ function fixture(t, { addresses = [{ address: "8.8.8.8", family: 4 }], status = 
 
 async function run(body, authenticated = true, method = "POST") {
   const res = { setHeader() {}, end(raw) { this.body = JSON.parse(raw); } };
-  await diagnostics({ method, headers: authenticated ? { "x-admin-passphrase": "fixture-admin" } : {}, body }, res);
+  await diagnostics({
+    method,
+    headers: authenticated
+      ? { "x-admin-passphrase": "fixture-admin", "x-forwarded-for": "203.0.113.10" }
+      : {},
+    body,
+  }, res);
   if (!authenticated) {
     assert.equal(res.statusCode, 401);
     return;

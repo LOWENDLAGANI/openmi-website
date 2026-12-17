@@ -325,6 +325,7 @@ async function checkRedis(redisUrl, redisToken) {
     method: "POST",
     headers: { Authorization: `Bearer ${redisToken}`, "Content-Type": "application/json" },
     body: JSON.stringify(["PING"]),
+    redirect: "error",
     signal: AbortSignal.timeout(6000),
   });
   if (!resp.ok) {
@@ -510,6 +511,7 @@ export default async function handler(req, res) {
     const llmBaseUrl = overrideBaseUrl || savedBaseUrl;
     const llmModel = String(settingsRow?.llm_default_model || "").trim();
 
+    // Only reuse the deployment token for the configured endpoint.
     const savedRedisUrl = env("UPSTASH_REDIS_REST_URL").replace(/\/+$/, "");
     const overrideRedisUrl = typeof body.redis_url === "string" ? body.redis_url.trim().replace(/\/+$/, "") : "";
     const redisUrl = overrideRedisUrl || savedRedisUrl;
@@ -540,7 +542,7 @@ export default async function handler(req, res) {
       ),
       pushCheck(checks, { id: "redis", label: "Upstash Redis (rate limits)", group: "cache" }, () =>
         redisUrlChanged && !redisToken
-          ? result("fail", "Provide a Redis token when testing a different Redis URL")
+          ? result("fail", "Redis REST token required for a different URL", "Enter the token for the Redis REST URL you want to test.")
           : checkRedis(redisUrl, redisToken),
       ),
       pushCheck(checks, { id: "resend", label: "Resend (transactional email)", group: "email" }, () =>
