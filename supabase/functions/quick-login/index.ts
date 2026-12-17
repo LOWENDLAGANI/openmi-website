@@ -110,30 +110,25 @@ Deno.serve(async (req: Request) => {
     const nowMs = Date.now();
     const expiresAtIso = new Date(nowMs + CODE_TTL_SECONDS * 1000).toISOString();
 
-    // Invalidate all previous codes for this user so only the newly issued one-time code is valid
-    await admin
-      .from("quick_login_codes")
-      .delete()
-      .eq("user_id", auth.userId);
-
-    // Generate and insert a unique code (retry once on astronomically unlikely hash collision)
+    // Replace the account's code atomically, retrying only if the generated code collides.
     let rawCode = "";
-    let inserted = false;
+    let issued = false;
     for (let attempt = 0; attempt < 3; attempt++) {
       rawCode = generateRawCode();
       const codeHash = await sha256Hex(rawCode);
-      const { error: insertErr } = await admin.from("quick_login_codes").insert({
-        user_id: auth.userId,
-        code_hash: codeHash,
-        expires_at: expiresAtIso,
+      const { data, error } = await admin.rpc("replace_quick_login_code", {
+        p_user_id: auth.userId,
+        p_code_hash: codeHash,
+        p_expires_at: expiresAtIso,
       });
-      if (!insertErr) {
-        inserted = true;
+      if (!error && data === true) {
+        issued = true;
         break;
       }
+      if (error ? error.code !== "23505" : data !== false) break;
     }
 
-    if (!inserted) {
+    if (!issued) {
       return jsonResponse(
         { error: "issue_failed", message: "Could not generate a quick login code. Please try again." },
         500,
