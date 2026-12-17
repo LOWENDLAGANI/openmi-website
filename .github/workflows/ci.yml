@@ -31,3 +31,6 @@ jobs:
           for f in admin-panel/api/*.js scripts/*.mjs *.js; do
             node --check "$f"
           done
+
+      - name: Test admin authentication
+        run: node --test admin-panel/test/*.test.js
