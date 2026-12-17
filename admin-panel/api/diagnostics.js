@@ -10,6 +10,7 @@
 //
 // Secrets are never echoed back; only pass/fail, latency and a short reason.
 
+import { providerModelsUrl, requestProviderModels } from "./_provider-probe.js";
 import { readBody, requireAdminAuth, sendJson } from "./_supabase.js";
 
 const DEFAULT_SUPABASE_URL = "https://umjlmqeghfrfpduhkits.supabase.co";
@@ -343,15 +344,8 @@ async function checkLlmProvider({ baseUrl, apiKey, defaultModel }) {
   if (!apiKey) {
     return result("fail", "No API key configured", "Save an LLM API key in Provider settings or set the LLM_API_KEY secret on the chat Edge Function.");
   }
-  const llmUrlErr = isBlockedPrivateHost(baseUrl);
-  if (llmUrlErr) {
-    return result("fail", `LLM base URL rejected: ${llmUrlErr}`);
-  }
   const root = baseUrl.replace(/\/+$/, "");
-  const resp = await fetch(`${root}/models`, {
-    headers: { Authorization: `Bearer ${apiKey}` },
-    signal: AbortSignal.timeout(REST_TIMEOUT_MS),
-  });
+  const resp = await requestProviderModels(providerModelsUrl(root), apiKey, REST_TIMEOUT_MS);
   if (!resp.ok) {
     return result("fail", `HTTP ${resp.status}: ${await errText(resp, 160)}`, "Verify the key, the base URL path (/v1) and provider availability.");
   }
