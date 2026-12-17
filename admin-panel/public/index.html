@@ -447,6 +447,44 @@
         </div>
 
         <div class="field field-span-2">
+          <label style="display:inline-flex;align-items:center;gap:8px;font-weight:600;">
+            <input id="queue-enabled" type="checkbox" checked />
+            Enable Per-Provider Priority Queue (Ultra &gt; Paid &gt; Free + AIMD 429 Throttling)
+          </label>
+          <span class="field-help">Queues managed chat traffic per upstream provider instead of rejecting with 429 during spikes. BYOK bypasses the queue.</span>
+        </div>
+
+        <div class="field">
+          <label for="queue-default-concurrency">Default Provider Concurrency</label>
+          <input id="queue-default-concurrency" type="number" min="1" max="1000" step="1" class="input mono" />
+          <span class="field-help">Default: <code>25</code> active streams per provider pool (auto-throttles on 429).</span>
+        </div>
+
+        <div class="field">
+          <label for="queue-free-reserved-pct">Reserved Free Slots (%)</label>
+          <input id="queue-free-reserved-pct" type="number" min="0" max="80" step="5" class="input mono" />
+          <span class="field-help">Default: <code>20</code>% reserved so Free traffic trickles through during Paid spikes.</span>
+        </div>
+
+        <div class="field">
+          <label for="queue-sse-wait-secs">SSE Wait Hold Window (seconds)</label>
+          <input id="queue-sse-wait-secs" type="number" min="5" max="90" step="5" class="input mono" />
+          <span class="field-help">Default: <code>25</code>s hold before handing off a resumable queue ticket.</span>
+        </div>
+
+        <div class="field">
+          <label for="queue-max-depth">Max Queue Depth / Pool</label>
+          <input id="queue-max-depth" type="number" min="10" max="5000" step="10" class="input mono" />
+          <span class="field-help">Default: <code>250</code> waiting requests before returning 429 <code>queue_full</code>.</span>
+        </div>
+
+        <div class="field field-span-2">
+          <label for="queue-provider-overrides">Per-Provider / Model Concurrency Overrides (JSON)</label>
+          <input id="queue-provider-overrides" type="text" class="input mono" placeholder='{"openrouter.ai": 40, "integrate.api.nvidia.com": 10}' autocomplete="off" />
+          <span class="field-help">Optional JSON object mapping provider host or model ID to max concurrent streams (1–1000).</span>
+        </div>
+
+        <div class="field field-span-2">
           <label for="payment-link">Sociabuzz Checkout URL</label>
           <input id="payment-link" type="url" class="input mono" placeholder="https://sociabuzz.com/minetallestmc/tribe" autocomplete="off" />
           <label style="display:inline-flex;align-items:center;gap:8px;margin-top:8px;font-weight:500;">

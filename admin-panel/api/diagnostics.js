@@ -15,6 +15,7 @@ import https from "node:https";
 import { BlockList, isIP } from "node:net";
 import { Readable } from "node:stream";
 import { readBody, requireAdminAuth, sendJson } from "./_supabase.js";
+import { getProviderQueueSnapshot } from "./_upstash.js";
 
 const DEFAULT_SUPABASE_URL = "https://umjlmqeghfrfpduhkits.supabase.co";
 const REST_TIMEOUT_MS = 8000;
@@ -33,6 +34,7 @@ const CHECK_ORDER = [
   "edge_models",
   "edge_auth_guard",
   "redis",
+  "provider_queues",
   "resend",
   "resend_send",
   "llm_provider",
@@ -545,6 +547,28 @@ export default async function handler(req, res) {
           ? result("fail", "Redis REST token required for a different URL", "Enter the token for the Redis REST URL you want to test.")
           : checkRedis(redisUrl, redisToken),
       ),
+      pushCheck(checks, { id: "provider_queues", label: "Provider queues (live pools)", group: "cache" }, async () => {
+        const snapshot = await getProviderQueueSnapshot();
+        if (snapshot === null) {
+          return result("skip", "Upstash Redis not configured", "Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN to enable distributed queueing.");
+        }
+        if (snapshot.length === 0) {
+          return result("pass", "No active provider pools in the last 15 minutes (idle)");
+        }
+        const totalActive = snapshot.reduce((s, p) => s + p.active_total, 0);
+        const totalWait = snapshot.reduce((s, p) => s + p.waiting_total, 0);
+        const throttled = snapshot.filter((p) => p.aimd_cap > 0);
+        const summaryParts = snapshot.slice(0, 6).map((p) => {
+          const aimdTag = p.aimd_cap > 0 ? ` [429-throttled→${p.aimd_cap}]` : "";
+          return `${p.pool}: ${p.active_total} active, ${p.waiting_total} waiting (U:${p.waiting_ultra}/P:${p.waiting_paid}/F:${p.waiting_free})${aimdTag}`;
+        });
+        const status = throttled.length > 0 || totalWait > 0 ? "warn" : "pass";
+        return result(
+          status,
+          `${snapshot.length} pool(s) · ${totalActive} active · ${totalWait} queued`,
+          summaryParts.join(" | "),
+        );
+      }),
       pushCheck(checks, { id: "resend", label: "Resend (transactional email)", group: "email" }, () =>
         checkResend(resendKey),
       ),

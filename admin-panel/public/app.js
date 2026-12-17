@@ -161,6 +161,17 @@ function renderSettings(s) {
   $("ip-chat-rpm").value = s.ip_chat_rpm ?? 90;
   $("global-chat-rpm").value = s.global_chat_rpm ?? 600;
   $("global-daily-token-limit").value = s.global_daily_token_limit ?? 20000000;
+  $("queue-enabled").checked = s.queue_enabled !== false;
+  $("queue-default-concurrency").value = s.queue_default_provider_concurrency ?? 25;
+  $("queue-free-reserved-pct").value = s.queue_free_reserved_pct ?? 20;
+  $("queue-sse-wait-secs").value = s.queue_sse_wait_secs ?? 25;
+  $("queue-max-depth").value = s.queue_max_depth ?? 250;
+  const overridesObj =
+    s.queue_provider_overrides && typeof s.queue_provider_overrides === "object"
+      ? s.queue_provider_overrides
+      : {};
+  $("queue-provider-overrides").value =
+    Object.keys(overridesObj).length > 0 ? JSON.stringify(overridesObj) : "";
   $("payment-link").value = s.payment_link || "https://sociabuzz.com/minetallestmc/tribe";
   $("topup-paused").checked = Boolean(s.topup_paused);
   $("referral-enabled").checked = s.referral_enabled !== false;
@@ -1132,6 +1143,12 @@ $("save-provider-btn").addEventListener("click", async () => {
       ip_chat_rpm: Number($("ip-chat-rpm").value),
       global_chat_rpm: Number($("global-chat-rpm").value),
       global_daily_token_limit: Number($("global-daily-token-limit").value),
+      queue_enabled: $("queue-enabled").checked,
+      queue_default_provider_concurrency: Number($("queue-default-concurrency").value),
+      queue_free_reserved_pct: Number($("queue-free-reserved-pct").value),
+      queue_sse_wait_secs: Number($("queue-sse-wait-secs").value),
+      queue_max_depth: Number($("queue-max-depth").value),
+      queue_provider_overrides: $("queue-provider-overrides").value.trim() || "{}",
       payment_link: $("payment-link").value.trim(),
       topup_paused: $("topup-paused").checked,
       referral_enabled: $("referral-enabled").checked,

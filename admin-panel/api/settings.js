@@ -170,6 +170,19 @@ function formatSettings(row, supabaseUrl) {
     global_chat_rpm: typeof row?.global_chat_rpm === "number" ? row.global_chat_rpm : 600,
     global_daily_token_limit:
       typeof row?.global_daily_token_limit === "number" ? row.global_daily_token_limit : 20000000,
+    queue_enabled: row?.queue_enabled !== false,
+    queue_default_provider_concurrency:
+      typeof row?.queue_default_provider_concurrency === "number" ? row.queue_default_provider_concurrency : 25,
+    queue_free_reserved_pct:
+      typeof row?.queue_free_reserved_pct === "number" ? row.queue_free_reserved_pct : 20,
+    queue_sse_wait_secs:
+      typeof row?.queue_sse_wait_secs === "number" ? row.queue_sse_wait_secs : 25,
+    queue_max_depth:
+      typeof row?.queue_max_depth === "number" ? row.queue_max_depth : 250,
+    queue_provider_overrides:
+      row?.queue_provider_overrides && typeof row.queue_provider_overrides === "object" && !Array.isArray(row.queue_provider_overrides)
+        ? row.queue_provider_overrides
+        : {},
     payment_link: row?.payment_link || DEFAULT_PAYMENT_LINK,
     topup_paused: Boolean(row?.topup_paused),
     referral_enabled: row?.referral_enabled !== false,
@@ -394,6 +407,54 @@ export default async function handler(req, res) {
           }
           patch[field] = Math.floor(v);
         }
+      }
+      if (body.queue_enabled !== undefined) {
+        patch.queue_enabled = Boolean(body.queue_enabled);
+      }
+      const queueRanges = [
+        ["queue_default_provider_concurrency", 1, 1000],
+        ["queue_free_reserved_pct", 0, 80],
+        ["queue_sse_wait_secs", 5, 90],
+        ["queue_max_depth", 10, 5000],
+      ];
+      for (const [field, minVal, maxVal] of queueRanges) {
+        if (body[field] !== undefined) {
+          const v = Number(body[field]);
+          if (!Number.isFinite(v) || v < minVal || v > maxVal) {
+            return sendJson(res, 400, { error: `${field} must be between ${minVal} and ${maxVal}` });
+          }
+          patch[field] = Math.floor(v);
+        }
+      }
+      if (body.queue_provider_overrides !== undefined) {
+        let rawOverrides = body.queue_provider_overrides;
+        if (typeof rawOverrides === "string") {
+          const trimmed = rawOverrides.trim();
+          if (!trimmed) {
+            rawOverrides = {};
+          } else {
+            try {
+              rawOverrides = JSON.parse(trimmed);
+            } catch {
+              return sendJson(res, 400, { error: "queue_provider_overrides must be valid JSON" });
+            }
+          }
+        }
+        if (!rawOverrides || typeof rawOverrides !== "object" || Array.isArray(rawOverrides)) {
+          return sendJson(res, 400, { error: "queue_provider_overrides must be a JSON object" });
+        }
+        const cleanedOverrides = {};
+        for (const [k, v] of Object.entries(rawOverrides)) {
+          const cleanKey = String(k || "").trim().toLowerCase();
+          const numVal = Number(v);
+          if (!cleanKey || !Number.isFinite(numVal) || numVal < 1 || numVal > 1000) {
+            return sendJson(res, 400, {
+              error: `queue_provider_overrides entry "${k}" must map to a number between 1 and 1000`,
+            });
+          }
+          cleanedOverrides[cleanKey] = Math.floor(numVal);
+        }
+        patch.queue_provider_overrides = cleanedOverrides;
       }
       if (Array.isArray(body.models)) {
         const current = await fetchRow();

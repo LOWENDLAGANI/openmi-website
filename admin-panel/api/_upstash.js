@@ -150,3 +150,63 @@ export async function clearUserCooldown(userId) {
     `openmi:rl:conc:${userId}`,
   ]);
 }
+
+const QUEUE_SNAPSHOT_LUA = `
+local poolsKey = KEYS[1]
+local nowMs = tonumber(ARGV[1])
+redis.call("ZREMRANGEBYSCORE", poolsKey, "-inf", nowMs - 900000)
+local pools = redis.call("ZRANGE", poolsKey, 0, 49)
+local out = {}
+for i = 1, #pools do
+  local p = pools[i]
+  local activePaidKey = "openmi:q:active:paid:" .. p
+  local activeFreeKey = "openmi:q:active:free:" .. p
+  local waitUltraKey  = "openmi:q:wait:ultra:" .. p
+  local waitPaidKey   = "openmi:q:wait:paid:" .. p
+  local waitFreeKey   = "openmi:q:wait:free:" .. p
+  local hbKey         = "openmi:q:hb:" .. p
+  local aimdKey       = "openmi:q:aimd:" .. p
+
+  redis.call("ZREMRANGEBYSCORE", activePaidKey, "-inf", nowMs)
+  redis.call("ZREMRANGEBYSCORE", activeFreeKey, "-inf", nowMs)
+  local stale = redis.call("ZRANGEBYSCORE", hbKey, "-inf", nowMs)
+  if #stale > 0 then
+    for j = 1, #stale do
+      local id = stale[j]
+      redis.call("ZREM", waitUltraKey, id)
+      redis.call("ZREM", waitPaidKey, id)
+      redis.call("ZREM", waitFreeKey, id)
+    end
+    redis.call("ZREMRANGEBYSCORE", hbKey, "-inf", nowMs)
+  end
+
+  local ap = redis.call("ZCARD", activePaidKey)
+  local af = redis.call("ZCARD", activeFreeKey)
+  local wu = redis.call("ZCARD", waitUltraKey)
+  local wp = redis.call("ZCARD", waitPaidKey)
+  local wf = redis.call("ZCARD", waitFreeKey)
+  local aimdCap = tonumber(redis.call("HGET", aimdKey, "cap") or "0")
+  table.insert(out, {p, ap, af, wu, wp, wf, aimdCap})
+end
+return out
+`;
+
+export async function getProviderQueueSnapshot() {
+  if (!getUpstashConfig()) return null;
+  const rows = await redisCommand(["EVAL", QUEUE_SNAPSHOT_LUA, 1, "openmi:q:pools", Date.now()]);
+  if (!Array.isArray(rows)) return null;
+  return rows
+    .filter((r) => Array.isArray(r) && r.length >= 7)
+    .map((r) => ({
+      pool: String(r[0]),
+      active_paid: Number(r[1]) || 0,
+      active_free: Number(r[2]) || 0,
+      active_total: (Number(r[1]) || 0) + (Number(r[2]) || 0),
+      waiting_ultra: Number(r[3]) || 0,
+      waiting_paid: Number(r[4]) || 0,
+      waiting_free: Number(r[5]) || 0,
+      waiting_total: (Number(r[3]) || 0) + (Number(r[4]) || 0) + (Number(r[5]) || 0),
+      aimd_cap: Number(r[6]) || 0,
+    }));
+}
+
