@@ -5,6 +5,7 @@ import {
   readBody,
   revokeCurrentAdminSession,
   sendJson,
+  sendSessionRevocationUnavailable,
   verifyAdminPassphrase,
   verifyAdminSession,
   verifyAdminTotp,
@@ -19,12 +20,26 @@ import {
 
 const FAIL_DELAY_MS = 350;
 
+async function logout(req, res) {
+  const revoked = await revokeCurrentAdminSession(req);
+  res.setHeader("Set-Cookie", buildClearSessionCookie(req));
+  if (!revoked) {
+    return sendJson(res, 503, {
+      error: "Signed out in this browser, but the server could not revoke the session.",
+      code: "session_revocation_unavailable",
+      authenticated: false,
+    });
+  }
+  return sendJson(res, 200, { ok: true, authenticated: false });
+}
+
 export default async function handler(req, res) {
   try {
     const totpRequired = isAdminTotpEnabled();
 
     if (req.method === "GET") {
       const authenticated = await verifyAdminSession(req);
+      if (authenticated === null) return sendSessionRevocationUnavailable(res);
       if (authenticated) {
         return sendJson(res, 200, { configured: true, authenticated: true, totpRequired });
       }
@@ -37,24 +52,22 @@ export default async function handler(req, res) {
     }
 
     if (req.method === "DELETE") {
-      await revokeCurrentAdminSession(req);
-      res.setHeader("Set-Cookie", buildClearSessionCookie(req));
-      return sendJson(res, 200, { ok: true, authenticated: false });
+      return await logout(req, res);
     }
 
     if (req.method === "POST") {
       const body = await readBody(req);
       if (body.action === "logout") {
-        await revokeCurrentAdminSession(req);
-        res.setHeader("Set-Cookie", buildClearSessionCookie(req));
-        return sendJson(res, 200, { ok: true, authenticated: false });
+        return await logout(req, res);
       }
 
       if (body.action === "revoke_all") {
-        if (!(await verifyAdminSession(req))) {
+        const authenticated = await verifyAdminSession(req);
+        if (authenticated === null) return sendSessionRevocationUnavailable(res);
+        if (!authenticated) {
           return sendJson(res, 401, { error: "Admin session required." });
         }
-        await revokeAllAdminSessions();
+        if (!(await revokeAllAdminSessions())) return sendSessionRevocationUnavailable(res);
         res.setHeader("Set-Cookie", buildClearSessionCookie(req));
         return sendJson(res, 200, { ok: true, authenticated: false, revokedAll: true });
       }
