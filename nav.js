@@ -180,7 +180,7 @@
     if (!sidebar) return;
     const brandSub = sidebar.querySelector(".brand-sub");
     if (brandSub) {
-      brandSub.textContent = "Android · Desktop · CLI · Web";
+      brandSub.textContent = "Android · CLI · Web";
     }
     const sideNav = sidebar.querySelector(".side-nav");
     if (sideNav) {
@@ -229,7 +229,7 @@
               `<span class="openmi-brand-mark" aria-hidden="true">${LOGO_SVG}</span>` +
               `<span class="openmi-brand-title">Openmi</span>` +
             `</a>` +
-            `<p class="om-foot-blurb">AI coding agent for Android, Windows Desktop, Terminal CLI, and the browser. Client apps are MIT-licensed.</p>` +
+            `<p class="om-foot-blurb">AI coding agent for Android, Terminal CLI, and the browser. Client apps are MIT-licensed.</p>` +
             `<p class="om-foot-meta">Built by <a href="https://github.com/LOWENDLAGANI" target="_blank" rel="noopener noreferrer">LOWENDLAGANI</a> &middot; <a href="mailto:support@openmi.space">support@openmi.space</a></p>` +
           `</div>` +
           `<div class="om-foot-cols">${colsHtml}</div>` +

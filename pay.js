@@ -142,7 +142,7 @@ function renderPlans(plans, paymentLink, paused) {
         `${escapeHtml(starterLabel)} starter tokens, no card required`,
         "Free coding models included",
         "Use your own API key at no Openmi token cost",
-        "Android app, Windows Desktop &amp; Terminal CLI",
+        "Android app, Terminal CLI &amp; Web",
       ])}
     </article>
   `;
@@ -163,7 +163,7 @@ function renderPlans(plans, paymentLink, paused) {
       ${renderFeatureList([
         "50M tokens for 30 days (stacks with balance)",
         "All frontier models (Claude, GPT, Gemini, DeepSeek)",
-        "Works on Android, Windows Desktop &amp; Terminal CLI",
+        "Works on Android, Terminal CLI &amp; Web",
         "One-time payment &middot; cancel anytime (no auto-charge)",
       ])}
     </article>

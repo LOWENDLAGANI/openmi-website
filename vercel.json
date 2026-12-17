@@ -2,8 +2,8 @@
   "buildCommand": "node scripts/assemble-dist.mjs",
   "outputDirectory": "dist",
   "redirects": [
-    { "source": "/waitlist", "destination": "/download#desktop", "permanent": true },
-    { "source": "/waitlist.html", "destination": "/download#desktop", "permanent": true }
+    { "source": "/waitlist", "destination": "/download", "permanent": true },
+    { "source": "/waitlist.html", "destination": "/download", "permanent": true }
   ],
   "rewrites": [
     { "source": "/try", "destination": "/try.html" },

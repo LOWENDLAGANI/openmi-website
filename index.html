@@ -5,21 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta name="theme-color" content="#F7F5F0" />
-  <meta name="description" content="Openmi is an AI coding agent for Android, Windows Desktop, Terminal CLI, and the browser. Start with 2M starter tokens, no card, zero ads." />
-  <title>Openmi | AI Coding Agent for Android, Desktop, and Terminal</title>
+  <meta name="description" content="Openmi is an AI coding agent for Android, Terminal CLI, and the browser. Start with 2M starter tokens, no card, zero ads." />
+  <title>Openmi | AI Coding Agent for Android, Terminal CLI, and Web</title>
   <link rel="canonical" href="https://www.openmi.space/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Openmi" />
-  <meta property="og:title" content="Openmi | AI Coding Agent for Android, Desktop, and Terminal" />
-  <meta property="og:description" content="Clone repos, edit files, and run Linux commands from your Android phone, Windows desktop, or terminal. Start free with 2M tokens, no card." />
+  <meta property="og:title" content="Openmi | AI Coding Agent for Android, Terminal CLI, and Web" />
+  <meta property="og:description" content="Clone repos, edit files, and run Linux commands from your Android phone, terminal, or browser. Start free with 2M tokens, no card." />
   <meta property="og:url" content="https://www.openmi.space/" />
   <meta property="og:image" content="https://www.openmi.space/og-image.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Openmi AI coding agent on Android, Desktop, and Terminal." />
+  <meta property="og:image:alt" content="Openmi AI coding agent on Android, Terminal CLI, and Web." />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Openmi | AI Coding Agent for Android, Desktop, and Terminal" />
-  <meta name="twitter:description" content="Clone repos, edit files, and run Linux commands from your Android phone, Windows desktop, or terminal. Start free with 2M tokens, no card." />
+  <meta name="twitter:title" content="Openmi | AI Coding Agent for Android, Terminal CLI, and Web" />
+  <meta name="twitter:description" content="Clone repos, edit files, and run Linux commands from your Android phone, terminal, or browser. Start free with 2M tokens, no card." />
   <meta name="twitter:image" content="https://www.openmi.space/og-image.jpg" />
   <script type="application/ld+json">
   {
@@ -42,7 +42,7 @@
           "price": "0",
           "priceCurrency": "MYR"
         },
-        "description": "AI coding agent for Android, Windows Desktop, Terminal CLI, and the browser."
+        "description": "AI coding agent for Android, Terminal CLI, and the browser."
       }
     ]
   }
@@ -233,10 +233,10 @@
       color: var(--ink-secondary);
     }
 
-    /* 4-Surface Platform Grid */
+    /* 3-Surface Platform Grid */
     .surface-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 18px;
     }
 
@@ -428,7 +428,8 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
 
-      .model-strip {
+      .model-strip,
+      .surface-grid {
         grid-template-columns: 1fr;
       }
     }
@@ -436,10 +437,6 @@
     @media (max-width: 720px) {
       .home-hero {
         padding: 40px 0 36px;
-      }
-
-      .surface-grid {
-        grid-template-columns: 1fr;
       }
 
       .home-cta-row {
@@ -468,10 +465,10 @@
       <div class="container">
         <div class="home-hero-grid">
           <div>
-            <div class="home-kicker">Android &middot; Windows Desktop &middot; Terminal CLI &middot; Web</div>
+            <div class="home-kicker">Android &middot; Terminal CLI &middot; Web</div>
             <h1 class="home-h1">An AI coding agent that runs <em>where you actually work</em>.</h1>
             <p class="home-lead">
-              Openmi ships as a native Android app with an on-device Linux shell, a Windows desktop client, and a Rust terminal CLI. All three share one account, the same <code>OPENMI.md</code> project rules, and exact-byte <code>/undo</code> checkpoints.
+              Openmi ships as a native Android app with an on-device Linux shell, a Rust terminal CLI, and instant browser repo chat. All three share one account, the same <code>OPENMI.md</code> project rules, and exact-byte <code>/undo</code> checkpoints.
             </p>
 
             <div class="home-cta-row">
@@ -482,7 +479,6 @@
             <div class="home-facts">
               <span><span data-openmi-starter-tokens>2M</span> starter tokens free, no card</span>
               <span>Zero ads</span>
-              <span><a href="/download#desktop">Windows Desktop (<span data-openmi-desktop-version>v1.3.4</span>)</a></span>
               <span><a href="/download#cli">Terminal CLI (<span data-openmi-version>v0.3.28</span>)</a></span>
             </div>
           </div>
@@ -625,12 +621,12 @@
       </div>
     </section>
 
-    <!-- 4 Surfaces -->
+    <!-- 3 Surfaces -->
     <section class="section" id="platforms">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">Four Surfaces, One Account</div>
-          <h2 class="section-title">Start on your phone, continue at your desk</h2>
+          <div class="section-kicker">Three Surfaces, One Account</div>
+          <h2 class="section-title">Start on your phone, continue in your terminal</h2>
           <p class="section-desc">Use the client that fits the machine in front of you. Your balance, custom providers, and <code>OPENMI.md</code> instructions stay consistent.</p>
         </div>
 
@@ -644,18 +640,6 @@
             <div class="surface-foot">
               <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/openmi-android.apk">Download APK</a>
               <a href="/download#android">4-step install guide</a>
-            </div>
-          </article>
-
-          <article class="surface-card">
-            <div class="surface-head">
-              <h3>Windows Desktop</h3>
-              <span class="surface-ver" data-openmi-desktop-version>v1.3.4</span>
-            </div>
-            <p>Tauri v2 desktop app for Windows 10 and 11. Includes a multi-tab integrated terminal, diff viewer, and one-click checkpoint rollback.</p>
-            <div class="surface-foot">
-              <a href="/download#desktop">Download installer</a>
-              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
             </div>
           </article>
 
@@ -732,7 +716,7 @@
       <div class="container">
         <div class="oss-band">
           <div class="oss-copy">
-            <strong>Open-source clients, transparent backend.</strong> The <a href="https://github.com/LOWENDLAGANI/Openmi-Android" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">Android</a>, <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">Desktop</a>, and <a href="https://github.com/LOWENDLAGANI/Openmi-cli" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">CLI</a> repositories are MIT-licensed and maintained by <a href="https://github.com/LOWENDLAGANI" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">LOWENDLAGANI</a>. The hosted Openmi Cloud API is proprietary.
+            <strong>Open-source clients, transparent backend.</strong> The <a href="https://github.com/LOWENDLAGANI/Openmi-Android" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">Android</a> and <a href="https://github.com/LOWENDLAGANI/Openmi-cli" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">CLI</a> repositories are MIT-licensed and maintained by <a href="https://github.com/LOWENDLAGANI" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">LOWENDLAGANI</a>. The hosted Openmi Cloud API is proprietary.
           </div>
           <div class="oss-links">
             <a href="/changelog">Changelog</a>
@@ -750,7 +734,7 @@
         <div class="callout-band">
           <div class="callout-copy">
             <h2>Test it on a real repo in 30 seconds</h2>
-            <p>Open the browser chat with no signup, or install the Android APK and Desktop app to edit files locally.</p>
+            <p>Open the browser chat with no signup, or install the Android APK and Terminal CLI to edit files locally.</p>
           </div>
           <div class="callout-actions">
             <a href="/try" class="btn btn-hero">Open /try</a>

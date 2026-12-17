@@ -259,7 +259,7 @@
           const newBadge = isNew ? `<span class="new-badge">New</span>` : "";
           const descHtml = m.description
             ? `<p class="model-desc">${escapeHtml(m.description)}</p>`
-            : `<p class="model-desc">Available on Openmi Cloud across Desktop, Terminal CLI, Android, and Web.</p>`;
+            : `<p class="model-desc">Available on Openmi Cloud across Terminal CLI, Android, and Web.</p>`;
 
           return `
             <article class="model-card${isNew ? " is-new" : ""}">

@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta name="theme-color" content="#F7F5F0" />
-  <meta name="description" content="Download Openmi for Android (APK), Windows Desktop, Terminal CLI (npm, curl, PowerShell, Termux, Cargo), or open the browser chat with no install." />
-  <title>Download Openmi | Android, Windows Desktop, Terminal CLI</title>
+  <meta name="description" content="Download Openmi for Android (APK), Terminal CLI (npm, curl, PowerShell, Termux, Cargo), or open the browser chat with no install." />
+  <title>Download Openmi | Android, Terminal CLI, Web</title>
   <link rel="canonical" href="https://www.openmi.space/download" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -19,6 +19,9 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 20px;
       margin-top: 28px;
+    }
+    .dl-card-wide {
+      grid-column: 1 / -1;
     }
     @media (max-width: 860px) {
       .dl-grid { grid-template-columns: 1fr; }
@@ -158,7 +161,7 @@
           <div class="section-kicker">Install Openmi</div>
           <h1 class="section-title" style="font-size:clamp(32px,4.5vw,48px);">Pick your platform</h1>
           <p class="section-desc" style="max-width:640px;">
-            Openmi runs on Android (<span data-openmi-android-version>v1.4.8</span>), Windows Desktop (<span data-openmi-desktop-version>v1.3.4</span>), Terminal CLI (<span data-openmi-version>v0.3.28</span>), and the browser. Every client is MIT-licensed.
+            Openmi runs on Android (<span data-openmi-android-version>v1.4.8</span>), Terminal CLI (<span data-openmi-version>v0.3.28</span>), and the browser. Every client is MIT-licensed.
           </p>
         </div>
 
@@ -192,33 +195,7 @@
             </div>
           </article>
 
-          <!-- 2. Desktop App -->
-          <article class="dl-card" id="desktop">
-            <div class="dl-card-head">
-              <h2>Desktop App (Windows)</h2>
-              <span class="dl-badge is-available">Available &middot; <span data-openmi-desktop-version>v1.3.4</span></span>
-            </div>
-            <p class="dl-desc">
-              Tauri v2 app for Windows 10 and 11 (x64) with a multi-tab terminal, built-in code editor, checkpoint diff/undo, BYOK, and Openmi Cloud.
-            </p>
-            <div class="dl-actions">
-              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-hero">Download Installer (.exe)</a>
-              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Portable (.zip)</a>
-            </div>
-            <p class="dl-desc" style="font-size:12px;margin-top:2px;">
-              SHA-256: <code data-openmi-desktop-sha256 style="word-break:break-all;">See SHA256SUMS.txt</code>
-            </p>
-            <p class="dl-desc" style="font-size:12.5px;color:var(--ink-secondary);background:#fff8eb;border:1px solid #f0c97a;border-radius:10px;padding:9px 12px;">
-              <strong>Windows SmartScreen note:</strong> The installer is not code-signed yet. Click <strong>More info</strong>, then <strong>Run anyway</strong>, and verify the hash against <code>SHA256SUMS.txt</code>.
-            </p>
-            <div class="dl-links">
-              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">SHA256SUMS.txt</a>
-              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases" target="_blank" rel="noopener noreferrer">All Releases</a>
-              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop" target="_blank" rel="noopener noreferrer">GitHub (MIT)</a>
-            </div>
-          </article>
-
-          <!-- 3. Terminal CLI -->
+          <!-- 2. Terminal CLI -->
           <article class="dl-card" id="cli">
             <div class="dl-card-head">
               <h2>Terminal CLI</h2>
@@ -273,8 +250,8 @@
             </div>
           </article>
 
-          <!-- 4. Web Workspace -->
-          <article class="dl-card">
+          <!-- 3. Web Workspace -->
+          <article class="dl-card dl-card-wide">
             <div class="dl-card-head">
               <h2>Browser Repo Chat</h2>
               <span class="dl-badge is-web">No Signup</span>
