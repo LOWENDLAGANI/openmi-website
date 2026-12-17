@@ -4,6 +4,7 @@ import auth from "../api/auth.js";
 import waitlist from "../api/waitlist.js";
 
 async function request(handler, method, headers = {}, body) {
+  headers = { "x-forwarded-for": "203.0.113.20", ...headers };
   const response = {
     headers: {},
     setHeader(name, value) { this.headers[name] = value; },
@@ -44,8 +45,11 @@ test("admin authentication with optional MFA", async (t) => {
       });
     }
     if (url === "https://redis.example") {
-      const [, key] = JSON.parse(options.body);
-      return Response.json({ result: revoked && key.startsWith("openmi:admin:revoked:") ? "1" : null });
+      const cmd = JSON.parse(options.body || "[]");
+      if (cmd[0] === "EVAL") return Response.json({ result: 0 });
+      if (cmd[0] === "DEL") return Response.json({ result: "OK" });
+      const key = cmd[1];
+      return Response.json({ result: revoked && String(key).startsWith("openmi:admin:revoked:") ? "1" : null });
     }
     assert.match(url, /^https:\/\/supabase\.example\/rest\/v1\/windows_waitlist\?/);
     return Response.json([{ id: "fixture" }]);
