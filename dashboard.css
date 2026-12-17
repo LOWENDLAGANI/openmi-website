@@ -1,34 +1,34 @@
 :root {
-  /* Core Palette: Candy Pink, Lime Burst, Chrome Silver */
+  /* Core Palette: Warm Paper, Ink, Openmi Pink, Signal Lime */
   --pink: #FFB5D8;
   --pink-hover: #ff9ec9;
-  --pink-soft: #fff0f7;
-  --pink-border: #f59ec7;
+  --pink-soft: #fff1f7;
+  --pink-border: #f0a1c6;
   --pink-ink: #9d174d;
 
   --lime: #C6FF4D;
   --lime-hover: #b7f538;
-  --lime-soft: #f4ffdb;
-  --lime-border: #a6dd2c;
-  --lime-ink: #2c4a06;
+  --lime-soft: #f3fcd8;
+  --lime-border: #9fd42b;
+  --lime-ink: #274405;
 
-  --chrome: #D9D9D9;
-  --chrome-soft: #efefef;
+  --chrome: #D3CEC4;
+  --chrome-soft: #EFECE4;
 
   /* Neutrals */
-  --bg: #f6f6f7;
-  --surface: #ffffff;
-  --surface-subtle: #f2f2f3;
-  --ink: #141417;
-  --ink-secondary: #4a4a52;
-  --ink-muted: #6e6e77;
-  --border: #e5e5e7;
-  --border-strong: #D9D9D9;
+  --bg: #F7F5F0;
+  --surface: #FFFFFF;
+  --surface-subtle: #EFECE4;
+  --ink: #121215;
+  --ink-secondary: #46454D;
+  --ink-muted: #6E6C73;
+  --border: #E4E0D8;
+  --border-strong: #D3CEC4;
 
   /* Semantic */
   --accent: var(--pink);
   --accent-hover: var(--pink-hover);
-  --accent-ink: #141417;
+  --accent-ink: #121215;
   --ok: #0f6b47;
   --ok-bg: #ecfdf5;
   --ok-border: #a7f3d0;
@@ -41,7 +41,7 @@
 
   --radius: 14px;
   --radius-sm: 9px;
-  --shadow-sm: 0 1px 2px rgba(20, 20, 23, 0.04);
+  --shadow-sm: 0 1px 2px rgba(18, 18, 21, 0.04);
   --font-display: "Newsreader", Georgia, "Times New Roman", serif;
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;

@@ -4,49 +4,49 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <meta name="theme-color" content="#FFB5D8" />
-  <meta name="description" content="Weekly release notes and product updates for Openmi across Android, Desktop, CLI, and Web." />
-  <title>Changelog — Openmi</title>
+  <meta name="theme-color" content="#F7F5F0" />
+  <meta name="description" content="Release notes and updates for Openmi across Android, Windows Desktop, Terminal CLI, and Web." />
+  <title>Changelog | Openmi</title>
   <link rel="canonical" href="https://www.openmi.space/changelog" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/site.css?v=20261214" />
-  <link rel="stylesheet" href="/nav.css" />
+  <link rel="stylesheet" href="/site.css?v=20261217" />
+  <link rel="stylesheet" href="/nav.css?v=20261217" />
   <style>
-    .cl-list { display: flex; flex-direction: column; gap: 18px; margin-top: 24px; max-width: 780px; }
-    .cl-entry { background: #fff; border: 1px solid #e5e5e7; border-radius: 16px; padding: 22px 24px; }
-    .cl-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12.5px; color: #6e6e77; }
-    .cl-tag { background: #fff0f7; color: #9d174d; border: 1px solid #f59ec7; border-radius: 999px; padding: 2px 10px; font-weight: 600; font-family: "JetBrains Mono", monospace; font-size: 11.5px; }
-    .cl-entry h2 { margin: 0 0 10px; font-size: 19px; color: #141417; }
-    .cl-entry ul { margin: 0; padding-left: 18px; color: #4a4a52; font-size: 14px; line-height: 1.65; }
-    .cl-entry li { margin-bottom: 4px; }
+    .cl-list { display: flex; flex-direction: column; gap: 18px; margin-top: 28px; max-width: 780px; }
+    .cl-entry { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px 26px; box-shadow: var(--shadow-sm); }
+    .cl-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; font-size: 12.5px; color: var(--ink-muted); }
+    .cl-tag { background: var(--pink-soft); color: var(--pink-ink); border: 1px solid var(--pink-border); border-radius: 999px; padding: 2px 10px; font-weight: 600; font-family: var(--font-mono); font-size: 11.5px; }
+    .cl-entry h2 { margin: 0 0 10px; font-size: 19px; letter-spacing: -0.02em; color: var(--ink); }
+    .cl-entry ul { margin: 0; padding-left: 18px; color: var(--ink-secondary); font-size: 14.5px; line-height: 1.65; }
+    .cl-entry li { margin-bottom: 5px; }
   </style>
 </head>
 <body>
+  <div id="openmi-nav"></div>
   <main>
-    <div id="openmi-nav"></div>
-    <section class="section" style="padding-top:36px;padding-bottom:64px;">
+    <section class="section" style="padding-top:44px;padding-bottom:64px;border-top:0;">
       <div class="container">
-        <div class="section-kicker">Product Updates</div>
-        <h1 class="section-title" style="font-size:clamp(28px,4vw,40px);">Changelog</h1>
-        <p class="hero-subtitle" style="margin:10px 0 0;max-width:660px;text-align:left;">
-          We ship weekly releases with focused stability and workflow improvements across Android, Windows Desktop, and Terminal CLI.
+        <div class="section-kicker">Release Notes</div>
+        <h1 class="section-title" style="font-size:clamp(32px,4.5vw,48px);">Changelog</h1>
+        <p class="section-desc" style="max-width:640px;">
+          Weekly releases across Android, Windows Desktop, Terminal CLI, and Web.
         </p>
 
         <div class="cl-list">
           <article class="cl-entry">
             <div class="cl-meta">
               <span class="cl-tag">2026-12-16</span>
-              <span>Android <span data-openmi-android-version>v1.4.7</span> &middot; Desktop <span data-openmi-desktop-version>v1.3.3</span> &middot; CLI <span data-openmi-version>v0.3.27</span></span>
+              <span>Android <span data-openmi-android-version>v1.4.8</span> &middot; Desktop <span data-openmi-desktop-version>v1.3.4</span> &middot; CLI <span data-openmi-version>v0.3.28</span></span>
             </div>
-            <h2>Zero ads, 2M free starter tokens, simplified pricing &amp; Android polish</h2>
+            <h2>Zero ads, 2M starter tokens, two-tier pricing, and Android fixes</h2>
             <ul>
               <li>Removed all website ads and the adblock gate permanently.</li>
-              <li>Doubled the Free starter tier to <strong>2M tokens, no card required</strong>.</li>
-              <li>Simplified pricing to two clear plans: <strong>Free</strong> and <strong>Pro (RM 29/mo)</strong>.</li>
-              <li>Fixed Android Plans &amp; Billing layout clipping and added clearer Linux rootfs download progress with size estimates and one-tap retry.</li>
-              <li>Unified client repositories under the <strong>MIT License</strong> and added a live Status page and Changelog.</li>
+              <li>Doubled the starter tier to <strong>2M tokens, no card required</strong>.</li>
+              <li>Simplified pricing to two options: <strong>Free</strong> and <strong>Pro Pass (RM 29 / 30 days)</strong>.</li>
+              <li>Fixed Android Plans &amp; Billing layout clipping and added Linux rootfs download progress with size estimates and one-tap retry.</li>
+              <li>Unified client repositories under the <strong>MIT License</strong> and added the live Status page and Changelog.</li>
             </ul>
           </article>
 
@@ -55,11 +55,11 @@
               <span class="cl-tag">2026-12-15</span>
               <span>Desktop v1.3.3 &middot; Android v1.4.7 &middot; CLI v0.3.27</span>
             </div>
-            <h2>Openmi Desktop for Windows GA &amp; BYOK Free API defaults</h2>
+            <h2>Windows Desktop GA and updated BYOK defaults</h2>
             <ul>
-              <li>Shipped Openmi Desktop for Windows 10/11 (Tauri v2, multi-tab terminal, checkpoint diff/undo).</li>
+              <li>Shipped Openmi Desktop for Windows 10 and 11 (Tauri v2, multi-tab terminal, checkpoint diff and undo).</li>
               <li>Updated BYOK default models for Gemini, Groq, and SambaNova free tiers across Android, Desktop, and CLI.</li>
-              <li>Improved embedded Alpine/Ubuntu Linux bootstrap reliability on Android.</li>
+              <li>Improved embedded Alpine and Ubuntu Linux bootstrap reliability on Android.</li>
             </ul>
           </article>
         </div>
@@ -67,6 +67,6 @@
     </section>
   </main>
   <footer class="site-footer"><div class="container footer-inner"></div></footer>
-  <script src="/nav.js"></script>
+  <script src="/nav.js?v=20261217"></script>
 </body>
 </html>

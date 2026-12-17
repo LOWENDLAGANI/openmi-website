@@ -4,81 +4,86 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <meta name="theme-color" content="#FFB5D8" />
-  <meta name="description" content="Openmi documentation — Quickstart for CLI & Android, core commands, OPENMI.md/AGENTS.md guides, PathGuard permissions, MCP servers, and local-first BYOK." />
-  <title>Documentation — Openmi</title>
+  <meta name="theme-color" content="#F7F5F0" />
+  <meta name="description" content="Openmi documentation for CLI, Android, and Desktop: quickstart, core commands, OPENMI.md guides, PathGuard permissions, MCP servers, and BYOK." />
+  <title>Documentation | Openmi</title>
   <link rel="canonical" href="https://www.openmi.space/docs" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/site.css?v=20261212" />
-  <link rel="stylesheet" href="/nav.css" />
+  <link rel="stylesheet" href="/site.css?v=20261217" />
+  <link rel="stylesheet" href="/nav.css?v=20261217" />
   <style>
     .docs-layout {
       display: grid;
-      grid-template-columns: 220px minmax(0, 1fr);
+      grid-template-columns: 224px minmax(0, 1fr);
       gap: 32px;
-      padding: 36px 0 56px;
+      padding: 44px 0 64px;
       align-items: start;
     }
     @media (max-width: 900px) {
-      .docs-layout { grid-template-columns: 1fr; }
+      .docs-layout { grid-template-columns: 1fr; padding-top: 28px; }
       .docs-toc { position: static !important; }
     }
     .docs-toc {
       position: sticky;
-      top: 24px;
-      background: #ffffff;
-      border: 1px solid #e5e5e7;
+      top: 84px;
+      background: var(--surface);
+      border: 1px solid var(--border);
       border-radius: 14px;
       padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 4px;
+      box-shadow: var(--shadow-sm);
     }
     .docs-toc-title {
+      font-family: var(--font-mono);
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #6e6e77;
-      margin-bottom: 4px;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+      padding: 0 8px;
     }
     .docs-toc a {
       font-size: 13.5px;
-      color: #4a4a52;
+      color: var(--ink-secondary);
       text-decoration: none;
-      padding: 5px 8px;
+      padding: 6px 8px;
       border-radius: 8px;
+      transition: background 120ms ease, color 120ms ease;
     }
     .docs-toc a:hover {
-      background: #fff0f7;
-      color: #141417;
+      background: var(--surface-subtle);
+      color: var(--ink);
     }
     .docs-content {
       display: flex;
       flex-direction: column;
-      gap: 28px;
+      gap: 24px;
     }
     .docs-section {
-      background: #ffffff;
-      border: 1px solid #e5e5e7;
+      background: var(--surface);
+      border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 24px 26px;
+      padding: 26px 28px;
+      box-shadow: var(--shadow-sm);
     }
     .docs-section h2 {
       margin: 0 0 10px;
       font-size: 21px;
       letter-spacing: -0.02em;
-      color: #141417;
+      color: var(--ink);
     }
     .docs-section h3 {
       margin: 18px 0 8px;
       font-size: 15.5px;
-      color: #141417;
+      color: var(--ink);
     }
     .docs-section p, .docs-section li {
-      color: #4a4a52;
+      color: var(--ink-secondary);
       font-size: 14.5px;
       line-height: 1.65;
     }
@@ -98,7 +103,7 @@
       padding: 8px 12px 8px 16px;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
-      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-family: var(--font-mono);
       font-size: 11.5px;
       font-weight: 600;
       color: var(--ink-muted);
@@ -108,7 +113,7 @@
       color: var(--ink);
       border-radius: 0;
       padding: 14px 16px;
-      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-family: var(--font-mono);
       font-size: 12.5px;
       line-height: 1.6;
       overflow-x: auto;
@@ -123,12 +128,12 @@
     .docs-table th, .docs-table td {
       text-align: left;
       padding: 10px 12px;
-      border-bottom: 1px solid #e5e5e7;
+      border-bottom: 1px solid var(--border);
     }
     .docs-table th {
-      color: #141417;
+      color: var(--ink);
       font-weight: 600;
-      background: #f9f9fb;
+      background: var(--surface-subtle);
     }
   </style>
 </head>
@@ -151,9 +156,9 @@
         <div class="docs-content">
           <header>
             <div class="section-kicker">Documentation</div>
-            <h1 class="section-title" style="font-size:clamp(28px,4vw,38px);margin-bottom:8px;">Openmi Docs</h1>
-            <p class="hero-subtitle" style="margin:0;text-align:left;max-width:720px;">
-              Everything you need to install, configure, and run Openmi across Terminal, Android, and Web.
+            <h1 class="section-title" style="font-size:clamp(30px,4.2vw,42px);margin-bottom:8px;">Openmi Docs</h1>
+            <p class="section-desc" style="margin:0;max-width:680px;">
+              Install, configure, and run Openmi across Android, Windows Desktop, Terminal CLI, and the browser.
             </p>
           </header>
 

@@ -1,45 +1,55 @@
 /* Unified Openmi Navigation
- * Split layout across all pages:
- * - Desktop (> 760px): Fixed left sidebar (openmi-sidebar on standard pages, .sidebar on body.has-sidebar console pages)
- * - Mobile (<= 760px): Sticky top pill-tab bar (.openmi-topbar) only
+ * - Public & marketing pages: Sticky top header with mobile drawer
+ * - Console pages (body.has-sidebar): Left .sidebar on desktop, sticky top header on mobile
  */
 
-/* ── Mobile Top Bar (hidden on desktop) ── */
-.openmi-topbar {
-  display: none;
+#openmi-nav {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border-bottom: 1px solid #E5E7EB;
+  width: 100%;
+  display: block;
+}
+
+.openmi-topbar {
+  position: relative;
+  background: rgba(247, 245, 240, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid #E4E0D8;
   width: 100%;
   max-width: 100%;
-  overflow-x: clip;
-  touch-action: pan-y;
   box-sizing: border-box;
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.openmi-topbar.openmi-topbar-console {
+  display: none;
 }
 
 .openmi-topbar *,
 .openmi-topbar *::before,
-.openmi-topbar *::after,
-.openmi-sidebar *,
-.openmi-sidebar *::before,
-.openmi-sidebar *::after {
+.openmi-topbar *::after {
   box-sizing: border-box;
 }
 
 .openmi-topbar-inner {
-  max-width: 100%;
+  max-width: 1120px;
   min-width: 0;
   margin: 0 auto;
-  padding: 12px 14px 10px;
+  height: 64px;
+  padding: 0 24px;
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.om-header-left {
+  display: flex;
+  align-items: center;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .openmi-brand {
@@ -47,29 +57,28 @@
   align-items: center;
   gap: 10px;
   text-decoration: none;
-  color: #121212;
+  color: #121215;
   flex-shrink: 0;
 }
 
 .openmi-brand:hover {
   text-decoration: none;
-  opacity: 0.92;
+  opacity: 0.88;
 }
 
 .openmi-brand-mark {
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  background: #141417;
+  background: #121215;
   color: #FFB5D8;
   display: inline-grid;
   place-items: center;
   font-weight: 700;
   font-size: 15px;
   line-height: 1;
-  letter-spacing: -0.02em;
   flex-shrink: 0;
-  box-shadow: inset 0 0 0 1px rgba(255, 181, 216, 0.25);
+  box-shadow: inset 0 0 0 1px rgba(255, 181, 216, 0.28);
 }
 
 .openmi-brand-mark svg {
@@ -79,171 +88,11 @@
 }
 
 .openmi-brand-title {
-  font-size: 15px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  color: #141417;
-  line-height: 1.2;
-}
-
-.openmi-brand-sub {
-  font-size: 11.5px;
-  color: #6e6e77;
-  line-height: 1.2;
-}
-
-.openmi-nav {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: nowrap;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  touch-action: pan-x;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  padding: 2px 0;
-}
-
-.openmi-nav::-webkit-scrollbar {
-  display: none;
-}
-
-.openmi-nav-pill {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px 15px;
-  border-radius: 12px;
-  border: 1px solid #E2E4E9;
-  background: #FFFFFF;
-  color: #121212;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.2;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
-}
-
-.openmi-nav-pill:hover {
-  background: #FFF2F8;
-  border-color: #F497C4;
-  color: #121212;
-  text-decoration: none;
-}
-
-.openmi-nav-pill.is-active {
-  background: #FFB5D8;
-  border-color: #F497C4;
-  color: #121212;
-}
-
-.openmi-nav-pill.is-active:hover {
-  background: #FFA3CE;
-  border-color: #EC82B6;
-}
-
-/* ── Desktop Sidebar (shown on desktop > 760px for non-console pages) ── */
-body.has-auto-sidebar {
-  padding-left: 248px;
-  box-sizing: border-box;
-}
-
-.openmi-sidebar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 248px;
-  z-index: 45;
-  background: #FFFFFF;
-  border-right: 1px solid #D9D9D9;
-  padding: 14px 12px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  box-sizing: border-box;
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-}
-
-.openmi-sidebar-top {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.openmi-side-brand {
-  padding: 2px 8px;
-}
-
-.openmi-side-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.openmi-side-group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.openmi-side-label {
-  font-size: 10.5px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #6e6e77;
-  padding: 4px 10px 2px;
-}
-
-.openmi-side-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 10px;
-  border-radius: 8px;
-  color: #4a4a52;
-  text-decoration: none;
-  font-weight: 500;
-  font-size: 13px;
-  line-height: 1.3;
-  transition: background 0.12s ease, color 0.12s ease;
-}
-
-.openmi-side-link:hover {
-  background: #efefef;
-  color: #141417;
-  text-decoration: none;
-}
-
-.openmi-side-link.is-active {
-  background: #FFB5D8;
-  color: #141417;
-  font-weight: 600;
-}
-
-.openmi-topbar-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.openmi-sidebar-footer,
-.openmi-custom-sidebar-version {
-  margin-top: 10px;
-  padding: 10px 6px 0;
-  border-top: 1px solid #ECECEF;
-  display: flex;
-  align-items: center;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #121215;
+  line-height: 1.1;
 }
 
 .openmi-version-badge {
@@ -251,21 +100,284 @@ body.has-auto-sidebar {
   align-items: center;
   padding: 2px 8px;
   border-radius: 999px;
-  border: 1px solid #E2E4E9;
-  background: #F6F6F8;
-  color: #5a5a64;
+  border: 1px solid #DCD7CD;
+  background: #EFECE4;
+  color: #57545E;
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.4;
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
 
+.om-desktop-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.om-nav-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 12px;
+  border-radius: 8px;
+  color: #46454D;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.om-nav-link:hover {
+  background: #ECE8DF;
+  color: #121215;
+  text-decoration: none;
+}
+
+.om-nav-link.is-active {
+  background: #FFFFFF;
+  color: #121215;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(18, 18, 21, 0.06), inset 0 0 0 1px #E0DBD1;
+}
+
+.om-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.om-nav-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 15px;
+  border-radius: 9px;
+  background: #121215;
+  color: #FFFFFF;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+
+.om-nav-cta:hover {
+  background: #27272E;
+  color: #FFFFFF;
+  text-decoration: none;
+}
+
+.om-nav-cta:active {
+  transform: translateY(1px);
+}
+
+.om-menu-btn {
+  display: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  border: 1px solid #D8D3C9;
+  background: #FFFFFF;
+  color: #121215;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.om-menu-btn:hover {
+  background: #EFECE4;
+  border-color: #C2BCB0;
+}
+
+/* Mobile Drawer */
+.om-mobile-drawer {
+  border-top: 1px solid #E4E0D8;
+  background: #FAF8F4;
+  box-shadow: 0 16px 36px rgba(18, 18, 21, 0.08);
+}
+
+.om-mobile-drawer[hidden] {
+  display: none;
+}
+
+.om-drawer-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 16px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.om-drawer-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.om-drawer-label {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6E6C73;
+  padding: 0 10px 6px;
+}
+
+.om-drawer-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 10px;
+  border-radius: 9px;
+  color: #2B2A30;
+  font-size: 14.5px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.om-drawer-link:hover {
+  background: #EFECE4;
+  color: #121215;
+}
+
+.om-drawer-link.is-active {
+  background: #FFB5D8;
+  color: #121215;
+  font-weight: 600;
+}
+
+.om-drawer-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #E4E0D8;
+}
+
+.om-drawer-cta,
+.om-drawer-signin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.om-drawer-cta {
+  background: #121215;
+  color: #FFFFFF;
+}
+
+.om-drawer-signin {
+  background: #FFFFFF;
+  color: #121215;
+  border: 1px solid #D3CEC4;
+}
+
+/* Unified Footer */
+.om-foot-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(220px, 1.35fr) minmax(0, 2.4fr);
+  gap: 40px;
+  align-items: start;
+}
+
+.om-foot-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.om-foot-blurb {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #46454D;
+  max-width: 300px;
+}
+
+.om-foot-meta {
+  margin: 0;
+  font-size: 12.5px;
+  color: #6E6C73;
+}
+
+.om-foot-meta a {
+  color: #46454D;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.om-foot-meta a:hover {
+  color: #121215;
+}
+
+.om-foot-cols {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.om-foot-heading {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6E6C73;
+  margin-bottom: 12px;
+}
+
+.om-foot-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.om-foot-list a {
+  font-size: 13.5px;
+  color: #46454D;
+  text-decoration: none;
+  transition: color 120ms ease;
+}
+
+.om-foot-list a:hover {
+  color: #121215;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Console Sidebar helpers (dashboard, provider, receipt, settings) */
+.openmi-custom-sidebar-version {
+  margin-top: 10px;
+  padding: 10px 6px 0;
+  border-top: 1px solid #E4E0D8;
+  display: flex;
+  align-items: center;
+}
+
 .openmi-sidebar-auth {
   margin-top: 10px;
   padding: 10px 6px 0;
-  border-top: 1px solid #ECECEF;
+  border-top: 1px solid #E4E0D8;
 }
 
 .openmi-side-auth-link {
@@ -276,22 +388,21 @@ body.has-auto-sidebar {
   height: 36px;
   padding: 0 12px;
   border-radius: 9px;
-  border: 1px solid #D4D4D8;
+  border: 1px solid #D3CEC4;
   background: #FFFFFF;
-  color: #141417;
+  color: #121215;
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
-  transition: background 0.12s ease, border-color 0.12s ease;
+  transition: background 120ms ease, border-color 120ms ease;
 }
 
 .openmi-side-auth-link:hover {
-  background: #F4F4F6;
-  border-color: #A1A1AA;
-  text-decoration: none;
+  background: #EFECE4;
+  border-color: #B8B2A6;
 }
 
-/* Consistent signed-in account header bar across pages */
+/* Signed-in account pill */
 .account-header-bar {
   display: inline-flex;
   align-items: center;
@@ -299,14 +410,14 @@ body.has-auto-sidebar {
   padding: 4px 6px 4px 12px;
   border-radius: 999px;
   background: #FFFFFF;
-  border: 1px solid #E2E4E9;
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  border: 1px solid #DDD8CE;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 .account-header-email {
   font-size: 12.5px;
   font-weight: 500;
-  color: #4a4a52;
+  color: #46454D;
   max-width: 210px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -321,23 +432,23 @@ body.has-auto-sidebar {
   height: 26px;
   padding: 0 10px;
   border-radius: 999px;
-  border: 1px solid #D4D4D8;
-  background: #F6F6F8;
-  color: #141417;
+  border: 1px solid #D3CEC4;
+  background: #F7F5F0;
+  color: #121215;
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   text-decoration: none;
-  transition: background 0.12s ease, border-color 0.12s ease;
+  transition: background 120ms ease, border-color 120ms ease;
 }
 
 .account-header-signout:hover {
-  background: #E9E9EE;
-  border-color: #B8B8C0;
+  background: #E9E5DC;
+  border-color: #B8B2A6;
 }
 
-/* Keep console .app-shell full-width so .sidebar stays pinned to the left edge */
+/* Keep console .app-shell full-width so .sidebar stays pinned to left edge */
 body.has-sidebar {
   margin: 0 !important;
   padding: 0 !important;
@@ -350,17 +461,38 @@ body.has-sidebar .app-shell {
   margin: 0;
 }
 
-/* ── Mobile Breakpoint: Top Nav Pills Only, No Sidebar ── */
-@media (max-width: 760px) {
-  .openmi-topbar {
-    display: block;
-  }
-
-  .openmi-sidebar {
+@media (max-width: 900px) {
+  .om-desktop-nav,
+  .om-nav-account {
     display: none;
   }
 
-  body.has-auto-sidebar {
-    padding-left: 0;
+  .om-menu-btn {
+    display: inline-flex;
+  }
+
+  .openmi-topbar-inner {
+    padding: 0 16px;
+  }
+
+  .om-foot-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .om-foot-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .openmi-topbar.openmi-topbar-console {
+    display: block;
+  }
+}
+
+@media (max-width: 480px) {
+  .openmi-version-badge {
+    display: none;
   }
 }

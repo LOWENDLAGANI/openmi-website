@@ -1,7 +1,7 @@
 (function () {
-  const DEFAULT_VERSION = "0.3.27";
-  const DEFAULT_ANDROID_VERSION = "1.4.7";
-  const DEFAULT_DESKTOP_VERSION = "1.3.3";
+  const DEFAULT_VERSION = "0.3.28";
+  const DEFAULT_ANDROID_VERSION = "1.4.8";
+  const DEFAULT_DESKTOP_VERSION = "1.3.4";
 
   // Single shared source of truth for starter token copy across website scripts & HTML
   const OPENMI_CONFIG = Object.freeze({
@@ -19,65 +19,92 @@
     document.head.appendChild(s);
   }
 
-  const TABS = [
-    { label: "Home", href: "/", match: ["/"] },
-    { label: "Try Free", href: "/try", match: ["/try", "/analyze"] },
+  const HEADER_LINKS = [
+    { label: "Try", href: "/try", match: ["/try", "/analyze"] },
     { label: "Download", href: "/download", match: ["/download"] },
-    { label: "Pricing", href: "/pay", match: ["/pay", "/pricing"] },
     { label: "Models", href: "/models", match: ["/models"] },
+    { label: "Pricing", href: "/pay", match: ["/pay", "/pricing"] },
     { label: "Docs", href: "/docs", match: ["/docs"] },
-    { label: "Dashboard", href: "/dashboard", match: ["/dashboard"] },
     { label: "Changelog", href: "/changelog", match: ["/changelog"] },
-    { label: "Status", href: "/status", match: ["/status"] },
+  ];
+
+  const DRAWER_SECONDARY = [
+    { label: "Dashboard", href: "/dashboard", match: ["/dashboard"] },
+    { label: "Providers (BYOK)", href: "/provider", match: ["/provider"] },
+    { label: "System Status", href: "/status", match: ["/status"] },
     { label: "Support", href: "/support", match: ["/support"] },
-    { label: "GitHub", href: "https://github.com/LOWENDLAGANI", match: [], external: true }
+    { label: "GitHub", href: "https://github.com/LOWENDLAGANI", match: [], external: true },
   ];
 
   const SIDEBAR_GROUPS = [
     {
-      label: "Explore",
-      items: [
-        { label: "Home", href: "/", match: ["/"] },
-        { label: "Try Now (No Signup)", href: "/try", match: ["/try", "/analyze"] },
-        { label: "Download", href: "/download", match: ["/download"] },
-        { label: "Pricing", href: "/pay", match: ["/pay", "/pricing"] },
-        { label: "Models", href: "/models", match: ["/models"] },
-        { label: "Docs", href: "/docs", match: ["/docs"] }
-      ]
-    },
-    {
-      label: "Account",
+      label: "Workspace",
       items: [
         { label: "Dashboard", href: "/dashboard", match: ["/dashboard"] },
         { label: "Providers (BYOK)", href: "/provider", match: ["/provider"] },
         { label: "Receipts", href: "/receipt", match: ["/receipt"] },
-        { label: "Settings", href: "/settings", match: ["/settings"] }
-      ]
+        { label: "Settings", href: "/settings", match: ["/settings"] },
+      ],
     },
     {
-      label: "Community",
+      label: "Product",
+      items: [
+        { label: "Home", href: "/", match: ["/"] },
+        { label: "Try in Browser", href: "/try", match: ["/try", "/analyze"] },
+        { label: "Download", href: "/download", match: ["/download"] },
+        { label: "Pricing", href: "/pay", match: ["/pay", "/pricing"] },
+        { label: "Models", href: "/models", match: ["/models"] },
+        { label: "Docs", href: "/docs", match: ["/docs"] },
+      ],
+    },
+    {
+      label: "Links",
       items: [
         { label: "Changelog", href: "/changelog", match: ["/changelog"] },
         { label: "Status", href: "/status", match: ["/status"] },
-        { label: "Send Feedback", href: "mailto:support@openmi.space?subject=Openmi%20Feedback", match: [], external: true },
+        { label: "Support", href: "/support", match: ["/support"] },
         { label: "GitHub", href: "https://github.com/LOWENDLAGANI", match: [], external: true },
-        { label: "Support", href: "/support", match: ["/support"] }
-      ]
-    }
+      ],
+    },
   ];
 
-  const FOOTER_LINKS = [
-    { label: "Download", href: "/download" },
-    { label: "Pricing", href: "/pay" },
-    { label: "Docs", href: "/docs" },
-    { label: "Changelog", href: "/changelog" },
-    { label: "Status", href: "/status" },
-    { label: "Feedback", href: "mailto:support@openmi.space?subject=Openmi%20Feedback", external: true },
-    { label: "Support", href: "/support" },
-    { label: "Privacy", href: "/privacy" },
-    { label: "Terms", href: "/terms" },
-    { label: "Refund Policy", href: "/refund-policy" },
-    { label: "GitHub", href: "https://github.com/LOWENDLAGANI", external: true }
+  const FOOTER_COLUMNS = [
+    {
+      heading: "Product",
+      links: [
+        { label: "Try in Browser", href: "/try" },
+        { label: "Download", href: "/download" },
+        { label: "Models", href: "/models" },
+        { label: "Pricing", href: "/pay" },
+      ],
+    },
+    {
+      heading: "Resources",
+      links: [
+        { label: "Documentation", href: "/docs" },
+        { label: "Changelog", href: "/changelog" },
+        { label: "System Status", href: "/status" },
+        { label: "Support", href: "/support" },
+      ],
+    },
+    {
+      heading: "Account",
+      links: [
+        { label: "Dashboard", href: "/dashboard" },
+        { label: "Providers (BYOK)", href: "/provider" },
+        { label: "Receipts", href: "/receipt" },
+        { label: "Settings", href: "/settings" },
+      ],
+    },
+    {
+      heading: "Open Source & Legal",
+      links: [
+        { label: "GitHub", href: "https://github.com/LOWENDLAGANI", external: true },
+        { label: "Privacy", href: "/privacy" },
+        { label: "Terms", href: "/terms" },
+        { label: "Refund Policy", href: "/refund-policy" },
+      ],
+    },
   ];
 
   const LOGO_SVG =
@@ -153,12 +180,12 @@
     if (!sidebar) return;
     const brandSub = sidebar.querySelector(".brand-sub");
     if (brandSub) {
-      brandSub.textContent = "Desktop · Terminal · Android · Web";
+      brandSub.textContent = "Android · Desktop · CLI · Web";
     }
     const sideNav = sidebar.querySelector(".side-nav");
     if (sideNav) {
       sideNav.innerHTML = SIDEBAR_GROUPS.map((group, idx) => {
-        const labelStyle = idx > 0 ? ' style="margin-top:6px;"' : "";
+        const labelStyle = idx > 0 ? ' style="margin-top:8px;"' : "";
         const linksHtml = group.items.map((item) => {
           const isActive = isRouteActive(current, item.match);
           const cls = isActive ? "side-link is-active" : "side-link";
@@ -173,15 +200,19 @@
     if (!sidebar.querySelector(".sidebar-footer") && !sidebar.querySelector(".openmi-sidebar-auth")) {
       const authWrap = document.createElement("div");
       authWrap.className = "openmi-sidebar-auth";
-      authWrap.innerHTML = `<a href="/login?next=${encodeURIComponent(current)}" class="openmi-side-auth-link">Sign in / Account</a>`;
+      authWrap.innerHTML = `<a href="/login?next=${encodeURIComponent(current)}" class="openmi-side-auth-link">Sign in</a>`;
       sidebar.appendChild(authWrap);
     }
   }
 
   function renderUnifiedFooters() {
-    const linksHtml = FOOTER_LINKS.map((link) => {
-      const extra = link.external ? ' target="_blank" rel="noopener noreferrer"' : "";
-      return `<a href="${link.href}"${extra}>${link.label}</a>`;
+    const colsHtml = FOOTER_COLUMNS.map((col) => {
+      const links = col.links.map((link) => {
+        const extra = link.external ? ' target="_blank" rel="noopener noreferrer"' : "";
+        const suffix = link.external ? ' <span aria-hidden="true">&#8599;</span>' : "";
+        return `<li><a href="${link.href}"${extra}>${link.label}${suffix}</a></li>`;
+      }).join("");
+      return `<div class="om-foot-col"><div class="om-foot-heading">${col.heading}</div><ul class="om-foot-list">${links}</ul></div>`;
     }).join("");
 
     document.querySelectorAll("footer.site-footer").forEach((footer) => {
@@ -192,19 +223,21 @@
         footer.appendChild(inner);
       }
       inner.innerHTML =
-        `<div style="display:flex;flex-direction:column;gap:4px;">` +
-          `<a href="/" class="brand-link" style="font-size:14px;">` +
-            `<span class="brand-mark" style="width:28px;height:28px;font-size:13px;" aria-hidden="true">${LOGO_SVG}</span>` +
-            `<span>Openmi — your AI coding agent, on your phone.</span>` +
-          `</a>` +
-          `<span style="font-size:12px;color:#6e6e77;">Built by <a href="https://github.com/LOWENDLAGANI" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;">LOWENDLAGANI</a> &middot; <a href="mailto:support@openmi.space" style="color:inherit;text-decoration:underline;">support@openmi.space</a></span>` +
-        `</div>` +
-        `<div class="footer-links">${linksHtml}</div>`;
+        `<div class="om-foot-grid">` +
+          `<div class="om-foot-brand">` +
+            `<a href="/" class="openmi-brand" aria-label="Openmi Home">` +
+              `<span class="openmi-brand-mark" aria-hidden="true">${LOGO_SVG}</span>` +
+              `<span class="openmi-brand-title">Openmi</span>` +
+            `</a>` +
+            `<p class="om-foot-blurb">AI coding agent for Android, Windows Desktop, Terminal CLI, and the browser. Client apps are MIT-licensed.</p>` +
+            `<p class="om-foot-meta">Built by <a href="https://github.com/LOWENDLAGANI" target="_blank" rel="noopener noreferrer">LOWENDLAGANI</a> &middot; <a href="mailto:support@openmi.space">support@openmi.space</a></p>` +
+          `</div>` +
+          `<div class="om-foot-cols">${colsHtml}</div>` +
+        `</div>`;
     });
   }
 
   function injectExtraVersionBadges(initialLabel) {
-    // Append version badge to custom console sidebars (dashboard, provider, receipt, settings)
     const customSidebar = document.querySelector(".sidebar");
     if (customSidebar && !customSidebar.querySelector("[data-openmi-version]")) {
       const foot = document.createElement("div");
@@ -222,82 +255,100 @@
     const current = normalizePath(window.location.pathname);
     const hasCustomSidebar = document.body.classList.contains("has-sidebar");
 
-    const pillsHtml = TABS.map((tab) => {
-      const isActive = isRouteActive(current, tab.match);
-      const cls = isActive ? "openmi-nav-pill is-active" : "openmi-nav-pill";
+    const desktopLinksHtml = HEADER_LINKS.map((item) => {
+      const isActive = isRouteActive(current, item.match);
+      const cls = isActive ? "om-nav-link is-active" : "om-nav-link";
       const aria = isActive ? ' aria-current="page"' : "";
-      const ext = tab.external ? ' target="_blank" rel="noopener noreferrer"' : "";
-      return `<a href="${tab.href}" class="${cls}"${aria}${ext}>${tab.label}</a>`;
+      return `<a href="${item.href}" class="${cls}"${aria}>${item.label}</a>`;
     }).join("");
 
+    const drawerPrimaryHtml = HEADER_LINKS.map((item) => {
+      const isActive = isRouteActive(current, item.match);
+      const cls = isActive ? "om-drawer-link is-active" : "om-drawer-link";
+      const aria = isActive ? ' aria-current="page"' : "";
+      return `<a href="${item.href}" class="${cls}"${aria}>${item.label}</a>`;
+    }).join("");
+
+    const drawerSecondaryHtml = DRAWER_SECONDARY.map((item) => {
+      const isActive = isRouteActive(current, item.match);
+      const cls = isActive ? "om-drawer-link is-active" : "om-drawer-link";
+      const aria = isActive ? ' aria-current="page"' : "";
+      const ext = item.external ? ' target="_blank" rel="noopener noreferrer"' : "";
+      const suffix = item.external ? ' <span aria-hidden="true">&#8599;</span>' : "";
+      return `<a href="${item.href}" class="${cls}"${aria}${ext}>${item.label}${suffix}</a>`;
+    }).join("");
+
+    const headerClass = hasCustomSidebar ? "openmi-topbar openmi-topbar-console" : "openmi-topbar";
+
     const topbarHtml =
-      `<header class="openmi-topbar">` +
+      `<header class="${headerClass}">` +
         `<div class="openmi-topbar-inner">` +
-          `<div class="openmi-topbar-head">` +
+          `<div class="om-header-left">` +
             `<a href="/" class="openmi-brand" aria-label="Openmi Home">` +
               `<span class="openmi-brand-mark" aria-hidden="true">${LOGO_SVG}</span>` +
               `<span class="openmi-brand-title">Openmi</span>` +
             `</a>` +
             `<span class="openmi-version-badge" data-openmi-version>${initialLabel}</span>` +
           `</div>` +
-          `<nav class="openmi-nav" aria-label="Mobile navigation">${pillsHtml}</nav>` +
+          `<nav class="om-desktop-nav" aria-label="Primary navigation">${desktopLinksHtml}</nav>` +
+          `<div class="om-header-right">` +
+            `<a href="/dashboard" class="om-nav-link om-nav-account${current === "/dashboard" ? " is-active" : ""}">Dashboard</a>` +
+            `<a href="/try" class="om-nav-cta">Try free</a>` +
+            `<button type="button" class="om-menu-btn" id="om-menu-toggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="om-mobile-drawer">` +
+              `<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">` +
+                `<path d="M2.5 5H15.5M2.5 9H15.5M2.5 13H15.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>` +
+              `</svg>` +
+            `</button>` +
+          `</div>` +
+        `</div>` +
+        `<div class="om-mobile-drawer" id="om-mobile-drawer" hidden>` +
+          `<div class="om-drawer-inner">` +
+            `<div class="om-drawer-group">` +
+              `<div class="om-drawer-label">Product</div>` +
+              `${drawerPrimaryHtml}` +
+            `</div>` +
+            `<div class="om-drawer-group">` +
+              `<div class="om-drawer-label">Account &amp; Links</div>` +
+              `${drawerSecondaryHtml}` +
+            `</div>` +
+            `<div class="om-drawer-actions">` +
+              `<a href="/try" class="om-drawer-cta">Try in browser</a>` +
+              `<a href="/login?next=${encodeURIComponent(current)}" class="om-drawer-signin">Sign in</a>` +
+            `</div>` +
+          `</div>` +
         `</div>` +
       `</header>`;
 
-    let sidebarHtml = "";
-    if (!hasCustomSidebar) {
-      document.body.classList.add("has-auto-sidebar");
-      const groupsHtml = SIDEBAR_GROUPS.map((group) => {
-        const linksHtml = group.items.map((item) => {
-          const isActive = isRouteActive(current, item.match);
-          const cls = isActive ? "openmi-side-link is-active" : "openmi-side-link";
-          const aria = isActive ? ' aria-current="page"' : "";
-          const ext = item.external ? ' target="_blank" rel="noopener noreferrer"' : "";
-          const suffix = item.external ? ' <span aria-hidden="true">&#8599;</span>' : "";
-          return `<a href="${item.href}" class="${cls}"${aria}${ext}>${item.label}${suffix}</a>`;
-        }).join("");
-        return `<div class="openmi-side-group"><div class="openmi-side-label">${group.label}</div>${linksHtml}</div>`;
-      }).join("");
-
-      sidebarHtml =
-        `<aside class="openmi-sidebar" aria-label="Primary navigation">` +
-          `<div class="openmi-sidebar-top">` +
-            `<a href="/" class="openmi-brand openmi-side-brand" aria-label="Openmi Home">` +
-              `<span class="openmi-brand-mark" aria-hidden="true">${LOGO_SVG}</span>` +
-              `<div>` +
-                `<div class="openmi-brand-title">Openmi</div>` +
-                `<div class="openmi-brand-sub">Terminal · Android · Web</div>` +
-              `</div>` +
-            `</a>` +
-            `<nav class="openmi-side-nav">${groupsHtml}</nav>` +
-          `</div>` +
-          `<div class="openmi-sidebar-footer" style="flex-direction:column;align-items:stretch;gap:10px;">` +
-            `<a href="/login?next=${encodeURIComponent(current)}" class="openmi-side-auth-link">Sign in / Account</a>` +
-            `<span class="openmi-version-badge" data-openmi-version style="align-self:flex-start;">${initialLabel}</span>` +
-          `</div>` +
-        `</aside>`;
-    } else {
+    if (hasCustomSidebar) {
       renderConsoleSidebarNav(current);
     }
 
-    mount.innerHTML = topbarHtml + sidebarHtml;
+    mount.innerHTML = topbarHtml;
+
+    const toggleBtn = document.getElementById("om-menu-toggle");
+    const drawer = document.getElementById("om-mobile-drawer");
+    if (toggleBtn && drawer) {
+      toggleBtn.addEventListener("click", () => {
+        const isOpen = !drawer.hasAttribute("hidden");
+        if (isOpen) {
+          drawer.setAttribute("hidden", "");
+          toggleBtn.setAttribute("aria-expanded", "false");
+        } else {
+          drawer.removeAttribute("hidden");
+          toggleBtn.setAttribute("aria-expanded", "true");
+        }
+      });
+    }
+
     document.querySelectorAll("[data-openmi-starter-tokens]").forEach((el) => {
       el.textContent = OPENMI_CONFIG.STARTER_TOKENS_LABEL;
     });
     document.querySelectorAll("[data-openmi-starter-tokens-full]").forEach((el) => {
       el.textContent = OPENMI_CONFIG.STARTER_TOKENS_FULL;
     });
-    renderUnifiedFooters(initialLabel);
+    renderUnifiedFooters();
     injectExtraVersionBadges(initialLabel);
     syncVersionFromConfig();
-
-    // Ensure the active tab is scrolled into view on narrow mobile screens
-    if (window.matchMedia && window.matchMedia("(max-width: 760px)").matches) {
-      const activeEl = mount.querySelector(".openmi-nav-pill.is-active");
-      if (activeEl && typeof activeEl.scrollIntoView === "function") {
-        activeEl.scrollIntoView({ behavior: "instant", block: "nearest", inline: "center" });
-      }
-    }
   }
 
   if (document.readyState === "loading") {

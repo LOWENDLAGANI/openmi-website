@@ -4,22 +4,22 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <meta name="theme-color" content="#FFB5D8" />
-  <meta name="description" content="Openmi — your AI coding agent, on your phone. Built for Android developers and students, with companion Desktop and Terminal CLI apps. Free: 2M tokens, no card." />
-  <title>Openmi — Your AI Coding Agent, On Your Phone</title>
+  <meta name="theme-color" content="#F7F5F0" />
+  <meta name="description" content="Openmi is an AI coding agent for Android, Windows Desktop, Terminal CLI, and the browser. Start with 2M starter tokens, no card, zero ads." />
+  <title>Openmi | AI Coding Agent for Android, Desktop, and Terminal</title>
   <link rel="canonical" href="https://www.openmi.space/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Openmi" />
-  <meta property="og:title" content="Openmi — Your AI Coding Agent, On Your Phone" />
-  <meta property="og:description" content="An AI coding agent that runs on your Android phone, your terminal, and your desktop. Try it now with no signup — or start free with 2M tokens, no card." />
+  <meta property="og:title" content="Openmi | AI Coding Agent for Android, Desktop, and Terminal" />
+  <meta property="og:description" content="Clone repos, edit files, and run Linux commands from your Android phone, Windows desktop, or terminal. Start free with 2M tokens, no card." />
   <meta property="og:url" content="https://www.openmi.space/" />
   <meta property="og:image" content="https://www.openmi.space/og-image.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Openmi — your AI coding agent, on your phone." />
+  <meta property="og:image:alt" content="Openmi AI coding agent on Android, Desktop, and Terminal." />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Openmi — Your AI Coding Agent, On Your Phone" />
-  <meta name="twitter:description" content="An AI coding agent that runs on your Android phone, your terminal, and your desktop. Free: 2M tokens, no card." />
+  <meta name="twitter:title" content="Openmi | AI Coding Agent for Android, Desktop, and Terminal" />
+  <meta name="twitter:description" content="Clone repos, edit files, and run Linux commands from your Android phone, Windows desktop, or terminal. Start free with 2M tokens, no card." />
   <meta name="twitter:image" content="https://www.openmi.space/og-image.jpg" />
   <script type="application/ld+json">
   {
@@ -42,99 +42,420 @@
           "price": "0",
           "priceCurrency": "MYR"
         },
-        "description": "Openmi — your AI coding agent, on your phone. Built for Android developers and students, plus Desktop and Terminal CLI."
+        "description": "AI coding agent for Android, Windows Desktop, Terminal CLI, and the browser."
       }
     ]
   }
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/site.css?v=20261214" />
-  <link rel="stylesheet" href="/nav.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/site.css?v=20261217" />
+  <link rel="stylesheet" href="/nav.css?v=20261217" />
   <style>
-    .screenshots-grid {
+    /* Editorial Split Hero */
+    .home-hero {
+      padding: 64px 0 56px;
+    }
+
+    .home-hero-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      gap: 48px;
+      align-items: center;
+    }
+
+    .home-kicker {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--pink-ink);
+      margin-bottom: 14px;
+    }
+
+    .home-h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(42px, 5.4vw, 66px);
+      font-weight: 600;
+      line-height: 1.02;
+      letter-spacing: -0.032em;
+      color: var(--ink);
+    }
+
+    .home-h1 em {
+      font-style: italic;
+      font-weight: 500;
+    }
+
+    .home-lead {
+      margin: 20px 0 0;
+      max-width: 520px;
+      font-size: 16.5px;
+      line-height: 1.62;
+      color: var(--ink-secondary);
+    }
+
+    .home-cta-row {
+      margin-top: 28px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .home-cta-row .btn-hero {
+      padding: 14px 22px;
+      font-size: 14.5px;
+    }
+
+    .home-cta-row .btn-secondary {
+      padding: 14px 18px;
+      font-size: 14.5px;
+    }
+
+    .home-facts {
+      margin: 24px 0 0;
+      padding: 16px 0 0;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 20px;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .home-facts a {
+      color: var(--ink);
+      font-weight: 500;
+      text-decoration: underline;
+      text-decoration-color: var(--border-strong);
+      text-underline-offset: 3px;
+    }
+
+    .home-facts a:hover {
+      text-decoration-color: var(--ink);
+    }
+
+    /* Interactive Preview Column */
+    .hero-demo {
+      min-width: 0;
+    }
+
+    .hero-demo-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .hero-demo .preview-tab {
+      padding: 6px 12px;
+      font-size: 12.5px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+    }
+
+    .hero-demo .terminal-frame-wrap {
+      margin: 0;
+      max-width: none;
+    }
+
+    .hero-demo .terminal-body {
+      min-height: 300px;
+      padding: 18px 20px;
+      font-size: 12.5px;
+    }
+
+    /* Android Gallery */
+    .shot-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 18px;
-      margin-top: 20px;
     }
-    @media (max-width: 820px) {
-      .screenshots-grid { grid-template-columns: 1fr; }
+
+    .shot-item {
+      margin: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
     }
-    .shot-card {
-      background: #ffffff;
-      border: 1px solid #e5e5e7;
-      border-radius: 18px;
-      padding: 12px;
+
+    @media (hover: hover) {
+      .shot-item:hover {
+        transform: translateY(-2px);
+        border-color: var(--border-strong);
+        box-shadow: var(--shadow-card);
+      }
+    }
+
+    .shot-media {
+      border-radius: 11px;
+      overflow: hidden;
+      background: #0d0d10;
+      border: 1px solid var(--border);
+      aspect-ratio: 9 / 19.5;
+    }
+
+    .shot-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      display: block;
+    }
+
+    .shot-cap {
+      padding: 0 4px 4px;
+    }
+
+    .shot-cap-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      margin: 0 0 4px;
+      letter-spacing: -0.01em;
+    }
+
+    .shot-cap-text {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--ink-secondary);
+    }
+
+    /* 4-Surface Platform Grid */
+    .surface-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .surface-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 26px;
       display: flex;
       flex-direction: column;
       gap: 10px;
+      box-shadow: var(--shadow-sm);
     }
-    .shot-card img {
-      width: 100%;
-      height: auto;
-      border-radius: 12px;
-      border: 1px solid #ececef;
-      display: block;
-    }
-    .shot-caption {
-      font-size: 13px;
-      color: #4a4a52;
-      margin: 0;
-      padding: 0 4px;
-    }
-    .ecosystem-strip {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 16px;
-    }
-    @media (max-width: 820px) {
-      .ecosystem-strip { grid-template-columns: 1fr; }
-    }
-    .ecosystem-item {
-      background: #fff;
-      border: 1px solid #e5e5e7;
-      border-radius: 14px;
-      padding: 18px 20px;
-    }
-    .ecosystem-item h3 {
-      margin: 0 0 6px;
-      font-size: 15px;
-      color: #141417;
-    }
-    .ecosystem-item p {
-      margin: 0;
-      font-size: 13.5px;
-      color: #4a4a52;
-      line-height: 1.55;
-    }
-    .trust-bar {
+
+    .surface-head {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
+      align-items: baseline;
       justify-content: space-between;
-      gap: 14px;
-      background: #ffffff;
-      border: 1px solid #e5e5e7;
-      border-radius: 14px;
-      padding: 16px 20px;
-      font-size: 13.5px;
-      color: #4a4a52;
-    }
-    .trust-links {
-      display: flex;
+      gap: 12px;
       flex-wrap: wrap;
-      gap: 14px;
+    }
+
+    .surface-card h3 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .surface-ver {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .surface-card p {
+      margin: 0;
+      font-size: 14.5px;
+      line-height: 1.6;
+      color: var(--ink-secondary);
+    }
+
+    .surface-card code {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      background: var(--surface-subtle);
+      padding: 1px 5px;
+      border-radius: 5px;
+      color: var(--ink);
+    }
+
+    .surface-foot {
+      margin-top: auto;
+      padding-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 13.5px;
       font-weight: 600;
     }
-    .trust-links a {
-      color: #141417;
+
+    .surface-foot a {
+      color: var(--ink);
       text-decoration: underline;
+      text-decoration-color: var(--border-strong);
       text-underline-offset: 3px;
     }
+
+    .surface-foot a:hover {
+      text-decoration-color: var(--pink-ink);
+      color: var(--pink-ink);
+    }
+
+    /* Pricing / Token Mechanics Strip */
+    .model-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .model-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .model-box.is-highlight {
+      border-color: var(--ink);
+      box-shadow: var(--shadow-card);
+    }
+
+    .model-label {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+    }
+
+    .model-price {
+      font-family: var(--font-display);
+      font-size: 32px;
+      font-weight: 600;
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      margin-top: 4px;
+    }
+
+    .model-price span {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink-muted);
+    }
+
+    .model-box p {
+      margin: 6px 0 0;
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--ink-secondary);
+    }
+
+    .model-box .surface-foot {
+      padding-top: 12px;
+    }
+
+    /* Open Source Bar */
+    .oss-band {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .oss-copy {
+      max-width: 620px;
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--ink-secondary);
+    }
+
+    .oss-copy strong {
+      color: var(--ink);
+    }
+
+    .oss-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+
+    .oss-links a {
+      color: var(--ink);
+      text-decoration: underline;
+      text-decoration-color: var(--border-strong);
+      text-underline-offset: 3px;
+    }
+
+    .oss-links a:hover {
+      text-decoration-color: var(--ink);
+    }
+
     .section-last {
-      padding-bottom: 48px;
+      padding-bottom: 24px;
+    }
+
+    @media (max-width: 980px) {
+      .home-hero-grid {
+        grid-template-columns: 1fr;
+        gap: 36px;
+      }
+
+      .shot-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .model-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .home-hero {
+        padding: 40px 0 36px;
+      }
+
+      .surface-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .home-cta-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .home-cta-row .btn {
+        justify-content: center;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .shot-grid {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
@@ -143,135 +464,297 @@
 
   <main>
     <!-- Hero -->
-    <section class="hero">
+    <section class="home-hero">
       <div class="container">
-        <div class="section-kicker" style="margin-bottom:10px;">Openmi &mdash; your AI coding agent, on your phone.</div>
-        <h1 class="hero-title">An AI coding agent that runs<br />on your Android phone.</h1>
-        <p class="hero-subtitle">
-          Built for Android developers and students who want to clone repos, run real Linux tools, and ship fixes without a laptop — plus companion Windows Desktop and Terminal CLI apps when you're at your desk.
-        </p>
+        <div class="home-hero-grid">
+          <div>
+            <div class="home-kicker">Android &middot; Windows Desktop &middot; Terminal CLI &middot; Web</div>
+            <h1 class="home-h1">An AI coding agent that runs <em>where you actually work</em>.</h1>
+            <p class="home-lead">
+              Openmi ships as a native Android app with an on-device Linux shell, a Windows desktop client, and a Rust terminal CLI. All three share one account, the same <code>OPENMI.md</code> project rules, and exact-byte <code>/undo</code> checkpoints.
+            </p>
 
-        <div class="hero-actions">
-          <a href="/try" class="btn btn-hero">Try it now, no signup</a>
-          <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/openmi-android.apk" class="btn btn-secondary" style="padding:14px 22px;">Download Android APK (<span data-openmi-android-version>v1.4.7</span>)</a>
+            <div class="home-cta-row">
+              <a href="/try" class="btn btn-hero">Try in browser, no signup</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/openmi-android.apk" class="btn btn-secondary"><span>Download Android APK (<span data-openmi-android-version>v1.4.8</span>)</span></a>
+            </div>
+
+            <div class="home-facts">
+              <span><span data-openmi-starter-tokens>2M</span> starter tokens free, no card</span>
+              <span>Zero ads</span>
+              <span><a href="/download#desktop">Windows Desktop (<span data-openmi-desktop-version>v1.3.4</span>)</a></span>
+              <span><a href="/download#cli">Terminal CLI (<span data-openmi-version>v0.3.28</span>)</a></span>
+            </div>
+          </div>
+
+          <div class="hero-demo">
+            <div class="hero-demo-tabs" role="tablist" aria-label="Openmi client previews">
+              <button type="button" class="preview-tab is-active" role="tab" aria-selected="true" data-preview-tab="android">Android Shell</button>
+              <button type="button" class="preview-tab" role="tab" aria-selected="false" data-preview-tab="cli">Terminal CLI</button>
+              <button type="button" class="preview-tab" role="tab" aria-selected="false" data-preview-tab="undo">Checkpoint /undo</button>
+            </div>
+
+            <div class="terminal-frame-wrap">
+              <div class="terminal-window">
+                <div class="terminal-chrome">
+                  <div class="terminal-dots" aria-hidden="true">
+                    <span class="terminal-dot is-pink"></span>
+                    <span class="terminal-dot is-lime"></span>
+                    <span class="terminal-dot"></span>
+                  </div>
+                  <div class="terminal-title">openmi &middot; ~/repos/api-server</div>
+                  <span class="terminal-badge">BYOK / Cloud</span>
+                </div>
+
+                <div class="terminal-body">
+                  <!-- Panel 1: Android -->
+                  <div class="term-panel is-active" data-preview-panel="android">
+                    <div class="tui-bar">
+                      <span class="tui-brand">openmi-android</span>
+                      <span class="tui-meta">ubuntu-24.04 aarch64</span>
+                      <span class="tui-credits">1.84M tokens</span>
+                    </div>
+                    <p class="tui-line tui-user">Fix the failing pagination test in routes/orders.py</p>
+                    <div class="tui-tool"><span class="ok">read</span> <span class="path">routes/orders.py</span> (lines 42-88)</div>
+                    <div class="tui-tool"><span class="ok">edit</span> <span class="path">routes/orders.py</span></div>
+                    <div class="tui-diff">
+                      <span class="diff-ctx">  offset = max(0, (page - 1) * limit)</span>
+                      <span class="diff-del">- next_page = page + 1 if len(rows) &gt;= limit else None</span>
+                      <span class="diff-add">+ next_page = page + 1 if len(rows) &gt; limit else None</span>
+                    </div>
+                    <div class="tui-tool"><span class="ok">shell</span> pytest tests/test_orders.py &rarr; 14 passed in 0.8s</div>
+                    <div class="tui-prompt-bar">
+                      <span>Checkpoint #3 saved</span>
+                      <span><kbd>/undo</kbd> revert &middot; <kbd>/model</kbd> switch</span>
+                    </div>
+                  </div>
+
+                  <!-- Panel 2: CLI -->
+                  <div class="term-panel" data-preview-panel="cli">
+                    <div class="tui-bar">
+                      <span class="tui-brand">openmi-cli</span>
+                      <span class="tui-meta">ratatui &middot; git:main</span>
+                      <span class="tui-credits">BYOK · 0 Openmi cost</span>
+                    </div>
+                    <p class="tui-line tui-user">npm install -g @minetallestmc/openmi &amp;&amp; openmi</p>
+                    <div class="tui-tool"><span class="ok">rules</span> loaded <span class="path">OPENMI.md</span> (18 lines)</div>
+                    <div class="tui-tool"><span class="ok">grep</span> "fetchUserSession" &rarr; 3 matches in <span class="path">src/auth/</span></div>
+                    <div class="tui-tool"><span class="ok">shell</span> cargo test --quiet &rarr; 42 passed</div>
+                    <p class="tui-line" style="margin-top:10px;color:#d4d2cc;">Updated token refresh retry limit to 2 attempts and added timeout coverage.</p>
+                    <div class="tui-prompt-bar">
+                      <span>PathGuard active</span>
+                      <span><kbd>Ctrl+C</kbd> stop &middot; <kbd>/diff</kbd> review</span>
+                    </div>
+                  </div>
+
+                  <!-- Panel 3: Undo -->
+                  <div class="term-panel" data-preview-panel="undo">
+                    <div class="tui-bar">
+                      <span class="tui-brand">checkpoints</span>
+                      <span class="tui-meta">exact-byte snapshots</span>
+                      <span class="tui-credits">3 turns</span>
+                    </div>
+                    <p class="tui-line tui-user">/undo 2</p>
+                    <div class="tui-tool"><span class="ok">restore</span> <span class="path">src/server.ts</span> (4,112 bytes)</div>
+                    <div class="tui-tool"><span class="ok">restore</span> <span class="path">src/middleware/rateLimit.ts</span> (1,890 bytes)</div>
+                    <div class="tui-tool"><span class="ok">remove</span> <span class="path">src/middleware/tmpCache.ts</span></div>
+                    <p class="tui-line" style="margin-top:10px;color:#d4d2cc;">Workspace reverted to before turn 2. Git staging area untouched.</p>
+                    <div class="tui-prompt-bar">
+                      <span>Zero stray files left behind</span>
+                      <span><kbd>/redo</kbd> reapply</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-
-        <p class="hero-install-alt" style="margin-top:16px;">
-          Starter tokens included &middot; Use your own API key at no Openmi token cost &middot; Zero ads &middot;
-          <a href="/download#desktop">Windows Desktop (<span data-openmi-desktop-version>v1.3.3</span>) &rarr;</a>
-          &middot;
-          <a href="/download#cli">Terminal CLI (<span data-openmi-version>v0.3.27</span>) &rarr;</a>
-        </p>
       </div>
     </section>
 
     <!-- Real Android Screenshots -->
-    <section class="section" style="padding-top:12px;">
+    <section class="section" id="android-preview">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">See It On Android</div>
-          <h2 class="section-title">Real code, real Linux shell, on your phone.</h2>
+          <div class="section-kicker">On Android</div>
+          <h2 class="section-title">What the Android app actually looks like</h2>
+          <p class="section-desc">Native Kotlin UI with an embedded Alpine or Ubuntu Linux environment, local project browser, themes, and in-app token tracking.</p>
         </div>
 
-        <div class="screenshots-grid">
-          <figure class="shot-card" style="margin:0;">
-            <img src="/docs/screenshots/android-1.jpg" alt="Openmi Android coding agent chat screen" loading="lazy" />
-            <figcaption class="shot-caption"><strong>1. Ask in plain English:</strong> Inspect files, plan edits, and review clean diffs on a phone screen.</figcaption>
+        <div class="shot-grid">
+          <figure class="shot-item">
+            <div class="shot-media">
+              <img src="/docs/screenshots/android-2.jpg" alt="Openmi Android project files view with Chat and Shell shortcuts" loading="lazy" />
+            </div>
+            <figcaption class="shot-cap">
+              <h3 class="shot-cap-title">Local projects &amp; shell</h3>
+              <p class="shot-cap-text">Switch between cloned repos and jump straight into Chat or the on-device Linux shell.</p>
+            </figcaption>
           </figure>
-          <figure class="shot-card" style="margin:0;">
-            <img src="/docs/screenshots/android-2.jpg" alt="Openmi Android embedded Linux terminal" loading="lazy" />
-            <figcaption class="shot-caption"><strong>2. Run real commands:</strong> Built-in Alpine or Ubuntu Linux shell with git, python, node, and tests.</figcaption>
+
+          <figure class="shot-item">
+            <div class="shot-media">
+              <img src="/docs/screenshots/android-1.jpg" alt="Openmi Android settings screen showing Light, Dusk, Dark, and OLED themes" loading="lazy" />
+            </div>
+            <figcaption class="shot-cap">
+              <h3 class="shot-cap-title">Themes &amp; in-app updates</h3>
+              <p class="shot-cap-text">Light, Dusk, Dark, and true OLED themes, custom color palettes, and background APK update checks.</p>
+            </figcaption>
           </figure>
-          <figure class="shot-card" style="margin:0;">
-            <img src="/docs/screenshots/android-3.jpg" alt="Openmi Android model and workspace controls" loading="lazy" />
-            <figcaption class="shot-caption"><strong>3. Switch models or BYOK:</strong> Use <span data-openmi-starter-tokens>2M</span> starter tokens or use your own API key at no Openmi token cost.</figcaption>
+
+          <figure class="shot-item">
+            <div class="shot-media">
+              <img src="/docs/screenshots/android-3.jpg" alt="Openmi Android account overview with live token balance and Termux link" loading="lazy" />
+            </div>
+            <figcaption class="shot-cap">
+              <h3 class="shot-cap-title">Account &amp; quick links</h3>
+              <p class="shot-cap-text">Check your remaining tokens, open Termux or GitHub, and configure Linux rootfs settings in one place.</p>
+            </figcaption>
+          </figure>
+
+          <figure class="shot-item">
+            <div class="shot-media">
+              <img src="/docs/screenshots/android-4.jpg" alt="Openmi Android Plans and Billing screen showing Free tier and RM 29 Paid Pass" loading="lazy" />
+            </div>
+            <figcaption class="shot-cap">
+              <h3 class="shot-cap-title">Clear token accounting</h3>
+              <p class="shot-cap-text">Expiring pass tokens always spend before your non-expiring wallet. No surprise renewals.</p>
+            </figcaption>
           </figure>
         </div>
       </div>
     </section>
 
-    <!-- Why Openmi (focused on the beachhead) -->
-    <section class="section" id="why-openmi">
+    <!-- 4 Surfaces -->
+    <section class="section" id="platforms">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">Why Openmi</div>
-          <h2 class="section-title">When you have no laptop</h2>
+          <div class="section-kicker">Four Surfaces, One Account</div>
+          <h2 class="section-title">Start on your phone, continue at your desk</h2>
+          <p class="section-desc">Use the client that fits the machine in front of you. Your balance, custom providers, and <code>OPENMI.md</code> instructions stay consistent.</p>
         </div>
-        <div class="ecosystem-strip">
-          <div class="ecosystem-item">
-            <h3>Runs natively on Android</h3>
-            <p>Claude Code and Cursor assume a laptop. Openmi gives you a native Kotlin app with an on-device Linux shell so you can code on the bus, in class, or away from your desk.</p>
+
+        <div class="surface-grid">
+          <article class="surface-card">
+            <div class="surface-head">
+              <h3>Android App</h3>
+              <span class="surface-ver" data-openmi-android-version>v1.4.8</span>
+            </div>
+            <p>Native Kotlin app with a built-in Alpine or Ubuntu Linux shell. Run <code>git</code>, <code>python</code>, <code>node</code>, and test suites on-device without carrying a laptop.</p>
+            <div class="surface-foot">
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/openmi-android.apk">Download APK</a>
+              <a href="/download#android">4-step install guide</a>
+            </div>
+          </article>
+
+          <article class="surface-card">
+            <div class="surface-head">
+              <h3>Windows Desktop</h3>
+              <span class="surface-ver" data-openmi-desktop-version>v1.3.4</span>
+            </div>
+            <p>Tauri v2 desktop app for Windows 10 and 11. Includes a multi-tab integrated terminal, diff viewer, and one-click checkpoint rollback.</p>
+            <div class="surface-foot">
+              <a href="/download#desktop">Download installer</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
+            </div>
+          </article>
+
+          <article class="surface-card">
+            <div class="surface-head">
+              <h3>Terminal CLI</h3>
+              <span class="surface-ver" data-openmi-version>v0.3.28</span>
+            </div>
+            <p>Interactive Rust (<code>ratatui</code>) TUI and headless mode for macOS, Linux, Windows, and Termux (<code>aarch64</code>). Works over SSH and in CI scripts.</p>
+            <div class="surface-foot">
+              <a href="/download#cli">Install via npm or curl</a>
+              <a href="/features/tui">TUI overview</a>
+            </div>
+          </article>
+
+          <article class="surface-card">
+            <div class="surface-head">
+              <h3>Web Repo Chat</h3>
+              <span class="surface-ver">No install</span>
+            </div>
+            <p>Paste any public GitHub repository URL and ask questions about the codebase right in your browser. No account required to try it.</p>
+            <div class="surface-foot">
+              <a href="/try">Open /try</a>
+              <a href="/models">Browse live models</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Honest Pricing & BYOK -->
+    <section class="section" id="pricing-overview">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Pricing &amp; BYOK</div>
+          <h2 class="section-title">No credit card to start, no recurring lock-in</h2>
+        </div>
+
+        <div class="model-strip">
+          <div class="model-box">
+            <div class="model-label">Starter</div>
+            <div class="model-price">RM 0 <span>one-time</span></div>
+            <p><span data-openmi-starter-tokens>2M</span> starter tokens included when you create an account. Zero ads, no card required, and your starter balance does not expire.</p>
+            <div class="surface-foot">
+              <a href="/try">Try without an account</a>
+            </div>
           </div>
-          <div class="ecosystem-item">
-            <h3>Your key, your cost</h3>
-            <p>Try a message in the browser with no signup, or create an account for <span data-openmi-starter-tokens>2M</span> starter tokens. Use your own API keys with any OpenAI-compatible provider at no Openmi token cost.</p>
+
+          <div class="model-box is-highlight">
+            <div class="model-label">Pro Pass</div>
+            <div class="model-price">RM 29 <span>/ 30 days</span></div>
+            <p>50M tokens valid for 30 days, access to frontier models, and stackable passes (15-day pass also available). Pay once via SociaBuzz with no auto-charge.</p>
+            <div class="surface-foot">
+              <a href="/pay">See full pricing</a>
+              <a href="/models">Check model catalog</a>
+            </div>
           </div>
-          <div class="ecosystem-item">
-            <h3>Desktop &amp; Terminal when you need them</h3>
-            <p>Same account, same <code>OPENMI.md</code> project rules, and exact-byte <code>/undo</code> checkpoints on <a href="/download#desktop">Windows Desktop</a> and <a href="/download#cli">Terminal CLI</a>.</p>
+
+          <div class="model-box">
+            <div class="model-label">Bring Your Own Key</div>
+            <div class="model-price">RM 0 <span>Openmi fee</span></div>
+            <p>Connect your own Gemini, Groq, SambaNova, OpenRouter, Ollama, or any OpenAI-compatible endpoint. Requests go directly through your key at zero Openmi token cost.</p>
+            <div class="surface-foot">
+              <a href="/provider">Configure providers</a>
+              <a href="/features/byok">How BYOK works</a>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Simple 3-Step Start -->
+    <!-- Open Source & Trust -->
     <section class="section">
       <div class="container">
-        <div class="section-head">
-          <div class="section-kicker">Get Started in 60 Seconds</div>
-          <h2 class="section-title">Three steps to your first fix.</h2>
-        </div>
-        <div class="steps-strip">
-          <div class="step-card">
-            <span class="step-num">01</span>
-            <h3>Try in Browser</h3>
-            <p style="margin:6px 0 0;font-size:13.5px;color:#4a4a52;">Send a message or paste any public GitHub repo URL on <a href="/try">/try</a> — no account required.</p>
+        <div class="oss-band">
+          <div class="oss-copy">
+            <strong>Open-source clients, transparent backend.</strong> The <a href="https://github.com/LOWENDLAGANI/Openmi-Android" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">Android</a>, <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">Desktop</a>, and <a href="https://github.com/LOWENDLAGANI/Openmi-cli" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">CLI</a> repositories are MIT-licensed and maintained by <a href="https://github.com/LOWENDLAGANI" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">LOWENDLAGANI</a>. The hosted Openmi Cloud API is proprietary.
           </div>
-          <div class="step-card">
-            <span class="step-num">02</span>
-            <h3>Install Android APK</h3>
-            <p style="margin:6px 0 0;font-size:13.5px;color:#4a4a52;">Download the APK on <a href="/download">/download</a> with our 4-step install guide, or install on Windows &amp; CLI.</p>
-          </div>
-          <div class="step-card">
-            <span class="step-num">03</span>
-            <h3>Ship Code</h3>
-            <p style="margin:6px 0 0;font-size:13.5px;color:#4a4a52;">Pick a model, open a repo, and send your first prompt. Upgrade to Pro (RM 29/mo) only if you need more.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Trust & Transparency -->
-    <section class="section">
-      <div class="container">
-        <div class="trust-bar">
-          <div>
-            <strong>Built by <a href="https://github.com/LOWENDLAGANI" target="_blank" rel="noopener noreferrer" style="color:#141417;">LOWENDLAGANI</a></strong> &middot;
-            Client apps (<a href="https://github.com/LOWENDLAGANI/Openmi-Android" target="_blank" rel="noopener noreferrer">Android</a>, <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop" target="_blank" rel="noopener noreferrer">Desktop</a>, <a href="https://github.com/LOWENDLAGANI/Openmi-cli" target="_blank" rel="noopener noreferrer">CLI</a>) are open source under the <strong>MIT License</strong>. The hosted Openmi Cloud backend is proprietary.
-          </div>
-          <div class="trust-links">
-            <a href="https://github.com/LOWENDLAGANI/Openmi-Android" target="_blank" rel="noopener noreferrer">Android Repo</a>
-            <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop" target="_blank" rel="noopener noreferrer">Desktop Repo</a>
-            <a href="https://github.com/LOWENDLAGANI/Openmi-cli" target="_blank" rel="noopener noreferrer">CLI Repo</a>
+          <div class="oss-links">
             <a href="/changelog">Changelog</a>
             <a href="/status">System Status</a>
+            <a href="/docs">Docs</a>
             <a href="mailto:support@openmi.space">support@openmi.space</a>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Final Callout -->
+    <!-- Final Action -->
     <section class="section section-last">
       <div class="container">
         <div class="callout-band">
           <div class="callout-copy">
-            <h2>Starter: <span data-openmi-starter-tokens>2M</span> starter tokens, no card. Zero ads.</h2>
-            <p>Try Openmi right now in your browser, or upgrade to Pro (RM 29/mo) when you want frontier models and 50M tokens.</p>
+            <h2>Test it on a real repo in 30 seconds</h2>
+            <p>Open the browser chat with no signup, or install the Android APK and Desktop app to edit files locally.</p>
           </div>
           <div class="callout-actions">
-            <a href="/try" class="btn btn-hero">Try it now, no signup</a>
-            <a href="/pay" class="btn btn-secondary" style="padding:14px 20px;">See Pricing</a>
+            <a href="/try" class="btn btn-hero">Open /try</a>
+            <a href="/download" class="btn btn-secondary" style="padding:14px 20px;">All downloads</a>
           </div>
         </div>
       </div>
@@ -282,7 +765,7 @@
     <div class="container footer-inner"></div>
   </footer>
 
-  <script src="/site.js?v=20261213a"></script>
-  <script src="/nav.js"></script>
+  <script src="/site.js?v=20261217"></script>
+  <script src="/nav.js?v=20261217"></script>
 </body>
 </html>

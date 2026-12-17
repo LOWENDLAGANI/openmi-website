@@ -4,19 +4,19 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <meta name="theme-color" content="#FFB5D8" />
+  <meta name="theme-color" content="#F7F5F0" />
   <meta name="description" content="Try Openmi live on any public GitHub repository without signing up." />
-  <title>Try Openmi — GitHub Repo Chat</title>
+  <title>Try Openmi | Browser Repo Chat</title>
   <link rel="canonical" href="https://www.openmi.space/try" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/site.css?v=20261212" />
-  <link rel="stylesheet" href="/nav.css" />
+  <link rel="stylesheet" href="/site.css?v=20261217" />
+  <link rel="stylesheet" href="/nav.css?v=20261217" />
   <style>
     body.try-page {
-      background: #f6f6f7;
-      color: #141417;
+      background: var(--bg);
+      color: var(--ink);
       margin: 0;
       min-height: 100vh;
       display: flex;
@@ -29,7 +29,7 @@
       max-width: 920px;
       width: 100%;
       margin: 0 auto;
-      padding: 20px 20px 24px;
+      padding: 28px 24px 28px;
       box-sizing: border-box;
       min-height: calc(100vh - 80px);
     }
@@ -37,24 +37,25 @@
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
-      gap: 12px;
+      gap: 14px;
       flex-wrap: wrap;
-      padding-bottom: 14px;
-      border-bottom: 1px solid #e5e5e7;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
     }
     .try-title-wrap h1 {
       margin: 0;
       font-family: var(--font-display);
-      font-size: 32px;
+      font-size: 34px;
       font-weight: 600;
-      line-height: 1.15;
+      line-height: 1.12;
       letter-spacing: -0.025em;
-      color: #141417;
+      color: var(--ink);
     }
     .try-title-wrap p {
-      margin: 4px 0 0;
-      font-size: 13.5px;
-      color: #4a4a52;
+      margin: 6px 0 0;
+      font-size: 14px;
+      color: var(--ink-secondary);
+      max-width: 560px;
     }
     .try-meta-pills {
       display: flex;
@@ -68,16 +69,17 @@
       gap: 6px;
       padding: 4px 10px;
       border-radius: 999px;
-      background: #ffffff;
-      border: 1px solid #e2e4e9;
-      font-size: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
       font-weight: 600;
-      color: #4a4a52;
+      color: var(--ink-secondary);
     }
     .try-pill.is-accent {
-      background: #fff0f7;
-      border-color: #f59ec7;
-      color: #9d174d;
+      background: var(--pink-soft);
+      border-color: var(--pink-border);
+      color: var(--pink-ink);
     }
     .try-pill.is-signed-in {
       background: #ecfdf5;
@@ -86,7 +88,7 @@
     }
     .try-transcript {
       flex: 1;
-      padding: 20px 0;
+      padding: 22px 0;
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -99,47 +101,48 @@
     .try-examples {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
-      margin-top: 20px;
+      gap: 14px;
+      margin-top: 22px;
       text-align: left;
     }
     @media (max-width: 720px) {
       .try-examples { grid-template-columns: 1fr; }
     }
     .try-example-btn {
-      background: #ffffff;
-      border: 1px solid #e5e5e7;
-      border-radius: 12px;
-      padding: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
       text-align: left;
       cursor: pointer;
-      transition: border-color 0.14s ease, background 0.14s ease;
+      transition: border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
       font-family: inherit;
     }
     .try-example-btn:hover {
-      border-color: #f497c4;
-      background: #fff8fc;
+      border-color: var(--ink);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-sm);
     }
     .try-example-btn strong {
       display: block;
       font-size: 13.5px;
-      color: #141417;
+      color: var(--ink);
       margin-bottom: 4px;
     }
     .try-example-btn span {
       display: block;
-      font-size: 12px;
-      color: #6e6e77;
-      line-height: 1.45;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      line-height: 1.5;
     }
     .try-dock {
       position: sticky;
-      bottom: 14px;
-      background: #ffffff;
-      border: 1px solid #d9d9d9;
+      bottom: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
       border-radius: 16px;
       padding: 12px 14px;
-      box-shadow: 0 6px 24px rgba(20, 20, 23, 0.06);
+      box-shadow: var(--shadow-card);
     }
     .try-repo-line {
       display: flex;
@@ -147,16 +150,16 @@
       gap: 8px;
       padding-bottom: 8px;
       margin-bottom: 8px;
-      border-bottom: 1px solid #efefef;
+      border-bottom: 1px solid var(--border);
     }
     .try-repo-input {
       flex: 1;
       border: none;
       outline: none;
       background: transparent;
-      font-family: "JetBrains Mono", monospace;
+      font-family: var(--font-mono);
       font-size: 12.5px;
-      color: #141417;
+      color: var(--ink);
     }
     .try-input-line {
       display: flex;
@@ -170,9 +173,9 @@
       resize: none;
       background: transparent;
       font-family: inherit;
-      font-size: 14px;
+      font-size: 14.5px;
       line-height: 1.5;
-      color: #141417;
+      color: var(--ink);
       min-height: 24px;
       max-height: 160px;
     }
@@ -181,15 +184,15 @@
       height: 36px;
       border-radius: 10px;
       border: none;
-      background: #141417;
-      color: #FFB5D8;
+      background: var(--ink);
+      color: var(--pink);
       display: inline-grid;
       place-items: center;
       cursor: pointer;
       flex-shrink: 0;
     }
     .try-send:hover {
-      background: #27272d;
+      background: #27272e;
     }
   </style>
 </head>
@@ -200,7 +203,7 @@
     <header class="try-header">
       <div class="try-title-wrap">
         <h1>Try in Browser</h1>
-        <p>GitHub Repo Chat — paste any public GitHub repository URL to inspect its architecture, trace bugs, or ask questions in read-only mode.</p>
+        <p>Paste any public GitHub repository URL to inspect its architecture, trace bugs, or ask questions in read-only mode.</p>
       </div>
       <div class="try-meta-pills">
         <span class="try-pill is-accent" id="analyzer-quota-badge">Checking session…</span>
@@ -211,21 +214,21 @@
 
     <main class="try-transcript" id="analyzer-transcript" aria-live="polite">
       <div class="try-empty analyzer-empty">
-        <h2 style="margin:0 0 6px;font-size:18px;color:#141417;">Try an example prompt</h2>
-        <p style="margin:0;font-size:13.5px;color:#6e6e77;">Click any prompt below to prefill the composer, or paste your own public GitHub repo URL.</p>
+        <h2 style="margin:0 0 6px;font-size:18px;color:var(--ink);">Pick a starting prompt</h2>
+        <p style="margin:0;font-size:13.5px;color:var(--ink-muted);">Click a card below to prefill the composer, or paste your own public GitHub repo URL.</p>
 
         <div class="try-examples">
           <button type="button" class="try-example-btn" data-try-repo="https://github.com/LOWENDLAGANI/Openmi-cli" data-try-prompt="Explain the crate architecture and how PathGuard enforces workspace sandboxing.">
             <strong>Inspect Openmi CLI architecture</strong>
-            <span>Map crates and see how PathGuard protects workspace files.</span>
+            <span>Map the crates and see how PathGuard confines workspace edits.</span>
           </button>
           <button type="button" class="try-example-btn" data-try-repo="https://github.com/LOWENDLAGANI/Openmi-Android" data-try-prompt="How does Openmi-Android integrate the embedded Termux terminal with the Kotlin UI?">
             <strong>Explore Openmi Android</strong>
-            <span>Trace the native Kotlin UI and embedded Termux shell bridge.</span>
+            <span>Trace how the Kotlin UI talks to the embedded Linux shell.</span>
           </button>
           <button type="button" class="try-example-btn" data-try-repo="https://github.com/honojs/hono" data-try-prompt="Summarize how Hono's router dispatches middleware and where to start contributing.">
-            <strong>Onboard to a new repo</strong>
-            <span>Get a fast architecture map and contributor entry points.</span>
+            <strong>Read an unfamiliar repo</strong>
+            <span>Map how Hono's router dispatches middleware and find entry points.</span>
           </button>
         </div>
       </div>
