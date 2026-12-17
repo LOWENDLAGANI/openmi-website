@@ -150,7 +150,8 @@
           </div>
           <div class="field">
             <label for="diag-redis-token">Upstash Redis REST Token</label>
-            <input id="diag-redis-token" type="password" class="input mono" placeholder="Blank = use Vercel env" autocomplete="off" />
+            <input id="diag-redis-token" type="password" class="input mono" autocomplete="off" />
+            <span class="field-help">Required when testing a different Redis URL. Leave blank to use the Vercel token for the configured URL.</span>
           </div>
           <div class="field">
             <label for="diag-resend-key">Resend API Key</label>

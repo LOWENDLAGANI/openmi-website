@@ -271,6 +271,7 @@ async function checkRedis(redisUrl, redisToken) {
     method: "POST",
     headers: { Authorization: `Bearer ${redisToken}`, "Content-Type": "application/json" },
     body: JSON.stringify(["PING"]),
+    redirect: "error",
     signal: AbortSignal.timeout(6000),
   });
   if (!resp.ok) {
@@ -460,8 +461,14 @@ export default async function handler(req, res) {
     const llmBaseUrl = overrideBaseUrl || savedBaseUrl;
     const llmModel = String(settingsRow?.llm_default_model || "").trim();
 
-    const redisUrl = typeof body.redis_url === "string" && body.redis_url.trim() ? body.redis_url.trim() : env("UPSTASH_REDIS_REST_URL");
-    const redisToken = typeof body.redis_token === "string" && body.redis_token.trim() ? body.redis_token.trim() : env("UPSTASH_REDIS_REST_TOKEN");
+    const savedRedisUrl = env("UPSTASH_REDIS_REST_URL");
+    const overrideRedisUrl = typeof body.redis_url === "string" ? body.redis_url.trim() : "";
+    const overrideRedisToken = typeof body.redis_token === "string" ? body.redis_token.trim() : "";
+    const redisUrl = overrideRedisUrl || savedRedisUrl;
+    // Only reuse the deployment token for the configured endpoint.
+    const redisUrlChanged = Boolean(overrideRedisUrl) &&
+      (!savedRedisUrl || redisUrl.replace(/\/+$/, "") !== savedRedisUrl.replace(/\/+$/, ""));
+    const redisToken = overrideRedisToken || (redisUrlChanged ? "" : env("UPSTASH_REDIS_REST_TOKEN"));
     const resendKey = typeof body.resend_api_key === "string" && body.resend_api_key.trim() ? body.resend_api_key.trim() : env("RESEND_API_KEY");
     const emailTestTo = typeof body.email_test_to === "string" ? body.email_test_to.trim() : "";
 
@@ -485,7 +492,9 @@ export default async function handler(req, res) {
         checkEdgeFunctionAuthGuard(url, anonKey),
       ),
       pushCheck(checks, { id: "redis", label: "Upstash Redis (rate limits)", group: "cache" }, () =>
-        checkRedis(redisUrl, redisToken),
+        redisUrlChanged && !redisToken
+          ? result("fail", "Redis REST token required for a different URL", "Enter the token for the Redis REST URL you want to test.")
+          : checkRedis(redisUrl, redisToken),
       ),
       pushCheck(checks, { id: "resend", label: "Resend (transactional email)", group: "email" }, () =>
         checkResend(resendKey),
