@@ -1,15 +1,20 @@
 // Lightweight Upstash Redis REST helper for Admin Panel Vercel API routes.
-// Uses UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN when configured; fails open if unset.
+// Uses UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN when configured.
 
 const REDIS_TIMEOUT_MS = 2500;
 const ADMIN_MAX_FAILURES = 5;
 const ADMIN_LOCKOUT_SECS = 900; // 15 minutes
 
-function getUpstashConfig() {
+function getUpstashSettings() {
   const url = String(process.env.UPSTASH_REDIS_REST_URL || "").trim().replace(/\/+$/, "");
   const token = String(process.env.UPSTASH_REDIS_REST_TOKEN || "").trim();
-  if (!url || !token) return null;
+  if (!url && !token) return null;
   return { url, token };
+}
+
+function getUpstashConfig() {
+  const cfg = getUpstashSettings();
+  return cfg?.url && cfg.token ? cfg : null;
 }
 
 export function getRequestIp(req) {
@@ -62,26 +67,43 @@ async function redisCommand(command) {
   }
 }
 
-export async function checkAdminLoginLockout(ip) {
-  if (!ip || ip === "unknown" || !getUpstashConfig()) return { locked: false, retryAfterSecs: 0 };
-  const ttl = await redisCommand(["TTL", `openmi:admin:lock:${ip}`]);
-  if (typeof ttl === "number" && ttl > 0) {
-    return { locked: true, retryAfterSecs: ttl };
-  }
-  return { locked: false, retryAfterSecs: 0 };
-}
+// Reserve an attempt before checking credentials. The lock check and write must
+// be atomic so concurrent requests cannot all pass the same lock check.
+const RESERVE_ADMIN_LOGIN_ATTEMPT = `
+local lockTtl = redis.call("TTL", KEYS[1])
+if lockTtl >= 0 then
+  return math.max(1, lockTtl)
+end
+if lockTtl ~= -2 then
+  return redis.error_reply("Admin login lock has no expiry")
+end
 
-export async function recordAdminLoginFailure(ip) {
-  if (!ip || ip === "unknown" || !getUpstashConfig()) return;
-  const failKey = `openmi:admin:fail:${ip}`;
-  const count = await redisCommand(["INCR", failKey]);
-  if (count === 1) {
-    await redisCommand(["EXPIRE", failKey, ADMIN_LOCKOUT_SECS]);
+local count = tonumber(redis.call("GET", KEYS[2]) or "0")
+if count + 1 >= tonumber(ARGV[1]) then
+  redis.call("SET", KEYS[1], "1", "EX", ARGV[2])
+  redis.call("DEL", KEYS[2])
+elseif count == 0 or redis.call("TTL", KEYS[2]) == -1 then
+  redis.call("SET", KEYS[2], count + 1, "EX", ARGV[2])
+else
+  redis.call("INCR", KEYS[2])
+end
+return 0
+`;
+
+export async function reserveAdminLoginAttempt(ip) {
+  // Redis is optional only when both settings are absent.
+  if (!getUpstashSettings()) return { status: "allowed" };
+  if (!ip || ip === "unknown") return { status: "unavailable" };
+  const result = await redisCommand([
+    "EVAL", RESERVE_ADMIN_LOGIN_ATTEMPT, 2,
+    `openmi:admin:lock:${ip}`, `openmi:admin:fail:${ip}`,
+    ADMIN_MAX_FAILURES, ADMIN_LOCKOUT_SECS,
+  ]);
+  if (result === 0) return { status: "allowed" };
+  if (Number.isSafeInteger(result) && result > 0) {
+    return { status: "locked", retryAfterSecs: result };
   }
-  if (typeof count === "number" && count >= ADMIN_MAX_FAILURES) {
-    await redisCommand(["SET", `openmi:admin:lock:${ip}`, "1", "EX", ADMIN_LOCKOUT_SECS]);
-    await redisCommand(["DEL", failKey]);
-  }
+  return { status: "unavailable" };
 }
 
 export async function clearAdminLoginFailures(ip) {

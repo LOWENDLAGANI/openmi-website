@@ -1,10 +1,9 @@
 import crypto from "node:crypto";
 import {
-  checkAdminLoginLockout,
   clearAdminLoginFailures,
   getRequestIp,
   isAdminSessionRevoked,
-  recordAdminLoginFailure,
+  reserveAdminLoginAttempt,
   revokeAdminSessionNonce,
 } from "./_upstash.js";
 
@@ -284,6 +283,24 @@ function extractHeaderPassphrase(req) {
   return "";
 }
 
+export async function allowAdminLoginAttempt(clientIp, res) {
+  const attempt = await reserveAdminLoginAttempt(clientIp);
+  if (attempt.status === "allowed") return true;
+  if (attempt.status === "locked") {
+    res.setHeader("Retry-After", String(attempt.retryAfterSecs));
+    sendJson(res, 429, {
+      error: `Too many failed attempts. Locked for ${Math.ceil(attempt.retryAfterSecs / 60)} min.`,
+      code: "rate_limited",
+    });
+  } else {
+    sendJson(res, 503, {
+      error: "Admin login is temporarily unavailable.",
+      code: "login_lockout_unavailable",
+    });
+  }
+  return false;
+}
+
 export async function requireAdminAuth(req, res) {
   if (await verifyAdminSession(req)) {
     return true;
@@ -294,15 +311,7 @@ export async function requireAdminAuth(req, res) {
   const candidate = extractHeaderPassphrase(req);
   if (candidate) {
     const clientIp = getRequestIp(req);
-    const lockout = await checkAdminLoginLockout(clientIp);
-    if (lockout.locked) {
-      res.setHeader("Retry-After", String(lockout.retryAfterSecs));
-      sendJson(res, 429, {
-        error: `Too many failed attempts. Locked for ${Math.ceil(lockout.retryAfterSecs / 60)} min.`,
-        code: "rate_limited",
-      });
-      return false;
-    }
+    if (!(await allowAdminLoginAttempt(clientIp, res))) return false;
 
     const check = await verifyAdminPassphrase(candidate);
     if (!check.configured) {
@@ -318,7 +327,6 @@ export async function requireAdminAuth(req, res) {
       return true;
     }
 
-    await recordAdminLoginFailure(clientIp);
     await new Promise((resolve) => setTimeout(resolve, HEADER_AUTH_FAIL_DELAY_MS));
   }
 
