@@ -10,6 +10,10 @@
 //
 // Secrets are never echoed back; only pass/fail, latency and a short reason.
 
+import dns from "node:dns";
+import https from "node:https";
+import { BlockList, isIP } from "node:net";
+import { Readable } from "node:stream";
 import { readBody, requireAdminAuth, sendJson } from "./_supabase.js";
 
 const DEFAULT_SUPABASE_URL = "https://umjlmqeghfrfpduhkits.supabase.co";
@@ -227,47 +231,97 @@ async function checkEdgeFunctionAuthGuard(url, apiKey) {
   return result("warn", `credits answered HTTP ${resp.status}`, "Unexpected status for an unauthenticated request — check the function logs.");
 }
 
-function isBlockedPrivateHost(rawUrl) {
-  let parsed;
+// Exclude IPv4 special-use ranges and IPv6 transition and special-use ranges.
+const nonPublic = new BlockList();
+for (const [network, bits] of [
+  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8],
+  ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.0.2.0", 24],
+  ["192.88.99.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15],
+  ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 3],
+]) {
+  nonPublic.addSubnet(network, bits);
+}
+for (const [network, bits] of [
+  ["2001::", 23], ["2001:db8::", 32], ["2002::", 16], ["3fff::", 20],
+]) {
+  nonPublic.addSubnet(network, bits, "ipv6");
+}
+const globalIpv6 = new BlockList();
+globalIpv6.addSubnet("2000::", 3, "ipv6");
+
+function isPublicAddress(address) {
+  const family = isIP(address);
+  if (family === 4) return !nonPublic.check(address);
+  // Global unicast only. This also excludes mapped IPv4 and NAT64 prefixes.
+  return family === 6 && globalIpv6.check(address, "ipv6") && !nonPublic.check(address, "ipv6");
+}
+
+function lookupPublic(host, options, callback) {
+  // Resolve once in the socket's lookup hook. Node connects to these results
+  // directly, keeping the URL hostname for Host, TLS SNI and verification.
+  dns.lookup(host, { all: true }, (err, addresses) => {
+    if (err) return callback(new Error("Probe hostname could not be resolved"));
+    if (!addresses.length || addresses.some(({ address }) => !isPublicAddress(address))) {
+      return callback(new Error("Probe hostname must resolve only to public IP addresses"));
+    }
+    if (options.all) return callback(null, addresses);
+    callback(null, addresses[0].address, addresses[0].family);
+  });
+}
+
+async function probeHttps(rawUrl, options) {
+  let url;
   try {
-    parsed = new URL(rawUrl);
+    url = new URL(rawUrl);
   } catch {
-    return "Invalid URL format";
+    throw new Error("Invalid probe URL format");
   }
-  if (parsed.protocol !== "https:") {
-    return "URL must start with https://";
+  if (url.protocol !== "https:" || url.username || url.password) {
+    throw new Error("Probe URL must use HTTPS without embedded credentials");
   }
-  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (
-    !host ||
-    host === "localhost" ||
-    host.endsWith(".localhost") ||
-    host.endsWith(".local") ||
-    host.endsWith(".internal") ||
-    host === "::1" ||
-    host === "0.0.0.0" ||
-    /^127\./.test(host) ||
-    /^10\./.test(host) ||
-    /^192\.168\./.test(host) ||
-    /^169\.254\./.test(host) ||
-    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
-    /^100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\./.test(host) ||
-    /^(fc|fd|fe80)/i.test(host)
-  ) {
-    return "Private, loopback, or link-local hosts are not allowed";
+
+  const host = url.hostname.replace(/^\[|\]$/g, "").replace(/\.+$/, "");
+  // IP literals bypass Node's lookup hook, so check them before requesting.
+  if (!host || /(^|\.)(localhost|local|internal)$/.test(host) ||
+      (isIP(host) && !isPublicAddress(host))) {
+    throw new Error("Probe URL must use a public host");
   }
-  return null;
+
+  const { body, ...requestOptions } = options;
+  return new Promise((resolve, reject) => {
+    const req = https.request(url, {
+      ...requestOptions,
+      agent: false,
+      lookup: lookupPublic,
+      rejectUnauthorized: true,
+    }, (res) => {
+      // Core HTTPS never follows redirects. Discard their bodies as well.
+      if (res.statusCode >= 300 && res.statusCode < 400) {
+        res.destroy();
+        reject(new Error("Probe redirects are not allowed; use the final HTTPS URL"));
+        return;
+      }
+      if (res.statusCode < 200 || res.statusCode > 599) {
+        res.destroy();
+        reject(new Error("Invalid probe HTTP status"));
+        return;
+      }
+      const noBody = res.statusCode === 204 || res.statusCode === 205;
+      if (noBody) res.resume();
+      resolve(new Response(noBody ? null : Readable.toWeb(res), {
+        status: res.statusCode,
+      }));
+    });
+    req.on("error", reject);
+    req.end(body);
+  });
 }
 
 async function checkRedis(redisUrl, redisToken) {
   if (!redisUrl || !redisToken) {
     return result("skip", "Not configured", "Optional. Sets UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN for rate limits, concurrency caps and admin login lockout.");
   }
-  const redisErr = isBlockedPrivateHost(redisUrl);
-  if (redisErr) {
-    return result("fail", `Redis URL rejected: ${redisErr}`, "Copy the public https:// REST URL from the Upstash console.");
-  }
-  const resp = await fetch(redisUrl.replace(/\/+$/, ""), {
+  const resp = await probeHttps(redisUrl.replace(/\/+$/, ""), {
     method: "POST",
     headers: { Authorization: `Bearer ${redisToken}`, "Content-Type": "application/json" },
     body: JSON.stringify(["PING"]),
@@ -343,12 +397,8 @@ async function checkLlmProvider({ baseUrl, apiKey, defaultModel }) {
   if (!apiKey) {
     return result("fail", "No API key configured", "Save an LLM API key in Provider settings or set the LLM_API_KEY secret on the chat Edge Function.");
   }
-  const llmUrlErr = isBlockedPrivateHost(baseUrl);
-  if (llmUrlErr) {
-    return result("fail", `LLM base URL rejected: ${llmUrlErr}`);
-  }
   const root = baseUrl.replace(/\/+$/, "");
-  const resp = await fetch(`${root}/models`, {
+  const resp = await probeHttps(`${root}/models`, {
     headers: { Authorization: `Bearer ${apiKey}` },
     signal: AbortSignal.timeout(REST_TIMEOUT_MS),
   });
@@ -460,8 +510,12 @@ export default async function handler(req, res) {
     const llmBaseUrl = overrideBaseUrl || savedBaseUrl;
     const llmModel = String(settingsRow?.llm_default_model || "").trim();
 
-    const redisUrl = typeof body.redis_url === "string" && body.redis_url.trim() ? body.redis_url.trim() : env("UPSTASH_REDIS_REST_URL");
-    const redisToken = typeof body.redis_token === "string" && body.redis_token.trim() ? body.redis_token.trim() : env("UPSTASH_REDIS_REST_TOKEN");
+    const savedRedisUrl = env("UPSTASH_REDIS_REST_URL").replace(/\/+$/, "");
+    const overrideRedisUrl = typeof body.redis_url === "string" ? body.redis_url.trim().replace(/\/+$/, "") : "";
+    const redisUrl = overrideRedisUrl || savedRedisUrl;
+    const overrideRedisToken = typeof body.redis_token === "string" ? body.redis_token.trim() : "";
+    const redisUrlChanged = redisUrl !== savedRedisUrl;
+    const redisToken = overrideRedisToken || (redisUrlChanged ? "" : env("UPSTASH_REDIS_REST_TOKEN"));
     const resendKey = typeof body.resend_api_key === "string" && body.resend_api_key.trim() ? body.resend_api_key.trim() : env("RESEND_API_KEY");
     const emailTestTo = typeof body.email_test_to === "string" ? body.email_test_to.trim() : "";
 
@@ -485,7 +539,9 @@ export default async function handler(req, res) {
         checkEdgeFunctionAuthGuard(url, anonKey),
       ),
       pushCheck(checks, { id: "redis", label: "Upstash Redis (rate limits)", group: "cache" }, () =>
-        checkRedis(redisUrl, redisToken),
+        redisUrlChanged && !redisToken
+          ? result("fail", "Provide a Redis token when testing a different Redis URL")
+          : checkRedis(redisUrl, redisToken),
       ),
       pushCheck(checks, { id: "resend", label: "Resend (transactional email)", group: "email" }, () =>
         checkResend(resendKey),
