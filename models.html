@@ -233,6 +233,251 @@
       line-height: 1.2;
     }
 
+    /* Openmi Free rotating pool spotlight */
+    .openmi-free-section {
+      background: linear-gradient(135deg, #f2fcf6 0%, var(--surface) 52%, #f9fdea 100%);
+      border: 1px solid #b7e8cc;
+      border-radius: 18px;
+      padding: 22px 24px;
+      margin-bottom: 22px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .openmi-free-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .openmi-free-heading-group {
+      max-width: 680px;
+    }
+
+    .openmi-free-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      color: #0f6b47;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .openmi-free-kicker svg {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
+    }
+
+    .openmi-free-header h2 {
+      margin: 0 0 6px;
+      font-family: var(--font-display);
+      font-size: clamp(21px, 2.5vw, 27px);
+      line-height: 1.18;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .openmi-free-header p {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--ink-secondary);
+    }
+
+    .openmi-free-live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid #a7f3d0;
+      color: #0f6b47;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .openmi-free-live-pill.is-offline {
+      border-color: var(--border-strong);
+      color: var(--ink-muted);
+    }
+
+    .openmi-free-active-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+    }
+
+    .openmi-free-model-card {
+      background: var(--surface);
+      border: 1px solid #c7eed8;
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 2px 10px rgba(15, 107, 71, 0.05);
+    }
+
+    .openmi-free-model-card.is-cycled {
+      border-color: var(--lime-border);
+      box-shadow: 0 0 0 3px rgba(198, 255, 77, 0.28);
+    }
+
+    .openmi-free-model-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .openmi-free-model-provider {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #0f6b47;
+      margin-bottom: 2px;
+    }
+
+    .openmi-free-model-name {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+      line-height: 1.25;
+      word-break: break-word;
+    }
+
+    .openmi-free-model-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .openmi-free-consent-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--surface-subtle);
+      color: var(--ink-secondary);
+      border: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    .openmi-free-specs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 560px) {
+      .openmi-free-section {
+        padding: 18px 16px;
+      }
+      .openmi-free-specs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .openmi-free-skeleton {
+      height: 112px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.75);
+      border: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .openmi-free-skeleton::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(20, 20, 23, 0.04), transparent);
+      animation: shimmer 1.4s infinite;
+    }
+
+    .openmi-free-empty {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px dashed var(--border-strong);
+      border-radius: 12px;
+      padding: 16px 18px;
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+    }
+
+    .openmi-free-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(15, 107, 71, 0.12);
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+    }
+
+    .openmi-free-footnote {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      line-height: 1.45;
+    }
+
+    .openmi-free-footnote code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: rgba(18, 18, 21, 0.06);
+      padding: 1px 5px;
+      border-radius: 5px;
+      color: var(--ink);
+    }
+
+    .openmi-free-history {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .openmi-free-history-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+
+    .openmi-free-history-chip {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+
     /* Filter toolbar */
     .models-toolbar {
       display: flex;
@@ -785,6 +1030,41 @@
         </div>
       </section>
 
+      <section class="openmi-free-section" id="openmi-free-section" aria-label="Openmi Free rotating model pool">
+        <div class="openmi-free-header">
+          <div class="openmi-free-heading-group">
+            <div class="openmi-free-kicker">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="23 4 23 10 17 10" />
+                <polyline points="1 20 1 14 7 14" />
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+              </svg>
+              <span>Openmi Free · Rotating Pool</span>
+            </div>
+            <h2>What&rsquo;s inside Openmi Free right now</h2>
+            <p>
+              <strong>Openmi Free</strong> is unlimited (0&times; tokens) and cycles through different underlying AI models
+              over time based on availability and capacity. Here is the exact model currently powering Openmi Free.
+            </p>
+          </div>
+          <div class="openmi-free-live-pill" id="openmi-free-status" role="status" aria-live="polite">
+            <span class="live-dot is-syncing" id="openmi-free-dot" aria-hidden="true"></span>
+            <span id="openmi-free-status-text">Checking active model…</span>
+          </div>
+        </div>
+
+        <div id="openmi-free-body">
+          <div class="openmi-free-skeleton" aria-busy="true" aria-label="Loading active Openmi Free model"></div>
+        </div>
+
+        <div class="openmi-free-footer">
+          <div class="openmi-free-footnote">
+            <span>Select <strong>Openmi Free</strong> via <code>/model</code> in CLI, Android, or Web to use the active model automatically as it cycles.</span>
+          </div>
+          <div class="openmi-free-history is-hidden" id="openmi-free-history"></div>
+        </div>
+      </section>
+
       <section class="models-toolbar" aria-label="Filter and sort models">
         <div class="models-search-wrap">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -893,6 +1173,6 @@
 
   <script src="/site.js"></script>
   <script src="/nav.js"></script>
-  <script src="/models.js"></script>
+  <script src="/models.js?v=20261218"></script>
 </body>
 </html>

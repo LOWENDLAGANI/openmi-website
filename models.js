@@ -2,14 +2,17 @@
   const SUPABASE_URL = "https://umjlmqeghfrfpduhkits.supabase.co";
   const MODELS_ENDPOINT = `${SUPABASE_URL}/functions/v1/models`;
   const POLL_INTERVAL_MS = 15000;
+  const FREE_POOL_HISTORY_KEY = "openmi_free_seen_models_v1";
 
   const $ = (id) => document.getElementById(id);
 
   const state = {
     models: [],
     prevIds: null,
+    prevFreeIds: null,
     prevSignature: "",
     newIds: new Set(),
+    cycledFreeIds: new Set(),
     search: "",
     tier: "all",
     visionOnly: false,
@@ -58,11 +61,96 @@
       };
       return map[prefix] || prefix.charAt(0).toUpperCase() + prefix.slice(1);
     }
-    if (clean.toLowerCase().startsWith("openmi")) return "Openmi";
-    if (clean.toLowerCase().startsWith("gpt-")) return "OpenAI";
-    if (clean.toLowerCase().startsWith("claude")) return "Anthropic";
-    if (clean.toLowerCase().startsWith("gemini")) return "Google";
+    const lower = clean.toLowerCase();
+    if (lower.startsWith("openmi")) return "Openmi";
+    if (lower.startsWith("gpt-") || lower.startsWith("o1") || lower.startsWith("o3") || lower.startsWith("o4")) return "OpenAI";
+    if (lower.startsWith("claude")) return "Anthropic";
+    if (lower.startsWith("gemini")) return "Google";
+    if (lower.startsWith("deepseek")) return "DeepSeek";
+    if (lower.startsWith("qwen")) return "Qwen";
+    if (lower.startsWith("llama")) return "Meta";
+    if (lower.startsWith("mistral") || lower.startsWith("codestral") || lower.startsWith("devstral")) return "Mistral";
+    if (lower.startsWith("grok")) return "xAI";
+    if (lower.startsWith("glm")) return "Zhipu";
+    if (lower.startsWith("kimi") || lower.startsWith("moonshot")) return "Moonshot";
+    if (lower.startsWith("minimax")) return "MiniMax";
     return "Openmi Cloud";
+  }
+
+  function isOpenmiFreeModel(m) {
+    if (!m) return false;
+    if (m.free_unlimited === true) return true;
+    const name = `${m.display_name || ""} ${m.label || ""}`.toLowerCase();
+    return name.includes("openmi free");
+  }
+
+  function formatUnderlyingModelName(id) {
+    const raw = String(id || "").trim();
+    if (!raw) return "Unknown model";
+    const slug = raw.includes("/") ? raw.split("/").slice(1).join("/") : raw;
+    const brandTokens = {
+      deepseek: "DeepSeek",
+      gpt: "GPT",
+      claude: "Claude",
+      gemini: "Gemini",
+      qwen: "Qwen",
+      llama: "Llama",
+      mistral: "Mistral",
+      codestral: "Codestral",
+      devstral: "Devstral",
+      grok: "Grok",
+      glm: "GLM",
+      kimi: "Kimi",
+      minimax: "MiniMax",
+      openmi: "Openmi",
+      sonnet: "Sonnet",
+      haiku: "Haiku",
+      opus: "Opus",
+      flash: "Flash",
+      pro: "Pro",
+      mini: "Mini",
+      nano: "Nano",
+      coder: "Coder",
+      instruct: "Instruct",
+      thinking: "Thinking",
+      preview: "Preview",
+      exp: "Exp",
+    };
+
+    return slug
+      .split(/[-_]+/)
+      .filter(Boolean)
+      .map((part) => {
+        const lower = part.toLowerCase();
+        if (brandTokens[lower]) return brandTokens[lower];
+        if (/^v\d+(\.\d+)?$/i.test(part)) return part.toUpperCase();
+        if (/^[a-z]\d+$/i.test(part)) return part.toUpperCase();
+        if (/^\d+(\.\d+)?[bmk]$/i.test(part)) return part.toUpperCase();
+        if (/^\d/.test(part)) return part;
+        return part.charAt(0).toUpperCase() + part.slice(1);
+      })
+      .join(" ");
+  }
+
+  function loadFreeHistory() {
+    try {
+      const raw = localStorage.getItem(FREE_POOL_HISTORY_KEY);
+      const parsed = JSON.parse(raw || "[]");
+      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string" && x.trim()) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function recordFreeHistory(activeModels) {
+    const activeIds = activeModels.map((m) => String(m.id || "").trim()).filter(Boolean);
+    if (activeIds.length === 0) return loadFreeHistory();
+    const existing = loadFreeHistory();
+    const merged = [...activeIds, ...existing.filter((id) => !activeIds.includes(id))].slice(0, 8);
+    try {
+      localStorage.setItem(FREE_POOL_HISTORY_KEY, JSON.stringify(merged));
+    } catch (_) {}
+    return merged;
   }
 
   function getTierKey(m) {
@@ -343,6 +431,127 @@
     }
   }
 
+  function renderOpenmiFreeSection({ error = false } = {}) {
+    const statusPill = $("openmi-free-status");
+    const statusDot = $("openmi-free-dot");
+    const statusText = $("openmi-free-status-text");
+    const bodyEl = $("openmi-free-body");
+    const historyEl = $("openmi-free-history");
+    if (!bodyEl || !statusPill || !statusDot || !statusText) return;
+
+    statusDot.classList.remove("is-syncing", "is-error", "is-paused");
+    statusPill.classList.remove("is-offline");
+
+    if (error && state.models.length === 0) {
+      statusDot.classList.add("is-error");
+      statusPill.classList.add("is-offline");
+      statusText.textContent = "Unavailable";
+      bodyEl.innerHTML = `
+        <div class="openmi-free-empty">
+          Could not check the active Openmi Free model right now. Use <strong>Refresh</strong> above to retry.
+        </div>
+      `;
+      if (historyEl) historyEl.classList.add("is-hidden");
+      return;
+    }
+
+    const freeModels = state.models.filter(isOpenmiFreeModel);
+    const seenHistory = recordFreeHistory(freeModels);
+    const activeIdSet = new Set(freeModels.map((m) => String(m.id || "").trim()));
+    const previousIds = seenHistory.filter((id) => !activeIdSet.has(id)).slice(0, 5);
+
+    if (freeModels.length === 0) {
+      statusDot.classList.add("is-paused");
+      statusPill.classList.add("is-offline");
+      statusText.textContent = "Currently paused";
+      bodyEl.innerHTML = `
+        <div class="openmi-free-empty">
+          No active model is currently listed in the <strong>Openmi Free</strong> rotation. Check back shortly as models cycle back in.
+        </div>
+      `;
+    } else {
+      statusText.textContent =
+        freeModels.length === 1
+          ? "Active now · Live"
+          : `${freeModels.length} models active · Live`;
+
+      bodyEl.innerHTML = `
+        <div class="openmi-free-active-list">
+          ${freeModels
+            .map((m) => {
+              const provider = inferProvider(m.id);
+              const underlyingName = formatUnderlyingModelName(m.id);
+              const catalogAlias = m.display_name || m.label || "Openmi Free";
+              const isCycled = state.cycledFreeIds.has(m.id);
+              const visionBadge =
+                m.supports_vision === true
+                  ? `<span class="cap-badge" title="Supports image / vision input">Vision</span>`
+                  : "";
+              const consentBadge = m.requires_data_consent
+                ? `<span class="openmi-free-consent-badge" title="Requires opting into data consent before use">Data consent</span>`
+                : "";
+              const cycledBadge = isCycled
+                ? `<span class="new-badge">Just cycled</span>`
+                : "";
+
+              return `
+                <article class="openmi-free-model-card${isCycled ? " is-cycled" : ""}">
+                  <div class="openmi-free-model-top">
+                    <div class="model-title-group">
+                      <div class="openmi-free-model-provider">${escapeHtml(provider)} · Powering ${escapeHtml(catalogAlias)}</div>
+                      <h3 class="openmi-free-model-name">${escapeHtml(underlyingName)}</h3>
+                    </div>
+                    <div class="openmi-free-model-badges">
+                      ${cycledBadge}
+                      <span class="tier-badge is-free">Active now</span>
+                      <span class="cap-badge" title="No token balance deducted">Unlimited</span>
+                      ${visionBadge}
+                      ${consentBadge}
+                    </div>
+                  </div>
+                  <div class="model-id-row">
+                    <span class="model-id-text" title="${escapeHtml(m.id)}">${escapeHtml(m.id)}</span>
+                    <button type="button" class="model-copy-btn" data-copy-model="${escapeHtml(m.id)}" aria-label="Copy underlying model ID ${escapeHtml(m.id)}">Copy ID</button>
+                  </div>
+                  <div class="openmi-free-specs">
+                    <div class="model-spec">
+                      <span class="model-spec-label">Catalog Alias</span>
+                      <span class="model-spec-val">${escapeHtml(catalogAlias)}</span>
+                    </div>
+                    <div class="model-spec">
+                      <span class="model-spec-label">Context Window</span>
+                      <span class="model-spec-val">${escapeHtml(formatContext(m.context_window))} tokens</span>
+                    </div>
+                    <div class="model-spec">
+                      <span class="model-spec-label">Token Weight</span>
+                      <span class="model-spec-val">${escapeHtml(formatMultiplier(m.token_multiplier, m.free_unlimited))}</span>
+                    </div>
+                  </div>
+                </article>
+              `;
+            })
+            .join("")}
+        </div>
+      `;
+      bindCopyButtons(bodyEl);
+    }
+
+    if (historyEl) {
+      if (previousIds.length > 0) {
+        historyEl.innerHTML = `
+          <span class="openmi-free-history-label">Previously cycled:</span>
+          ${previousIds
+            .map((id) => `<span class="openmi-free-history-chip" title="${escapeHtml(id)}">${escapeHtml(id)}</span>`)
+            .join("")}
+        `;
+        historyEl.classList.remove("is-hidden");
+      } else {
+        historyEl.innerHTML = "";
+        historyEl.classList.add("is-hidden");
+      }
+    }
+  }
+
   async function fetchModels({ manual = false } = {}) {
     if (state.isFetching) return;
     state.isFetching = true;
@@ -367,13 +576,26 @@
       const signature = JSON.stringify(data);
       const changed = signature !== state.prevSignature;
       const incomingIds = new Set(data.map((m) => m.id));
+      const incomingFreeModels = data.filter(isOpenmiFreeModel);
+      const incomingFreeIds = new Set(incomingFreeModels.map((m) => m.id));
 
       if (state.prevIds !== null && changed) {
         const added = data.filter((m) => !state.prevIds.has(m.id));
         const removedCount = [...state.prevIds].filter((id) => !incomingIds.has(id)).length;
         state.newIds = new Set(added.map((m) => m.id));
 
-        if (added.length > 0 && removedCount > 0) {
+        const newlyCycledFree =
+          state.prevFreeIds !== null
+            ? incomingFreeModels.filter((m) => !state.prevFreeIds.has(m.id))
+            : [];
+        state.cycledFreeIds = new Set(newlyCycledFree.map((m) => m.id));
+
+        if (newlyCycledFree.length > 0) {
+          const cycledNames = newlyCycledFree
+            .map((m) => `${formatUnderlyingModelName(m.id)} (${m.id})`)
+            .join(", ");
+          showUpdateBanner(`Openmi Free cycled to ${cycledNames}.`);
+        } else if (added.length > 0 && removedCount > 0) {
           showUpdateBanner(`Live update: +${added.length} model${added.length > 1 ? "s" : ""} added, ${removedCount} removed.`);
         } else if (added.length > 0) {
           const names = added.slice(0, 2).map((m) => m.display_name || m.label || m.id).join(", ");
@@ -388,17 +610,20 @@
 
       state.models = data;
       state.prevIds = incomingIds;
+      state.prevFreeIds = incomingFreeIds;
       state.prevSignature = signature;
       state.lastSyncedAt = Date.now();
 
       updateStats();
-      if (changed || $("models-loading") && !$("models-loading").classList.contains("is-hidden")) {
+      if (changed || ($("models-loading") && !$("models-loading").classList.contains("is-hidden"))) {
+        renderOpenmiFreeSection();
         renderModels();
       }
       updateStatusUI("live");
     } catch (err) {
       updateStatusUI("error", "Sync error");
       if (state.models.length === 0) {
+        renderOpenmiFreeSection({ error: true });
         $("models-loading").classList.add("is-hidden");
         $("models-error-text").textContent = `Could not load live models (${err.message || "network error"}).`;
         $("models-error").classList.remove("is-hidden");
