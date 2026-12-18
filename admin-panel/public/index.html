@@ -562,6 +562,41 @@
       </div>
     </section>
 
+    <section class="panel" aria-labelledby="free-pool-heading" id="free-pool-panel">
+      <div class="panel-head">
+        <div>
+          <h2 id="free-pool-heading">Openmi Free · Rotating Pool <span class="hint" id="free-pool-linked-label"></span></h2>
+          <p class="panel-desc">
+            Manage the list of models displayed in real time under <strong>Openmi Free</strong> on <code>/models</code>.
+            Toggle <strong>Active now</strong> on whichever model(s) are currently being served — changes sync to <code>/models</code> within 15 seconds.
+          </p>
+        </div>
+        <div class="panel-head-actions">
+          <button type="button" class="btn btn-secondary" id="add-free-pool-btn">+ Add Pool Model</button>
+          <button type="button" class="btn btn-primary" id="save-free-pool-btn">Save Free Pool</button>
+        </div>
+      </div>
+
+      <div id="free-pool-empty-notice" class="inline-status hidden">
+        No <strong>Free / Unmetered</strong> model found in the Model Catalog above. Check <strong>Free (0 tok)</strong> on your Openmi Free model row first.
+      </div>
+
+      <div class="table-wrap" id="free-pool-table-wrap">
+        <table class="data-table" id="free-pool-table">
+          <thead>
+            <tr>
+              <th>Model ID</th>
+              <th>Display Name <span class="hint">(optional)</span></th>
+              <th>Note / Role <span class="hint">(optional)</span></th>
+              <th>Status</th>
+              <th class="col-actions">Order / Remove</th>
+            </tr>
+          </thead>
+          <tbody id="free-pool-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="panel" aria-labelledby="users-heading">
       <div class="panel-head">
         <div>

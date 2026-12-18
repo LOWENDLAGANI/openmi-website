@@ -431,6 +431,50 @@
     }
   }
 
+  function getOpenmiFreeEntries(models) {
+    const freeModels = (Array.isArray(models) ? models : []).filter(isOpenmiFreeModel);
+    const entries = [];
+    for (const m of freeModels) {
+      const pool = Array.isArray(m.free_pool_models)
+        ? m.free_pool_models.filter((item) => item && typeof item.id === "string" && item.id.trim())
+        : [];
+      if (pool.length > 0) {
+        const hasExplicitActive = pool.some((item) => item.active === true);
+        pool.forEach((item, idx) => {
+          const id = item.id.trim();
+          entries.push({
+            id,
+            label: (item.label || "").trim() || formatUnderlyingModelName(id),
+            note: (item.note || "").trim(),
+            active: hasExplicitActive ? item.active === true : idx === 0,
+            catalogAlias: m.display_name || m.label || "Openmi Free",
+            context_window: m.context_window,
+            token_multiplier: m.token_multiplier,
+            free_unlimited: m.free_unlimited,
+            supports_vision: m.supports_vision,
+            requires_data_consent: m.requires_data_consent,
+            fromAdminPool: true,
+          });
+        });
+      } else {
+        entries.push({
+          id: m.id,
+          label: formatUnderlyingModelName(m.id),
+          note: "",
+          active: true,
+          catalogAlias: m.display_name || m.label || "Openmi Free",
+          context_window: m.context_window,
+          token_multiplier: m.token_multiplier,
+          free_unlimited: m.free_unlimited,
+          supports_vision: m.supports_vision,
+          requires_data_consent: m.requires_data_consent,
+          fromAdminPool: false,
+        });
+      }
+    }
+    return entries.sort((a, b) => Number(b.active) - Number(a.active));
+  }
+
   function renderOpenmiFreeSection({ error = false } = {}) {
     const statusPill = $("openmi-free-status");
     const statusDot = $("openmi-free-dot");
@@ -455,12 +499,13 @@
       return;
     }
 
-    const freeModels = state.models.filter(isOpenmiFreeModel);
-    const seenHistory = recordFreeHistory(freeModels);
-    const activeIdSet = new Set(freeModels.map((m) => String(m.id || "").trim()));
-    const previousIds = seenHistory.filter((id) => !activeIdSet.has(id)).slice(0, 5);
+    const entries = getOpenmiFreeEntries(state.models);
+    const activeEntries = entries.filter((e) => e.active);
+    const seenHistory = recordFreeHistory(activeEntries.length > 0 ? activeEntries : entries);
+    const currentIdSet = new Set(entries.map((e) => String(e.id || "").trim()));
+    const previousIds = seenHistory.filter((id) => !currentIdSet.has(id)).slice(0, 5);
 
-    if (freeModels.length === 0) {
+    if (entries.length === 0) {
       statusDot.classList.add("is-paused");
       statusPill.classList.add("is-offline");
       statusText.textContent = "Currently paused";
@@ -470,61 +515,72 @@
         </div>
       `;
     } else {
-      statusText.textContent =
-        freeModels.length === 1
-          ? "Active now · Live"
-          : `${freeModels.length} models active · Live`;
+      if (entries.length === 1) {
+        statusText.textContent = "Active now · Live";
+      } else if (activeEntries.length > 0) {
+        statusText.textContent = `${activeEntries.length} active · ${entries.length} in pool · Live`;
+      } else {
+        statusText.textContent = `${entries.length} models in pool · Live`;
+      }
 
       bodyEl.innerHTML = `
         <div class="openmi-free-active-list">
-          ${freeModels
-            .map((m) => {
-              const provider = inferProvider(m.id);
-              const underlyingName = formatUnderlyingModelName(m.id);
-              const catalogAlias = m.display_name || m.label || "Openmi Free";
-              const isCycled = state.cycledFreeIds.has(m.id);
+          ${entries
+            .map((entry) => {
+              const provider = inferProvider(entry.id);
+              const isCycled = state.cycledFreeIds.has(entry.id);
+              const statusBadge = entry.active
+                ? `<span class="tier-badge is-free">Active now</span>`
+                : `<span class="openmi-free-standby-badge">In rotation</span>`;
               const visionBadge =
-                m.supports_vision === true
+                entry.supports_vision === true
                   ? `<span class="cap-badge" title="Supports image / vision input">Vision</span>`
                   : "";
-              const consentBadge = m.requires_data_consent
+              const consentBadge = entry.requires_data_consent
                 ? `<span class="openmi-free-consent-badge" title="Requires opting into data consent before use">Data consent</span>`
                 : "";
               const cycledBadge = isCycled
                 ? `<span class="new-badge">Just cycled</span>`
                 : "";
+              const noteHtml = entry.note
+                ? `<p class="openmi-free-model-note">${escapeHtml(entry.note)}</p>`
+                : "";
+              const roleLabel = entry.active
+                ? `Powering ${entry.catalogAlias}`
+                : `${entry.catalogAlias} pool`;
 
               return `
-                <article class="openmi-free-model-card${isCycled ? " is-cycled" : ""}">
+                <article class="openmi-free-model-card${entry.active ? "" : " is-standby"}${isCycled ? " is-cycled" : ""}">
                   <div class="openmi-free-model-top">
                     <div class="model-title-group">
-                      <div class="openmi-free-model-provider">${escapeHtml(provider)} · Powering ${escapeHtml(catalogAlias)}</div>
-                      <h3 class="openmi-free-model-name">${escapeHtml(underlyingName)}</h3>
+                      <div class="openmi-free-model-provider">${escapeHtml(provider)} · ${escapeHtml(roleLabel)}</div>
+                      <h3 class="openmi-free-model-name">${escapeHtml(entry.label)}</h3>
                     </div>
                     <div class="openmi-free-model-badges">
                       ${cycledBadge}
-                      <span class="tier-badge is-free">Active now</span>
+                      ${statusBadge}
                       <span class="cap-badge" title="No token balance deducted">Unlimited</span>
                       ${visionBadge}
                       ${consentBadge}
                     </div>
                   </div>
                   <div class="model-id-row">
-                    <span class="model-id-text" title="${escapeHtml(m.id)}">${escapeHtml(m.id)}</span>
-                    <button type="button" class="model-copy-btn" data-copy-model="${escapeHtml(m.id)}" aria-label="Copy underlying model ID ${escapeHtml(m.id)}">Copy ID</button>
+                    <span class="model-id-text" title="${escapeHtml(entry.id)}">${escapeHtml(entry.id)}</span>
+                    <button type="button" class="model-copy-btn" data-copy-model="${escapeHtml(entry.id)}" aria-label="Copy model ID ${escapeHtml(entry.id)}">Copy ID</button>
                   </div>
+                  ${noteHtml}
                   <div class="openmi-free-specs">
                     <div class="model-spec">
                       <span class="model-spec-label">Catalog Alias</span>
-                      <span class="model-spec-val">${escapeHtml(catalogAlias)}</span>
+                      <span class="model-spec-val">${escapeHtml(entry.catalogAlias)}</span>
                     </div>
                     <div class="model-spec">
                       <span class="model-spec-label">Context Window</span>
-                      <span class="model-spec-val">${escapeHtml(formatContext(m.context_window))} tokens</span>
+                      <span class="model-spec-val">${escapeHtml(formatContext(entry.context_window))} tokens</span>
                     </div>
                     <div class="model-spec">
                       <span class="model-spec-label">Token Weight</span>
-                      <span class="model-spec-val">${escapeHtml(formatMultiplier(m.token_multiplier, m.free_unlimited))}</span>
+                      <span class="model-spec-val">${escapeHtml(formatMultiplier(entry.token_multiplier, entry.free_unlimited))}</span>
                     </div>
                   </div>
                 </article>
@@ -576,8 +632,9 @@
       const signature = JSON.stringify(data);
       const changed = signature !== state.prevSignature;
       const incomingIds = new Set(data.map((m) => m.id));
-      const incomingFreeModels = data.filter(isOpenmiFreeModel);
-      const incomingFreeIds = new Set(incomingFreeModels.map((m) => m.id));
+      const incomingFreeEntries = getOpenmiFreeEntries(data);
+      const incomingActiveFree = incomingFreeEntries.filter((e) => e.active);
+      const incomingFreeIds = new Set(incomingActiveFree.map((e) => e.id));
 
       if (state.prevIds !== null && changed) {
         const added = data.filter((m) => !state.prevIds.has(m.id));
@@ -586,13 +643,13 @@
 
         const newlyCycledFree =
           state.prevFreeIds !== null
-            ? incomingFreeModels.filter((m) => !state.prevFreeIds.has(m.id))
+            ? incomingActiveFree.filter((e) => !state.prevFreeIds.has(e.id))
             : [];
-        state.cycledFreeIds = new Set(newlyCycledFree.map((m) => m.id));
+        state.cycledFreeIds = new Set(newlyCycledFree.map((e) => e.id));
 
         if (newlyCycledFree.length > 0) {
           const cycledNames = newlyCycledFree
-            .map((m) => `${formatUnderlyingModelName(m.id)} (${m.id})`)
+            .map((e) => `${e.label} (${e.id})`)
             .join(", ");
           showUpdateBanner(`Openmi Free cycled to ${cycledNames}.`);
         } else if (added.length > 0 && removedCount > 0) {

@@ -22,6 +22,32 @@ async function fetchRow() {
 }
 
 const MAX_MODEL_FALLBACKS = 10;
+const MAX_FREE_POOL_MODELS = 20;
+
+function normalizeFreePoolModels(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const raw of list) {
+    if (out.length >= MAX_FREE_POOL_MODELS) break;
+    if (typeof raw === "string") {
+      const id = raw.trim().slice(0, 160);
+      if (id) out.push({ id, label: "", active: false, note: "" });
+      continue;
+    }
+    if (!raw || typeof raw !== "object") continue;
+    const id = typeof raw.id === "string" ? raw.id.trim().slice(0, 160) : "";
+    if (!id) continue;
+    const label = typeof raw.label === "string" ? raw.label.trim().slice(0, 100) : "";
+    const note = typeof raw.note === "string" ? raw.note.trim().slice(0, 80) : "";
+    out.push({
+      id,
+      ...(label ? { label } : {}),
+      ...(raw.active === true ? { active: true } : {}),
+      ...(note ? { note } : {}),
+    });
+  }
+  return out;
+}
 
 // Normalizes the catalog. `existing` is the currently stored catalog so a blank per-model
 // `api_key` keeps the previously saved key (keys are never sent back to the browser).
@@ -74,6 +100,12 @@ function normalizeModels(list, existing = []) {
               ? prev.supports_vision
               : undefined;
 
+      const freePoolModels = Array.isArray(m.free_pool_models)
+        ? normalizeFreePoolModels(m.free_pool_models)
+        : Array.isArray(prev?.free_pool_models)
+          ? normalizeFreePoolModels(prev.free_pool_models)
+          : [];
+
       return {
         id,
         label: String(m.label || m.display_name || m.id).trim(),
@@ -82,6 +114,7 @@ function normalizeModels(list, existing = []) {
         base_url: /^https?:\/\//i.test(baseUrl) ? baseUrl : "",
         api_key: apiKey,
         fallbacks,
+        ...(freePoolModels.length > 0 ? { free_pool_models: freePoolModels } : {}),
         ...(supportsVision !== undefined ? { supports_vision: supportsVision } : {}),
         _rest: m,
       };
@@ -129,6 +162,7 @@ function publicModel(m) {
     has_api_key: key.length > 0,
     api_key_masked: maskApiKey(key),
     fallbacks: safeFallbacks,
+    free_pool_models: normalizeFreePoolModels(m.free_pool_models),
   };
 }
 

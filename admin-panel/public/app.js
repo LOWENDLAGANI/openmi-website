@@ -98,6 +98,12 @@ function renderSettings(s) {
       api_key: "",
       _orig_idx: fbIdx,
     })),
+    free_pool_models: (Array.isArray(m.free_pool_models) ? m.free_pool_models : []).slice(0, 20).map((item) => ({
+      id: typeof item === "string" ? item : String(item?.id || ""),
+      label: typeof item === "object" && item ? String(item.label || "") : "",
+      active: typeof item === "object" && item ? Boolean(item.active) : false,
+      note: typeof item === "object" && item ? String(item.note || "") : "",
+    })),
     _fallbacksOpen: prevOpenIds.has(m.id),
   }));
 
@@ -579,6 +585,124 @@ function renderModels() {
 
       tbody.appendChild(fbTr);
     }
+  });
+
+  renderFreePoolEditor();
+}
+
+const MAX_FREE_POOL_MODELS = 20;
+
+function findOpenmiFreeModelIndex() {
+  const byFlag = state.models.findIndex((m) => m && m.free_unlimited === true);
+  if (byFlag >= 0) return byFlag;
+  return state.models.findIndex((m) => {
+    const name = `${m?.display_name || ""} ${m?.label || ""}`.toLowerCase();
+    return name.includes("openmi free");
+  });
+}
+
+function renderFreePoolEditor() {
+  const tbody = $("free-pool-tbody");
+  const notice = $("free-pool-empty-notice");
+  const tableWrap = $("free-pool-table-wrap");
+  const linkedLabel = $("free-pool-linked-label");
+  const addBtn = $("add-free-pool-btn");
+  const saveBtn = $("save-free-pool-btn");
+  if (!tbody || !notice || !tableWrap) return;
+
+  const freeIdx = findOpenmiFreeModelIndex();
+  if (freeIdx < 0) {
+    notice.classList.remove("hidden");
+    tableWrap.classList.add("hidden");
+    if (linkedLabel) linkedLabel.textContent = "";
+    if (addBtn) addBtn.disabled = true;
+    if (saveBtn) saveBtn.disabled = true;
+    return;
+  }
+
+  const freeModel = state.models[freeIdx];
+  if (!Array.isArray(freeModel.free_pool_models)) {
+    freeModel.free_pool_models = [];
+  }
+
+  notice.classList.add("hidden");
+  tableWrap.classList.remove("hidden");
+  if (addBtn) addBtn.disabled = freeModel.free_pool_models.length >= MAX_FREE_POOL_MODELS;
+  if (saveBtn) saveBtn.disabled = false;
+
+  if (linkedLabel) {
+    const alias = freeModel.display_name || freeModel.label || "Openmi Free";
+    linkedLabel.textContent = freeModel.id
+      ? `(linked to ${alias} · ${freeModel.id})`
+      : `(linked to ${alias})`;
+  }
+
+  const pool = freeModel.free_pool_models;
+  tbody.innerHTML = "";
+  if (pool.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" class="empty-cell">No rotating pool models listed yet — <code>/models</code> currently shows only the primary ID (<code>${escapeAttr(freeModel.id || "none")}</code>). Click "+ Add Pool Model" to list models cycled under Openmi Free.</td></tr>`;
+    return;
+  }
+
+  pool.forEach((item, pIdx) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input type="text" class="input mono" data-pool-field="id" value="${escapeAttr(item.id || "")}" placeholder="e.g. deepseek-v4.1-flash-1214" /></td>
+      <td><input type="text" class="input" data-pool-field="label" value="${escapeAttr(item.label || "")}" placeholder="e.g. DeepSeek V4.1 Flash" /></td>
+      <td><input type="text" class="input" data-pool-field="note" maxlength="80" value="${escapeAttr(item.note || "")}" placeholder="e.g. Primary / Fast coding" /></td>
+      <td>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;white-space:nowrap;">
+          <input type="checkbox" data-pool-field="active" ${item.active ? "checked" : ""} />
+          <span>${item.active ? "Active now" : "In rotation"}</span>
+        </label>
+      </td>
+      <td class="col-actions" style="white-space:nowrap;">
+        <button type="button" class="btn btn-sm btn-ghost" data-pool-up="${pIdx}" ${pIdx === 0 ? "disabled" : ""} title="Move up">&uarr;</button>
+        <button type="button" class="btn btn-sm btn-ghost" data-pool-down="${pIdx}" ${pIdx === pool.length - 1 ? "disabled" : ""} title="Move down">&darr;</button>
+        <button type="button" class="btn btn-sm btn-danger-ghost" data-pool-remove="${pIdx}">Remove</button>
+      </td>
+    `;
+
+    tr.querySelectorAll("[data-pool-field]").forEach((inp) => {
+      const ev = inp.type === "checkbox" ? "change" : "input";
+      inp.addEventListener(ev, () => {
+        const field = inp.dataset.poolField;
+        if (field === "active") {
+          pool[pIdx].active = Boolean(inp.checked);
+          renderFreePoolEditor();
+        } else {
+          pool[pIdx][field] = inp.value;
+        }
+      });
+    });
+
+    const upBtn = tr.querySelector("[data-pool-up]");
+    if (upBtn) {
+      upBtn.addEventListener("click", () => {
+        if (pIdx <= 0) return;
+        [pool[pIdx - 1], pool[pIdx]] = [pool[pIdx], pool[pIdx - 1]];
+        renderFreePoolEditor();
+      });
+    }
+
+    const downBtn = tr.querySelector("[data-pool-down]");
+    if (downBtn) {
+      downBtn.addEventListener("click", () => {
+        if (pIdx >= pool.length - 1) return;
+        [pool[pIdx + 1], pool[pIdx]] = [pool[pIdx], pool[pIdx + 1]];
+        renderFreePoolEditor();
+      });
+    }
+
+    const rmBtn = tr.querySelector("[data-pool-remove]");
+    if (rmBtn) {
+      rmBtn.addEventListener("click", () => {
+        pool.splice(pIdx, 1);
+        renderFreePoolEditor();
+      });
+    }
+
+    tbody.appendChild(tr);
   });
 }
 
@@ -1248,9 +1372,29 @@ $("add-model-btn").addEventListener("click", () => {
     secret_daily_token_limit: 0,
     secret_daily_request_limit: 0,
     fallbacks: [],
+    free_pool_models: [],
   });
   renderModels();
 });
+
+function serializeModelsForSave() {
+  return state.models.map(({ has_api_key, api_key_masked, _fallbacksOpen, fallbacks, free_pool_models, ...m }) => ({
+    ...m,
+    label: (m.display_name || "").trim() || m.label || m.id,
+    fallbacks: (Array.isArray(fallbacks) ? fallbacks : [])
+      .slice(0, MAX_MODEL_FALLBACKS)
+      .map(({ has_api_key: _h, api_key_masked: _m, ...fb }) => fb),
+    free_pool_models: (Array.isArray(free_pool_models) ? free_pool_models : [])
+      .slice(0, MAX_FREE_POOL_MODELS)
+      .map((item) => ({
+        id: String(item?.id || "").trim(),
+        label: String(item?.label || "").trim(),
+        active: Boolean(item?.active),
+        note: String(item?.note || "").trim(),
+      }))
+      .filter((item) => item.id),
+  }));
+}
 
 $("save-models-btn").addEventListener("click", async () => {
   const btn = $("save-models-btn");
@@ -1259,13 +1403,7 @@ $("save-models-btn").addEventListener("click", async () => {
     const updated = await api("/api/settings", {
       method: "POST",
       body: JSON.stringify({
-        models: state.models.map(({ has_api_key, api_key_masked, _fallbacksOpen, fallbacks, ...m }) => ({
-          ...m,
-          label: (m.display_name || "").trim() || m.label || m.id,
-          fallbacks: (Array.isArray(fallbacks) ? fallbacks : [])
-            .slice(0, MAX_MODEL_FALLBACKS)
-            .map(({ has_api_key: _h, api_key_masked: _m, ...fb }) => fb),
-        })),
+        models: serializeModelsForSave(),
       }),
     });
     renderSettings(updated);
@@ -1276,6 +1414,47 @@ $("save-models-btn").addEventListener("click", async () => {
     btn.disabled = false;
   }
 });
+
+const addFreePoolBtn = $("add-free-pool-btn");
+if (addFreePoolBtn) {
+  addFreePoolBtn.addEventListener("click", () => {
+    const freeIdx = findOpenmiFreeModelIndex();
+    if (freeIdx < 0) return;
+    if (!Array.isArray(state.models[freeIdx].free_pool_models)) {
+      state.models[freeIdx].free_pool_models = [];
+    }
+    if (state.models[freeIdx].free_pool_models.length >= MAX_FREE_POOL_MODELS) return;
+    const isFirst = state.models[freeIdx].free_pool_models.length === 0;
+    state.models[freeIdx].free_pool_models.push({
+      id: isFirst ? String(state.models[freeIdx].id || "") : "",
+      label: "",
+      active: isFirst,
+      note: "",
+    });
+    renderFreePoolEditor();
+  });
+}
+
+const saveFreePoolBtn = $("save-free-pool-btn");
+if (saveFreePoolBtn) {
+  saveFreePoolBtn.addEventListener("click", async () => {
+    saveFreePoolBtn.disabled = true;
+    try {
+      const updated = await api("/api/settings", {
+        method: "POST",
+        body: JSON.stringify({
+          models: serializeModelsForSave(),
+        }),
+      });
+      renderSettings(updated);
+      showToast("Openmi Free pool saved — live on /models");
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      saveFreePoolBtn.disabled = false;
+    }
+  });
+}
 
 $("user-search").addEventListener("input", renderUsers);
 
