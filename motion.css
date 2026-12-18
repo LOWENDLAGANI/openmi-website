@@ -233,33 +233,46 @@
    ============================================================ */
 .om-roll-wrap {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
 }
+.om-roll-wrap,
+.om-roll-wrap span {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
 .om-roll-slot {
   position: relative;
-  display: inline-flex;
+  display: inline-block;
   height: 1.15em;
+  line-height: 1.15em;
   overflow: hidden;
-  vertical-align: bottom;
+  vertical-align: top;
 }
 .om-roll-reel {
   display: flex;
   flex-direction: column;
+  height: 11.5em;
   line-height: 1.15em;
-  transform: translateY(0%);
+  transform: translateY(0);
   transition: transform 620ms var(--om-spring-snappy);
   will-change: transform;
 }
 .om-roll-digit {
   display: block;
+  flex: 0 0 1.15em;
   height: 1.15em;
   line-height: 1.15em;
   text-align: center;
 }
 .om-roll-static {
   display: inline-block;
+  height: 1.15em;
+  line-height: 1.15em;
   white-space: pre;
 }
 

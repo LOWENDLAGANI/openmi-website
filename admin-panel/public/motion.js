@@ -32,6 +32,12 @@
       return;
     }
 
+    // Do not clobber elements that contain nested HTML markup (e.g. .model-price with <span>)
+    const existingWrap = el.querySelector(":scope > .om-roll-wrap");
+    if (!existingWrap && el.children.length > 0) {
+      return;
+    }
+
     el.dataset.omRollValue = text;
     el.setAttribute("aria-label", text);
 
@@ -40,7 +46,6 @@
       return;
     }
 
-    const existingWrap = el.querySelector(":scope > .om-roll-wrap");
     const chars = Array.from(text);
 
     // Build signature of digit/non-digit positions to reuse reels smoothly when structure matches
@@ -55,7 +60,7 @@
           if (ch >= "0" && ch <= "9") {
             const reel = reels[rIdx++];
             if (reel) {
-              reel.style.transform = `translateY(${-Number(ch) * 10}%)`;
+              reel.style.transform = `translateY(${-Number(ch) * 1.15}em)`;
               reel.dataset.digit = ch;
             }
           }
@@ -73,18 +78,20 @@
           .join("");
         el.innerHTML = `<span class="om-roll-wrap" data-sig="${signature.replace(/"/g, "&quot;")}">${html}</span>`;
         const reels = el.querySelectorAll(".om-roll-reel");
-        // Start slightly offset on first paint, then roll into target digit
+        // Paint initial 0 frame first, then transition smoothly to each target digit
         requestAnimationFrame(() => {
-          reels.forEach((reel) => {
-            const d = Number(reel.dataset.digit || "0");
-            reel.style.transform = `translateY(${-d * 10}%)`;
+          requestAnimationFrame(() => {
+            reels.forEach((reel) => {
+              const d = Number(reel.dataset.digit || "0");
+              reel.style.transform = `translateY(${-d * 1.15}em)`;
+            });
           });
         });
       }
     } finally {
-      setTimeout(() => {
+      queueMicrotask(() => {
         delete el.dataset.omRolling;
-      }, 0);
+      });
     }
   }
 
@@ -114,6 +121,7 @@
 
   function attachRollObserver(el) {
     if (!el || observedRollEls.has(el)) return;
+    if (el.children.length > 0 && !el.querySelector(":scope > .om-roll-wrap")) return;
     observedRollEls.add(el);
 
     const initial = (el.textContent || "").trim();
