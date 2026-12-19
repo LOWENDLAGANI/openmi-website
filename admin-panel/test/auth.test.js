@@ -91,3 +91,56 @@ test("admin authentication with optional MFA", async (t) => {
   assert.equal(missingKey.statusCode, 503);
   assert.equal(missingKey.headers["Set-Cookie"], undefined);
 });
+
+test("admin login fails closed with 503 when Upstash is not configured and GET /api/auth does not probe passphrase", async (t) => {
+  const passphrase = "test-only-passphrase";
+  const keys = [
+    "ADMIN_PASSPHRASE",
+    "ADMIN_SESSION_SECRET",
+    "ADMIN_TOTP_SECRET",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "SUPABASE_URL",
+    "UPSTASH_REDIS_REST_URL",
+    "UPSTASH_REDIS_REST_TOKEN",
+  ];
+  const previous = new Map(keys.map((key) => [key, process.env[key]]));
+  t.after(() => {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  process.env.ADMIN_PASSPHRASE = passphrase;
+  process.env.ADMIN_SESSION_SECRET = "test-only-session-secret";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-only-service-key";
+  process.env.SUPABASE_URL = "https://supabase.example";
+  delete process.env.ADMIN_TOTP_SECRET;
+  delete process.env.UPSTASH_REDIS_REST_URL;
+  delete process.env.UPSTASH_REDIS_REST_TOKEN;
+
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => {
+    assert.fail("unexpected upstream fetch when Upstash is missing or on GET /api/auth");
+  });
+
+  const statusRes = await request(auth, "GET");
+  assert.equal(statusRes.statusCode, 200);
+  assert.deepEqual(statusRes.body, {
+    configured: true,
+    authenticated: false,
+    totpRequired: false,
+  });
+  assert.equal(fetchMock.mock.callCount(), 0);
+
+  const loginRes = await request(auth, "POST", {}, { passphrase });
+  assert.equal(loginRes.statusCode, 503);
+  assert.equal(loginRes.body.code, "login_lockout_unavailable");
+  assert.equal(loginRes.headers["Set-Cookie"], undefined);
+  assert.equal(fetchMock.mock.callCount(), 0);
+
+  const headerRes = await request(waitlist, "GET", { "x-admin-passphrase": passphrase });
+  assert.equal(headerRes.statusCode, 503);
+  assert.equal(headerRes.body.code, "login_lockout_unavailable");
+  assert.equal(fetchMock.mock.callCount(), 0);
+});
+

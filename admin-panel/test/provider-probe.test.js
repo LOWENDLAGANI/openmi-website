@@ -120,3 +120,58 @@ test("the settings probe requires admin auth and keeps the stored key scoped to 
   assert.equal(database.mock.callCount(), 1);
   assert.equal(outbound.mock.callCount(), 0);
 });
+
+test("saving settings rejects non-https, credentialed, or private llm_base_url and fallback base_url", async (t) => {
+  const env = {
+    ADMIN_SESSION_SECRET: "fixture-session",
+    UPSTASH_REDIS_REST_URL: "",
+    SUPABASE_SERVICE_ROLE_KEY: "fixture-service",
+    SUPABASE_URL: "https://database.example",
+  };
+  const original = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, env);
+  const database = t.mock.method(globalThis, "fetch", async (url, opts) => {
+    if (opts?.method === "PATCH") {
+      assert.fail("should not PATCH invalid URLs");
+    }
+    return Response.json([{ id: 1, models: [] }]);
+  });
+  t.after(() => {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  const cookie = buildSessionCookie({ headers: {} }).split(";")[0];
+  async function save(body) {
+    const req = { method: "PATCH", headers: { cookie }, body };
+    const res = { setHeader() {}, end(json) { this.body = JSON.parse(json); } };
+    await settingsHandler(req, res);
+    return res;
+  }
+
+  for (const badUrl of [
+    "http://openrouter.ai/api/v1",
+    "https://user:pass@openrouter.ai/api/v1",
+    "https://127.0.0.1/v1",
+    "https://metadata.internal/v1",
+  ]) {
+    const res = await save({ llm_base_url: badUrl });
+    assert.equal(res.statusCode, 400, `expected 400 for llm_base_url=${badUrl}`);
+    assert.ok(res.body.error);
+
+    const fbRes = await save({
+      models: [
+        {
+          id: "test/model",
+          fallbacks: [{ model: "fallback/model", base_url: badUrl }],
+        },
+      ],
+    });
+    assert.equal(fbRes.statusCode, 400, `expected 400 for fallback base_url=${badUrl}`);
+    assert.ok(fbRes.body.error);
+  }
+  assert.ok(database.mock.callCount() >= 1);
+});
+

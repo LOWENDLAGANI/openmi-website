@@ -2,6 +2,7 @@ import {
   allowAdminLoginAttempt,
   buildClearSessionCookie,
   buildSessionCookie,
+  getAdminPassphrase,
   isAdminTotpEnabled,
   readBody,
   revokeCurrentAdminSession,
@@ -42,9 +43,11 @@ export default async function handler(req, res) {
       if (authenticated) {
         return sendJson(res, 200, { configured: true, authenticated: true, totpRequired });
       }
-      const status = await verifyAdminPassphrase("");
+      const configured = Boolean(
+        getAdminPassphrase() || (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim(),
+      );
       return sendJson(res, 200, {
-        configured: status.configured,
+        configured,
         authenticated: false,
         totpRequired,
       });

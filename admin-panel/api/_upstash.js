@@ -91,8 +91,10 @@ return 0
 `;
 
 export async function reserveAdminLoginAttempt(ip) {
-  // Redis is optional only when both settings are absent.
-  if (!getUpstashSettings()) return { status: "allowed" };
+  // Fail closed when Upstash is not configured so production logins never
+  // accept attempts without a working brute-force lockout. For local dev,
+  // configure UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN.
+  if (!getUpstashConfig()) return { status: "unavailable" };
   if (!ip || ip === "unknown") return { status: "unavailable" };
   const result = await redisCommand([
     "EVAL", RESERVE_ADMIN_LOGIN_ATTEMPT, 2,

@@ -51,7 +51,7 @@ function normalizeFreePoolModels(list) {
 
 // Normalizes the catalog. `existing` is the currently stored catalog so a blank per-model
 // `api_key` keeps the previously saved key (keys are never sent back to the browser).
-function normalizeModels(list, existing = []) {
+function normalizeModels(list, existing = [], { validateUrls = false } = {}) {
   if (!Array.isArray(list) || list.length === 0) return DEFAULT_MODELS;
   const existingById = new Map(
     (Array.isArray(existing) ? existing : [])
@@ -67,6 +67,9 @@ function normalizeModels(list, existing = []) {
       if (m.clear_api_key === true) apiKey = "";
       else if (!apiKey) apiKey = String(prev?.api_key || "");
       const baseUrl = typeof m.base_url === "string" ? m.base_url.trim().replace(/\/+$/, "") : "";
+      if (validateUrls && baseUrl) {
+        providerModelsUrl(baseUrl);
+      }
 
       const prevFallbacks = Array.isArray(prev?.fallbacks) ? prev.fallbacks : [];
       const rawFallbacks = Array.isArray(m.fallbacks) ? m.fallbacks : [];
@@ -84,6 +87,9 @@ function normalizeModels(list, existing = []) {
           else if (!fbApiKey) fbApiKey = String(prevFb?.api_key || "");
           const fbBaseUrl =
             typeof fb.base_url === "string" ? fb.base_url.trim().replace(/\/+$/, "") : "";
+          if (validateUrls && fbBaseUrl) {
+            providerModelsUrl(fbBaseUrl);
+          }
           return {
             model: fb.model.trim(),
             base_url: /^https?:\/\//i.test(fbBaseUrl) ? fbBaseUrl : "",
@@ -328,7 +334,14 @@ export default async function handler(req, res) {
         }
       }
       if (typeof body.llm_base_url === "string" && body.llm_base_url.trim()) {
-        patch.llm_base_url = body.llm_base_url.trim().replace(/\/+$/, "");
+        const candidateUrl = body.llm_base_url.trim().replace(/\/+$/, "");
+        try {
+          providerModelsUrl(candidateUrl);
+        } catch (err) {
+          if (err.status !== 400) throw err;
+          return sendJson(res, 400, { error: err.message });
+        }
+        patch.llm_base_url = candidateUrl;
       }
       if (body.clear_api_key === true) {
         patch.llm_api_key = "";
@@ -492,7 +505,7 @@ export default async function handler(req, res) {
       }
       if (Array.isArray(body.models)) {
         const current = await fetchRow();
-        const cleaned = normalizeModels(body.models, current?.models);
+        const cleaned = normalizeModels(body.models, current?.models, { validateUrls: true });
         if (cleaned.length === 0) {
           return sendJson(res, 400, { error: "At least one model is required." });
         }

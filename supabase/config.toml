@@ -18,4 +18,6 @@ verify_jwt = true
 [functions.quick-login]
 verify_jwt = false
 
-
+# Public funnel analytics ingestion endpoint with IP rate limiting (`_shared/rate_limit.ts`).
+[functions.track]
+verify_jwt = false
