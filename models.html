@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <meta name="theme-color" content="#05070a" />
+  <meta name="theme-color" content="#f8f6f1" />
   <meta name="description" content="Live AI models and free-pool availability on Openmi Cloud." />
   <title>Models | Openmi</title>
   <link rel="canonical" href="https://www.openmi.space/models" />
@@ -15,13 +15,20 @@
   <meta property="og:url" content="https://www.openmi.space/models" />
   <meta property="og:image" content="https://www.openmi.space/og-image.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
+  <script>
+    try {
+      if (localStorage.getItem("openmi_landing_theme") === "dark") {
+        document.documentElement.setAttribute("data-theme", "dark");
+      }
+    } catch (_) {}
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/models.css?v=20261221" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/models.css?v=20261221d" />
 </head>
 <body>
-  <header class="lp-header">
+  <header class="lp-header" id="lp-header">
     <div class="lp-header-inner">
       <a href="/" class="lp-brand" aria-label="Openmi Home">
         <span class="lp-brand-mark" aria-hidden="true">
@@ -33,49 +40,45 @@
         <span class="lp-brand-name">Openmi</span>
       </a>
 
-      <nav class="lp-nav" aria-label="Primary navigation">
-        <a href="/try" class="lp-nav-link">Web Chat</a>
-        <a href="/download" class="lp-nav-link">Download</a>
-        <a href="/models" class="lp-nav-link is-active" aria-current="page">Models</a>
-        <a href="/pay" class="lp-nav-link">Pricing</a>
-        <a href="/docs" class="lp-nav-link">Docs</a>
-        <a href="/changelog" class="lp-nav-link">Changelog</a>
-      </nav>
+      <div class="lp-header-right">
+        <nav class="lp-nav" id="lp-nav" aria-label="Primary navigation">
+          <a href="/models" class="lp-nav-link is-active" aria-current="page">Models</a>
+          <a href="/pay" class="lp-nav-link">Pricing</a>
+          <a href="/download" class="lp-nav-link">Download</a>
+          <a href="/docs" class="lp-nav-link">Docs</a>
+          <a href="/dashboard" class="lp-nav-link lp-nav-account">Dashboard</a>
+        </nav>
 
-      <div class="lp-header-actions">
-        <a href="/dashboard" class="lp-nav-link lp-nav-account">Dashboard</a>
-        <a href="/try" class="lp-nav-cta">Try on a repo</a>
-        <button
-          type="button"
-          class="lp-menu-btn"
-          id="lp-menu-toggle"
-          aria-label="Open navigation menu"
-          aria-expanded="false"
-          aria-controls="lp-mobile-drawer"
-        >
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-            <path d="M2.5 5H15.5M2.5 9H15.5M2.5 13H15.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-          </svg>
-        </button>
-      </div>
-    </div>
-
-    <div class="lp-drawer" id="lp-mobile-drawer" hidden>
-      <div class="lp-drawer-inner">
-        <div class="lp-drawer-group">
-          <div class="lp-drawer-label">Product</div>
-          <a href="/try" class="lp-drawer-link">Web Repo Chat</a>
-          <a href="/download" class="lp-drawer-link">Download</a>
-          <a href="/models" class="lp-drawer-link is-active" aria-current="page">Models</a>
-          <a href="/pay" class="lp-drawer-link">Pricing</a>
-          <a href="/docs" class="lp-drawer-link">Docs</a>
-          <a href="/changelog" class="lp-drawer-link">Changelog</a>
-        </div>
-        <div class="lp-drawer-group">
-          <div class="lp-drawer-label">Account &amp; Links</div>
-          <a href="/dashboard" class="lp-drawer-link">Dashboard</a>
-          <a href="/provider" class="lp-drawer-link">Providers (BYOK)</a>
-          <a href="/status" class="lp-drawer-link">System Status</a>
+        <div class="lp-header-actions">
+          <a href="/try" class="btn btn-primary btn-sm lp-nav-cta">Try on a repo</a>
+          <button
+            type="button"
+            class="lp-icon-btn lp-theme-btn"
+            id="lp-theme-toggle"
+            aria-label="Switch to dark theme"
+            aria-pressed="false"
+            title="Toggle theme"
+          >
+            <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/>
+            </svg>
+            <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="lp-icon-btn lp-menu-btn"
+            id="lp-menu-toggle"
+            aria-label="Toggle navigation menu"
+            aria-expanded="false"
+            aria-controls="lp-nav"
+          >
+            <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+              <path d="M2.5 5H15.5M2.5 9H15.5M2.5 13H15.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </button>
         </div>
       </div>
     </div>
@@ -84,11 +87,14 @@
   <main class="models-main">
     <div class="models-container">
       <header class="models-head">
-        <h1 class="models-title">Models</h1>
+        <div>
+          <h1 class="models-title">Models</h1>
+          <p class="models-lead">Live Openmi Cloud catalog and shared free-pool capacity.</p>
+        </div>
         <div class="models-filters" role="group" aria-label="Filter models by tier">
-          <button type="button" class="filter-pill is-active" data-tier="all" aria-pressed="true">All</button>
-          <button type="button" class="filter-pill" data-tier="free" aria-pressed="false">Free</button>
-          <button type="button" class="filter-pill" data-tier="pro" aria-pressed="false">Pro</button>
+          <button type="button" class="filter-tab is-active" data-tier="all" aria-pressed="true">All</button>
+          <button type="button" class="filter-tab" data-tier="free" aria-pressed="false">Free</button>
+          <button type="button" class="filter-tab" data-tier="pro" aria-pressed="false">Pro</button>
         </div>
       </header>
 
@@ -108,12 +114,12 @@
           <div class="pool-bar-fill" id="pool-bar-fill"></div>
         </div>
         <div class="pool-strip-right">
-          <span class="pool-pct is-muted" id="pool-pct">Checking...</span>
+          <span class="pool-pct is-muted" id="pool-pct">Checking&hellip;</span>
           <span class="pool-badge is-hidden" id="pool-badge"></span>
         </div>
       </section>
 
-      <section class="models-list-shell" aria-label="Available models">
+      <section class="models-ledger" aria-label="Available models">
         <div class="models-list-head" aria-hidden="false">
           <span>Model</span>
           <span>ID</span>
@@ -143,7 +149,7 @@
 
         <div id="models-error" class="models-state is-hidden" role="alert">
           <p id="models-error-text">Unable to load models.</p>
-          <button type="button" class="state-btn" id="models-retry-btn">Retry</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="models-retry-btn">Retry</button>
         </div>
 
         <div id="models-empty" class="models-state is-hidden">
@@ -154,24 +160,27 @@
       </section>
 
       <div class="models-quiet-cta">
-        <a href="/provider" class="quiet-link">Bring your own key &rarr;</a>
+        <a href="/provider" class="text-link">Bring your own key &rarr;</a>
       </div>
     </div>
   </main>
 
-  <footer class="models-footer">
-    <div class="models-footer-inner">
-      <span>Openmi</span>
-      <div class="models-footer-links">
-        <a href="/pay">Pricing</a>
-        <a href="/status">Status</a>
-        <a href="/docs">Docs</a>
+  <footer class="lp-footer">
+    <div class="lp-footer-inner">
+      <a href="/" class="lp-foot-brand">Openmi</a>
+      <nav class="lp-foot-links" aria-label="Footer navigation">
         <a href="https://github.com/LOWENDLAGANI" target="_blank" rel="noopener noreferrer">GitHub</a>
-      </div>
+        <a href="/changelog">Changelog</a>
+        <a href="/status">System Status</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="/refund-policy">Refund Policy</a>
+        <a href="mailto:support@openmi.space">support@openmi.space</a>
+      </nav>
     </div>
   </footer>
 
   <script src="/analytics.js" defer></script>
-  <script src="/models.js?v=20261221" defer></script>
+  <script src="/models.js?v=20261221d" defer></script>
 </body>
 </html>

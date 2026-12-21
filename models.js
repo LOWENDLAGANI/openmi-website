@@ -401,29 +401,62 @@
     }
   }
 
-  function bindNavDrawer() {
-    const menuBtn = $("lp-menu-toggle");
-    const drawer = $("lp-mobile-drawer");
-    if (!menuBtn || !drawer) return;
+  function bindThemeToggle() {
+    const THEME_STORAGE_KEY = "openmi_landing_theme";
+    const themeBtn = $("lp-theme-toggle");
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    const applyTheme = (theme) => {
+      const isDark = theme === "dark";
+      if (isDark) {
+        document.documentElement.setAttribute("data-theme", "dark");
+      } else {
+        document.documentElement.removeAttribute("data-theme");
+      }
+      if (themeMeta) {
+        themeMeta.setAttribute("content", isDark ? "#151513" : "#f8f6f1");
+      }
+      if (themeBtn) {
+        themeBtn.setAttribute("aria-pressed", String(isDark));
+        themeBtn.setAttribute("aria-label", isDark ? "Switch to light theme" : "Switch to dark theme");
+      }
+    };
 
-    const closeDrawer = () => {
-      drawer.setAttribute("hidden", "");
+    applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
+
+    if (themeBtn) {
+      themeBtn.addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        applyTheme(next);
+        try {
+          localStorage.setItem(THEME_STORAGE_KEY, next);
+        } catch (_) {}
+      });
+    }
+  }
+
+  function bindNavToggle() {
+    const header = $("lp-header");
+    const menuBtn = $("lp-menu-toggle");
+    const nav = $("lp-nav");
+    if (!header || !menuBtn || !nav) return;
+
+    const closeMenu = () => {
+      header.classList.remove("is-menu-open");
       menuBtn.setAttribute("aria-expanded", "false");
     };
 
     menuBtn.addEventListener("click", () => {
-      const isOpen = !drawer.hasAttribute("hidden");
-      if (isOpen) {
-        closeDrawer();
-      } else {
-        drawer.removeAttribute("hidden");
-        menuBtn.setAttribute("aria-expanded", "true");
-      }
+      const open = header.classList.toggle("is-menu-open");
+      menuBtn.setAttribute("aria-expanded", String(open));
+    });
+
+    nav.querySelectorAll("a").forEach((link) => {
+      link.addEventListener("click", closeMenu);
     });
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !drawer.hasAttribute("hidden")) {
-        closeDrawer();
+      if (e.key === "Escape" && header.classList.contains("is-menu-open")) {
+        closeMenu();
         menuBtn.focus();
       }
     });
@@ -461,7 +494,8 @@
     });
   }
 
-  bindNavDrawer();
+  bindThemeToggle();
+  bindNavToggle();
   bindControls();
   renderPoolStrip({ status: "loading" });
   fetchModels();
