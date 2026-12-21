@@ -26,6 +26,38 @@
     } catch (_) {}
   }
 
+  // Optional subtle light/dark theme toggle (light warm parchment is default)
+  const THEME_STORAGE_KEY = "openmi_landing_theme";
+  const themeBtn = document.getElementById("lp-theme-toggle");
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  const applyTheme = (theme) => {
+    const isDark = theme === "dark";
+    if (isDark) {
+      document.documentElement.setAttribute("data-theme", "dark");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+    if (themeMeta) {
+      themeMeta.setAttribute("content", isDark ? "#151513" : "#f8f6f1");
+    }
+    if (themeBtn) {
+      themeBtn.setAttribute("aria-pressed", String(isDark));
+      themeBtn.setAttribute("aria-label", isDark ? "Switch to light theme" : "Switch to dark theme");
+    }
+  };
+
+  applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
+
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      applyTheme(next);
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch (_) {}
+    });
+  }
+
   // Mobile navigation toggle (reuses .lp-nav without duplicate links)
   const header = document.getElementById("lp-header");
   const menuBtn = document.getElementById("lp-menu-toggle");
@@ -253,12 +285,12 @@
     pillDot.classList.remove("is-live", "is-degraded", "is-offline", "is-loading");
     if (state.status === "loading") {
       pillDot.classList.add("is-loading");
-      pillText.textContent = "Free pool: …";
+      pillText.textContent = "Free pool: checking…";
     } else if (state.status === "unavailable") {
       pillDot.classList.add("is-offline");
-      pillText.textContent = "Free pool";
+      pillText.textContent = "Free pool status";
     } else {
-      pillText.textContent = `Free pool: ${state.pct}%`;
+      pillText.textContent = `Free pool: ${state.pct}% available`;
       if (state.pct >= 70) {
         pillDot.classList.add("is-live");
       } else if (state.pct > 0) {

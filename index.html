@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <meta name="theme-color" content="#05070a" />
+  <meta name="theme-color" content="#f8f6f1" />
   <meta name="description" content="Openmi is an AI coding agent for Android, terminal, and browser. Start with 2M starter tokens." />
   <title>Openmi — AI Coding Agent for Android, Terminal, and Browser</title>
   <link rel="canonical" href="https://www.openmi.space/" />
@@ -47,10 +47,17 @@
     ]
   }
   </script>
+  <script>
+    try {
+      if (localStorage.getItem("openmi_landing_theme") === "dark") {
+        document.documentElement.setAttribute("data-theme", "dark");
+      }
+    } catch (_) {}
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/landing.css?v=20261221c" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/landing.css?v=20261221d" />
 </head>
 <body>
   <header class="lp-header" id="lp-header">
@@ -65,154 +72,166 @@
         <span class="lp-brand-name">Openmi</span>
       </a>
 
-      <nav class="lp-nav" id="lp-nav" aria-label="Primary navigation">
-        <a href="/models" class="lp-nav-link">Models</a>
-        <a href="/pay" class="lp-nav-link">Pricing</a>
-        <a href="/download" class="lp-nav-link">Download</a>
-        <a href="/docs" class="lp-nav-link">Docs</a>
-      </nav>
+      <div class="lp-header-right">
+        <nav class="lp-nav" id="lp-nav" aria-label="Primary navigation">
+          <a href="/models" class="lp-nav-link">Models</a>
+          <a href="/pay" class="lp-nav-link">Pricing</a>
+          <a href="/download" class="lp-nav-link">Download</a>
+          <a href="/docs" class="lp-nav-link">Docs</a>
+          <a href="/dashboard" class="lp-nav-link lp-nav-account">Dashboard</a>
+        </nav>
 
-      <div class="lp-header-actions">
-        <a href="/dashboard" class="lp-nav-link lp-nav-account">Dashboard</a>
-        <a href="/try" class="lp-nav-cta">Try on a repo</a>
-        <button
-          type="button"
-          class="lp-menu-btn"
-          id="lp-menu-toggle"
-          aria-label="Toggle navigation menu"
-          aria-expanded="false"
-          aria-controls="lp-nav"
-        >
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-            <path d="M2.5 5H15.5M2.5 9H15.5M2.5 13H15.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-          </svg>
-        </button>
+        <div class="lp-header-actions">
+          <a href="/try" class="btn btn-primary btn-sm lp-nav-cta">Try on a repo</a>
+          <button
+            type="button"
+            class="lp-icon-btn lp-theme-btn"
+            id="lp-theme-toggle"
+            aria-label="Switch to dark theme"
+            aria-pressed="false"
+            title="Toggle theme"
+          >
+            <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/>
+            </svg>
+            <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="lp-icon-btn lp-menu-btn"
+            id="lp-menu-toggle"
+            aria-label="Toggle navigation menu"
+            aria-expanded="false"
+            aria-controls="lp-nav"
+          >
+            <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+              <path d="M2.5 5H15.5M2.5 9H15.5M2.5 13H15.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
       </div>
     </div>
   </header>
 
   <main>
-    <!-- 1. Slim Hero -->
+    <!-- 1. Slim Editorial Hero -->
     <section class="hero">
       <div class="container">
-        <div class="hero-grid">
-          <div class="hero-copy">
-            <h1 class="hero-h1">An AI coding agent for Android, terminal, and browser.</h1>
-            <p class="hero-lead">
-              Edit code, run shell commands, and inspect GitHub repos across your phone, terminal, and browser.
-            </p>
-            <div class="hero-cta-row">
-              <a href="/try" class="btn btn-primary">Try on a repo</a>
-              <a href="/download" class="btn btn-secondary">Download</a>
-            </div>
+        <div class="hero-copy">
+          <h1 class="hero-h1">An AI coding agent for Android, terminal, and browser.</h1>
+          <p class="hero-lead">
+            Edit local files, run shell commands, and inspect GitHub repositories from one account.
+          </p>
+          <div class="hero-cta-row">
+            <a href="/try" class="btn btn-primary">Try on a repo</a>
+            <a href="/download" class="btn btn-secondary">Download</a>
+          </div>
+        </div>
+
+        <div class="showcase">
+          <div class="showcase-tabs" role="tablist" aria-label="Openmi surfaces">
+            <button
+              type="button"
+              class="showcase-tab is-active"
+              role="tab"
+              id="tab-android"
+              aria-selected="true"
+              aria-controls="panel-android"
+              tabindex="0"
+              data-showcase-tab="android"
+            >Android</button>
+            <button
+              type="button"
+              class="showcase-tab"
+              role="tab"
+              id="tab-cli"
+              aria-selected="false"
+              aria-controls="panel-cli"
+              tabindex="-1"
+              data-showcase-tab="cli"
+            >CLI</button>
+            <button
+              type="button"
+              class="showcase-tab"
+              role="tab"
+              id="tab-web"
+              aria-selected="false"
+              aria-controls="panel-web"
+              tabindex="-1"
+              data-showcase-tab="web"
+            >Web</button>
           </div>
 
-          <div class="showcase">
-            <div class="showcase-tabs" role="tablist" aria-label="Openmi surfaces">
-              <button
-                type="button"
-                class="showcase-tab is-active"
-                role="tab"
-                id="tab-android"
-                aria-selected="true"
-                aria-controls="panel-android"
-                tabindex="0"
-                data-showcase-tab="android"
-              >Android</button>
-              <button
-                type="button"
-                class="showcase-tab"
-                role="tab"
-                id="tab-cli"
-                aria-selected="false"
-                aria-controls="panel-cli"
-                tabindex="-1"
-                data-showcase-tab="cli"
-              >CLI</button>
-              <button
-                type="button"
-                class="showcase-tab"
-                role="tab"
-                id="tab-web"
-                aria-selected="false"
-                aria-controls="panel-web"
-                tabindex="-1"
-                data-showcase-tab="web"
-              >Web</button>
+          <div class="showcase-stage">
+            <div
+              class="showcase-panel is-active"
+              role="tabpanel"
+              id="panel-android"
+              aria-labelledby="tab-android"
+              data-showcase-panel="android"
+            >
+              <div class="android-stage">
+                <div class="android-phone-frame">
+                  <img
+                    src="/docs/screenshots/android-2.jpg"
+                    alt="Openmi Android app showing local repositories with Chat and Shell actions"
+                  />
+                </div>
+              </div>
             </div>
 
-            <div class="showcase-stage">
-              <div
-                class="showcase-panel is-active"
-                role="tabpanel"
-                id="panel-android"
-                aria-labelledby="tab-android"
-                data-showcase-panel="android"
-              >
-                <div class="android-stage">
-                  <div class="android-phone-bezel">
-                    <div class="android-phone-screen">
-                      <img
-                        src="/docs/screenshots/android-2.jpg"
-                        alt="Openmi Android app showing local repositories with Chat and Shell actions in OLED dark theme"
-                      />
-                    </div>
+            <div
+              class="showcase-panel"
+              role="tabpanel"
+              id="panel-cli"
+              aria-labelledby="tab-cli"
+              data-showcase-panel="cli"
+              hidden
+            >
+              <div class="tui-stage">
+                <div class="tui-topbar">
+                  <span class="tui-topbar-left">openmi <span data-openmi-version>v0.3.28</span></span>
+                  <span class="tui-topbar-right">~/repos/api (main)</span>
+                </div>
+                <div class="tui-content">
+                  <div class="tui-prompt">Fix off-by-one pagination in routes/orders.py</div>
+                  <div class="tui-event"><span class="tui-label">edit</span> <span class="tui-path">routes/orders.py</span></div>
+                  <div class="tui-diff">
+                    <span class="tui-diff-del">- next_page = page + 1 if len(rows) &gt;= limit else None</span>
+                    <span class="tui-diff-add">+ next_page = page + 1 if len(rows) &gt; limit else None</span>
                   </div>
+                  <div class="tui-event"><span class="tui-label">test</span> pytest &mdash; 14 passed (0.8s)</div>
+                  <div class="tui-event"><span class="tui-label">undo</span> checkpoint #3 saved</div>
+                </div>
+                <div class="tui-statusline">
+                  <span>OPENMI.md loaded</span>
+                  <span>/undo &middot; /diff &middot; /model</span>
                 </div>
               </div>
+            </div>
 
-              <div
-                class="showcase-panel"
-                role="tabpanel"
-                id="panel-cli"
-                aria-labelledby="tab-cli"
-                data-showcase-panel="cli"
-                hidden
-              >
-                <div class="tui-stage">
-                  <div class="tui-frame">
-                    <div class="tui-topbar">
-                      <span class="tui-topbar-left">openmi <span data-openmi-version>v0.3.28</span></span>
-                      <span class="tui-topbar-right">~/repos/api (main)</span>
-                    </div>
-                    <div class="tui-content">
-                      <div class="tui-prompt">Fix off-by-one pagination in routes/orders.py</div>
-                      <div class="tui-event"><span class="tui-badge-ok">edit</span> <span class="tui-badge-path">routes/orders.py</span></div>
-                      <div class="tui-diff">
-                        <span class="tui-diff-del">- next_page = page + 1 if len(rows) &gt;= limit else None</span>
-                        <span class="tui-diff-add">+ next_page = page + 1 if len(rows) &gt; limit else None</span>
-                      </div>
-                      <div class="tui-event"><span class="tui-badge-ok">test</span> pytest &mdash; 14 passed (0.8s)</div>
-                      <div class="tui-event"><span class="tui-badge-ok">undo</span> checkpoint #3 saved</div>
-                    </div>
-                    <div class="tui-statusline">
-                      <span>OPENMI.md loaded</span>
-                      <span><kbd>/undo</kbd> <kbd>/diff</kbd> <kbd>/model</kbd></span>
-                    </div>
-                  </div>
+            <div
+              class="showcase-panel"
+              role="tabpanel"
+              id="panel-web"
+              aria-labelledby="tab-web"
+              data-showcase-panel="web"
+              hidden
+            >
+              <div class="web-stage">
+                <div class="web-urlbar">
+                  <span class="web-urlbar-repo">github.com/LOWENDLAGANI/Openmi-cli</span>
+                  <span class="web-urlbar-meta">No signup</span>
                 </div>
-              </div>
-
-              <div
-                class="showcase-panel"
-                role="tabpanel"
-                id="panel-web"
-                aria-labelledby="tab-web"
-                data-showcase-panel="web"
-                hidden
-              >
-                <div class="web-stage">
-                  <div class="web-urlbar">
-                    <span class="web-urlbar-repo">github.com/LOWENDLAGANI/Openmi-cli</span>
-                    <span class="web-urlbar-pill">No signup</span>
+                <div class="web-thread">
+                  <div class="web-msg web-msg-user">
+                    Where are exact-byte checkpoints stored?
                   </div>
-                  <div class="web-thread">
-                    <div class="web-msg web-msg-user">
-                      Where are exact-byte checkpoints stored?
-                    </div>
-                    <div class="web-msg web-msg-agent">
-                      In <code>crates/openmi-checkpoints/</code>. Pre-edit bytes are recorded per turn so <code>/undo</code> restores files cleanly without touching Git.
-                    </div>
+                  <div class="web-msg web-msg-agent">
+                    In <code>crates/openmi-checkpoints/</code>. Pre-edit bytes are recorded per turn so <code>/undo</code> restores files cleanly without touching Git.
                   </div>
                 </div>
               </div>
@@ -226,27 +245,28 @@
     <section class="band" id="platforms">
       <div class="container">
         <div class="band-header">
-          <h2 class="band-title">Three surfaces, one account</h2>
-          <p class="band-subtitle">Synced balance, BYOK keys, OPENMI.md rules, and exact-byte /undo checkpoints.</p>
+          <h2 class="band-title">Three surfaces, one workspace</h2>
         </div>
 
         <div class="surface-grid">
-          <article class="surface-card">
-            <div class="surface-head">
-              <h3 class="surface-title">Android App</h3>
+          <article class="surface-col">
+            <div class="surface-meta">
+              <span class="surface-num">01</span>
               <span class="surface-ver" data-openmi-android-version>v1.5.2</span>
             </div>
-            <p class="surface-desc">Native Kotlin app with an on-device Linux shell.</p>
+            <h3 class="surface-title">Android App</h3>
+            <p class="surface-desc">Native Kotlin with an on-device Linux shell.</p>
             <div class="surface-action">
               <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/openmi-android.apk" class="text-link">Download APK &rarr;</a>
             </div>
           </article>
 
-          <article class="surface-card">
-            <div class="surface-head">
-              <h3 class="surface-title">Terminal CLI</h3>
+          <article class="surface-col">
+            <div class="surface-meta">
+              <span class="surface-num">02</span>
               <span class="surface-ver" data-openmi-version>v0.3.28</span>
             </div>
+            <h3 class="surface-title">Terminal CLI</h3>
             <p class="surface-desc">Rust TUI and headless mode for local shells and CI.</p>
             <div class="surface-action">
               <div class="surface-cmd">
@@ -256,12 +276,13 @@
             </div>
           </article>
 
-          <article class="surface-card">
-            <div class="surface-head">
-              <h3 class="surface-title">Web Repo Chat</h3>
+          <article class="surface-col">
+            <div class="surface-meta">
+              <span class="surface-num">03</span>
               <span class="surface-ver">Browser</span>
             </div>
-            <p class="surface-desc">Paste any public GitHub repo and ask questions—no signup.</p>
+            <h3 class="surface-title">Web Repo Chat</h3>
+            <p class="surface-desc">Paste any public GitHub repo and ask questions, no signup.</p>
             <div class="surface-action">
               <a href="/try" class="text-link">Open Web Chat &rarr;</a>
             </div>
@@ -269,67 +290,66 @@
         </div>
 
         <p class="license-note">
-          Android &amp; CLI are MIT open source (<code>LOWENDLAGANI</code>). Hosted Openmi Cloud API is proprietary.
+          Android &amp; CLI are MIT open source (<code>LOWENDLAGANI</code>). Hosted Openmi Cloud API is proprietary. Shared <code>OPENMI.md</code> rules and exact-byte <code>/undo</code> across all three.
         </p>
       </div>
     </section>
 
-    <!-- 3. Minimal Pricing -->
+    <!-- 3. Editorial Pricing Ledger -->
     <section class="band" id="pricing">
       <div class="container">
         <div class="band-header">
           <h2 class="band-title">Simple pricing</h2>
-          <p class="band-subtitle">No ads, no card required, and no recurring lock-in.</p>
         </div>
 
-        <div class="pricing-grid">
-          <article class="price-card">
+        <div class="pricing-ledger">
+          <article class="price-col">
             <div class="price-tier-row">
-              <div class="price-tier">Starter</div>
-              <a href="/models" class="pool-pill" id="starter-pool-pill" aria-label="View Openmi Free Pool availability on Models page">
+              <h3 class="price-tier">Starter</h3>
+              <a href="/models" class="pool-link" id="starter-pool-pill" aria-label="View Openmi Free Pool availability on Models page">
                 <span class="pool-dot is-loading" id="starter-pool-dot" aria-hidden="true"></span>
-                <span id="starter-pool-text">Free pool: &hellip;</span>
-                <span class="pool-pill-arrow" aria-hidden="true">&rarr;</span>
+                <span id="starter-pool-text">Free pool: checking&hellip;</span>
+                <span aria-hidden="true">&rarr;</span>
               </a>
             </div>
-            <div class="price-amount">RM 0 <span>one-time</span></div>
+            <div class="price-amount">RM 0</div>
             <ul class="price-list">
               <li><span data-openmi-starter-tokens>2M</span> non-expiring starter tokens</li>
               <li>Shared free pool access</li>
-              <li>Works on Android, CLI, and Web</li>
+              <li>Android, CLI, and Web</li>
             </ul>
             <div class="price-foot">
-              <a href="/try" class="text-link">Try on a repo &rarr;</a>
+              <a href="/try" class="btn btn-secondary btn-sm">Try on a repo</a>
             </div>
           </article>
 
-          <article class="price-card is-featured">
+          <article class="price-col is-featured">
             <div class="price-tier-row">
-              <div class="price-tier">Pro Pass</div>
+              <h3 class="price-tier">Pro Pass</h3>
             </div>
             <div class="price-amount">RM 29 <span>/ 30 days</span></div>
             <ul class="price-list">
               <li>50M tokens, dedicated capacity</li>
-              <li>Pay once via SociaBuzz, no renewal</li>
-              <li>Spends before your starter wallet</li>
+              <li>Pay once, no auto-renewal</li>
+              <li>Spends before starter wallet</li>
             </ul>
             <div class="price-foot">
-              <a href="/pay" class="text-link">Get Pro Pass &rarr;</a>
+              <a href="/pay" class="btn btn-primary btn-sm">Get Pro Pass</a>
             </div>
           </article>
 
-          <article class="price-card">
+          <article class="price-col">
             <div class="price-tier-row">
-              <div class="price-tier">BYOK</div>
+              <h3 class="price-tier">BYOK</h3>
             </div>
-            <div class="price-amount">RM 0 <span>Openmi fee</span></div>
+            <div class="price-amount">RM 0</div>
             <ul class="price-list">
-              <li>Zero Openmi token cost</li>
-              <li>Gemini, Groq, OpenRouter, or Ollama</li>
+              <li>Zero Openmi token fee</li>
+              <li>Gemini, Groq, OpenRouter, Ollama</li>
               <li>Synced across Android and CLI</li>
             </ul>
             <div class="price-foot">
-              <a href="/provider" class="text-link">Configure providers &rarr;</a>
+              <a href="/provider" class="btn btn-secondary btn-sm">Configure keys</a>
             </div>
           </article>
         </div>
@@ -356,6 +376,6 @@
   </footer>
 
   <script src="/analytics.js" defer></script>
-  <script src="/landing.js?v=20261221c" defer></script>
+  <script src="/landing.js?v=20261221d" defer></script>
 </body>
 </html>
