@@ -1209,10 +1209,50 @@ pre {
   border-color: var(--border-accent);
 }
 
+.price-tier-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .price-tier {
   font-size: 13px;
   font-weight: 600;
   color: var(--ink-secondary);
+}
+
+.pool-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  transition: border-color 130ms ease, color 130ms ease, background-color 130ms ease;
+}
+
+.pool-pill:hover {
+  border-color: var(--border-accent);
+  color: var(--cyan);
+  background: var(--cyan-soft);
+}
+
+.pool-pill .pool-dot {
+  width: 6px;
+  height: 6px;
+}
+
+.pool-pill-arrow {
+  font-family: var(--font-sans);
+  opacity: 0.75;
 }
 
 .price-card.is-featured .price-tier {

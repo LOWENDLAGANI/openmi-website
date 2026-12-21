@@ -228,6 +228,29 @@
     const valueEl = document.getElementById("pool-status-value");
     const barEl = document.getElementById("pool-bar-fill");
     const trackEl = document.getElementById("pool-bar-track");
+    const pillDot = document.getElementById("starter-pool-dot");
+    const pillText = document.getElementById("starter-pool-text");
+
+    if (pillDot && pillText) {
+      pillDot.classList.remove("is-live", "is-degraded", "is-offline", "is-loading");
+      if (state.status === "loading") {
+        pillDot.classList.add("is-loading");
+        pillText.textContent = "Free pool: …";
+      } else if (state.status === "unavailable") {
+        pillDot.classList.add("is-offline");
+        pillText.textContent = "Free pool";
+      } else {
+        pillText.textContent = `Free pool: ${state.pct}%`;
+        if (state.pct >= 70) {
+          pillDot.classList.add("is-live");
+        } else if (state.pct > 0) {
+          pillDot.classList.add("is-degraded");
+        } else {
+          pillDot.classList.add("is-offline");
+        }
+      }
+    }
+
     if (!dot || !valueEl || !barEl || !trackEl) return;
 
     dot.classList.remove("is-live", "is-degraded", "is-offline", "is-loading");

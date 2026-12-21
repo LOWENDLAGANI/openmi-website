@@ -50,7 +50,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/landing.css?v=20261221" />
+  <link rel="stylesheet" href="/landing.css?v=20261221b" />
 </head>
 <body>
   <header class="lp-header">
@@ -495,7 +495,14 @@
 
         <div class="pricing-grid">
           <article class="price-card">
-            <div class="price-tier">Starter</div>
+            <div class="price-tier-row">
+              <div class="price-tier">Starter</div>
+              <a href="/models" class="pool-pill" id="starter-pool-pill" aria-label="View Openmi Free Pool availability on Models page">
+                <span class="pool-dot is-loading" id="starter-pool-dot" aria-hidden="true"></span>
+                <span id="starter-pool-text">Free pool: &hellip;</span>
+                <span class="pool-pill-arrow" aria-hidden="true">&rarr;</span>
+              </a>
+            </div>
             <div class="price-amount">RM 0 <span>one-time</span></div>
             <p class="price-desc">2M starter tokens granted when you create an account, plus access to the shared free pool.</p>
             <ul class="price-list">
@@ -625,6 +632,6 @@
   </footer>
 
   <script src="/analytics.js" defer></script>
-  <script src="/landing.js?v=20261221" defer></script>
+  <script src="/landing.js?v=20261221b" defer></script>
 </body>
 </html>
