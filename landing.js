@@ -1,8 +1,15 @@
 (() => {
   const REF_STORAGE_KEY = "openmi_pending_ref_code";
   const MODELS_STATUS_ENDPOINT = "https://umjlmqeghfrfpduhkits.supabase.co/functions/v1/models";
-  const DEFAULT_CLI_VERSION = "0.3.28";
-  const DEFAULT_ANDROID_VERSION = "1.5.1";
+
+  // Single source of truth for landing-page versions and starter token allowance.
+  // Kept in sync with /version.json at build time by scripts/assemble-dist.mjs
+  // and refreshed at runtime from /version.json.
+  const OPENMI_CONFIG = {
+    cliVersion: "0.3.28",
+    androidVersion: "1.5.2",
+    starterTokens: "2M",
+  };
 
   // Preserve legacy `/?code=XXXX-XXXX` device-login links by forwarding to `/verify`,
   // without hijacking Supabase OAuth PKCE `?code=<uuid>` callbacks.
@@ -19,32 +26,34 @@
     } catch (_) {}
   }
 
-  // Mobile navigation drawer
+  // Mobile navigation toggle (reuses .lp-nav without duplicate links)
+  const header = document.getElementById("lp-header");
   const menuBtn = document.getElementById("lp-menu-toggle");
-  const drawer = document.getElementById("lp-mobile-drawer");
-  if (menuBtn && drawer) {
-    const closeDrawer = () => {
-      drawer.setAttribute("hidden", "");
+  const nav = document.getElementById("lp-nav");
+  if (header && menuBtn && nav) {
+    const closeMenu = () => {
+      header.classList.remove("is-menu-open");
       menuBtn.setAttribute("aria-expanded", "false");
     };
+
     menuBtn.addEventListener("click", () => {
-      const isOpen = !drawer.hasAttribute("hidden");
-      if (isOpen) {
-        closeDrawer();
-      } else {
-        drawer.removeAttribute("hidden");
-        menuBtn.setAttribute("aria-expanded", "true");
-      }
+      const open = header.classList.toggle("is-menu-open");
+      menuBtn.setAttribute("aria-expanded", String(open));
     });
+
+    nav.querySelectorAll("a").forEach((link) => {
+      link.addEventListener("click", closeMenu);
+    });
+
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !drawer.hasAttribute("hidden")) {
-        closeDrawer();
+      if (e.key === "Escape" && header.classList.contains("is-menu-open")) {
+        closeMenu();
         menuBtn.focus();
       }
     });
   }
 
-  // Product showcase tabs (click + keyboard navigation)
+  // Hero 3-tab visual showcase (click + ArrowLeft/ArrowRight keyboard nav)
   const tabs = Array.from(document.querySelectorAll("[data-showcase-tab]"));
   const panels = Array.from(document.querySelectorAll("[data-showcase-panel]"));
   if (tabs.length && panels.length) {
@@ -78,7 +87,7 @@
     });
   }
 
-  // One-click copy for install commands
+  // One-click copy for CLI install command
   async function copyText(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(text);
@@ -113,31 +122,45 @@
     });
   });
 
-  // Sync platform versions strictly onto platform cards/rows from /version.json
+  // Apply versions & starter tokens from single config, then refresh from /version.json
   function formatVersion(v, fallback) {
     const clean = String(v || fallback).trim().replace(/^v/i, "");
     return `v${clean || fallback}`;
   }
 
+  function applyMetadata(meta) {
+    const cliLabel = formatVersion(meta.cli || meta.version, OPENMI_CONFIG.cliVersion);
+    const androidLabel = formatVersion(meta.android, OPENMI_CONFIG.androidVersion);
+    const starterTokens = String(meta.starter_tokens || OPENMI_CONFIG.starterTokens).trim();
+
+    document.querySelectorAll("[data-openmi-version]").forEach((el) => {
+      el.textContent = cliLabel;
+    });
+    document.querySelectorAll("[data-openmi-android-version]").forEach((el) => {
+      el.textContent = androidLabel;
+    });
+    document.querySelectorAll("[data-openmi-starter-tokens]").forEach((el) => {
+      el.textContent = starterTokens;
+    });
+  }
+
   function syncVersions() {
+    applyMetadata({
+      cli: OPENMI_CONFIG.cliVersion,
+      android: OPENMI_CONFIG.androidVersion,
+      starter_tokens: OPENMI_CONFIG.starterTokens,
+    });
+
     if (typeof fetch !== "function") return;
     fetch("/version.json", { cache: "no-cache" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (!data) return;
-        const cliLabel = formatVersion(data.cli || data.version, DEFAULT_CLI_VERSION);
-        const androidLabel = formatVersion(data.android, DEFAULT_ANDROID_VERSION);
-        document.querySelectorAll("[data-openmi-version]").forEach((el) => {
-          el.textContent = cliLabel;
-        });
-        document.querySelectorAll("[data-openmi-android-version]").forEach((el) => {
-          el.textContent = androidLabel;
-        });
+        if (data) applyMetadata(data);
       })
       .catch(() => {});
   }
 
-  // Shared Free Pool Availability Meter (live /functions/v1/models)
+  // Live Shared Free Pool Pill (fetches /functions/v1/models with clean fallback)
   function isFreePoolModel(m) {
     if (!m || typeof m !== "object") return false;
     if (m.free_unlimited === true) return true;
@@ -148,7 +171,6 @@
   function computeFreePoolPercentage(payload) {
     if (!payload) return null;
 
-    // Support explicit availability percentage if the backend exposes one directly.
     if (!Array.isArray(payload) && typeof payload === "object") {
       const direct =
         payload.free_pool_availability_pct ??
@@ -223,91 +245,46 @@
     }
   }
 
-  function renderPoolMeter(state) {
-    const dot = document.getElementById("pool-status-dot");
-    const valueEl = document.getElementById("pool-status-value");
-    const barEl = document.getElementById("pool-bar-fill");
-    const trackEl = document.getElementById("pool-bar-track");
+  function renderPoolPill(state) {
     const pillDot = document.getElementById("starter-pool-dot");
     const pillText = document.getElementById("starter-pool-text");
+    if (!pillDot || !pillText) return;
 
-    if (pillDot && pillText) {
-      pillDot.classList.remove("is-live", "is-degraded", "is-offline", "is-loading");
-      if (state.status === "loading") {
-        pillDot.classList.add("is-loading");
-        pillText.textContent = "Free pool: …";
-      } else if (state.status === "unavailable") {
-        pillDot.classList.add("is-offline");
-        pillText.textContent = "Free pool";
-      } else {
-        pillText.textContent = `Free pool: ${state.pct}%`;
-        if (state.pct >= 70) {
-          pillDot.classList.add("is-live");
-        } else if (state.pct > 0) {
-          pillDot.classList.add("is-degraded");
-        } else {
-          pillDot.classList.add("is-offline");
-        }
-      }
-    }
-
-    if (!dot || !valueEl || !barEl || !trackEl) return;
-
-    dot.classList.remove("is-live", "is-degraded", "is-offline", "is-loading");
-    barEl.classList.remove("is-degraded", "is-offline");
-    valueEl.classList.remove("is-muted");
-
+    pillDot.classList.remove("is-live", "is-degraded", "is-offline", "is-loading");
     if (state.status === "loading") {
-      dot.classList.add("is-loading");
-      valueEl.classList.add("is-muted");
-      valueEl.textContent = "Checking live capacity...";
-      barEl.style.width = "0%";
-      trackEl.removeAttribute("aria-valuenow");
-      return;
-    }
-
-    if (state.status === "unavailable") {
-      dot.classList.add("is-offline");
-      barEl.classList.add("is-offline");
-      valueEl.classList.add("is-muted");
-      valueEl.textContent = "Status temporarily unavailable";
-      barEl.style.width = "0%";
-      trackEl.removeAttribute("aria-valuenow");
-      return;
-    }
-
-    const pct = state.pct;
-    valueEl.textContent = `${pct}% available`;
-    barEl.style.width = `${pct}%`;
-    trackEl.setAttribute("aria-valuenow", String(pct));
-
-    if (pct >= 70) {
-      dot.classList.add("is-live");
-    } else if (pct > 0) {
-      dot.classList.add("is-degraded");
-      barEl.classList.add("is-degraded");
+      pillDot.classList.add("is-loading");
+      pillText.textContent = "Free pool: …";
+    } else if (state.status === "unavailable") {
+      pillDot.classList.add("is-offline");
+      pillText.textContent = "Free pool";
     } else {
-      dot.classList.add("is-offline");
-      barEl.classList.add("is-offline");
+      pillText.textContent = `Free pool: ${state.pct}%`;
+      if (state.pct >= 70) {
+        pillDot.classList.add("is-live");
+      } else if (state.pct > 0) {
+        pillDot.classList.add("is-degraded");
+      } else {
+        pillDot.classList.add("is-offline");
+      }
     }
   }
 
-  async function initFreePoolMeter() {
-    renderPoolMeter({ status: "loading" });
+  async function initFreePoolPill() {
+    renderPoolPill({ status: "loading" });
     const result = await fetchFreePoolAvailability();
     if (result.ok) {
-      renderPoolMeter({ status: "live", pct: result.pct });
+      renderPoolPill({ status: "live", pct: result.pct });
     } else {
-      renderPoolMeter({ status: "unavailable" });
+      renderPoolPill({ status: "unavailable" });
     }
   }
 
   window.OpenmiFreePool = {
     endpoint: MODELS_STATUS_ENDPOINT,
     fetchAvailability: fetchFreePoolAvailability,
-    refresh: initFreePoolMeter,
+    refresh: initFreePoolPill,
   };
 
   syncVersions();
-  initFreePoolMeter();
+  initFreePoolPill();
 })();

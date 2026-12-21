@@ -93,12 +93,15 @@ const resolvedDesktopSha = skipGithubFetch
   ? fallbackVersions.desktop_sha256 || ""
   : (await fetchDesktopSha256(resolvedDesktop)) || fallbackVersions.desktop_sha256 || "";
 
+const resolvedStarterTokens = fallbackVersions.starter_tokens || "2M";
+
 const generatedVersionPayload = {
   version: resolvedCli,
   cli: resolvedCli,
   android: resolvedAndroid,
   desktop: resolvedDesktop,
   desktop_sha256: resolvedDesktopSha,
+  starter_tokens: resolvedStarterTokens,
 };
 writeFileSync(join(distDir, "version.json"), `${JSON.stringify(generatedVersionPayload, null, 2)}\n`, "utf8");
 console.log(
@@ -127,6 +130,30 @@ if (existsSync(distNavPath)) {
     );
   }
   writeFileSync(distNavPath, navSrc, "utf8");
+}
+
+const distLandingPath = join(distDir, "landing.js");
+if (existsSync(distLandingPath)) {
+  let landingSrc = readFileSync(distLandingPath, "utf8");
+  if (resolvedCli) {
+    landingSrc = landingSrc.replace(
+      /cliVersion:\s*"[^"]+"/,
+      `cliVersion: ${JSON.stringify(String(resolvedCli))}`,
+    );
+  }
+  if (resolvedAndroid) {
+    landingSrc = landingSrc.replace(
+      /androidVersion:\s*"[^"]+"/,
+      `androidVersion: ${JSON.stringify(String(resolvedAndroid))}`,
+    );
+  }
+  if (resolvedStarterTokens) {
+    landingSrc = landingSrc.replace(
+      /starterTokens:\s*"[^"]+"/,
+      `starterTokens: ${JSON.stringify(String(resolvedStarterTokens))}`,
+    );
+  }
+  writeFileSync(distLandingPath, landingSrc, "utf8");
 }
 
 const featuresDir = join(rootDir, "features");
