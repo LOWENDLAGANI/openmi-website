@@ -1,6 +1,5 @@
 (() => {
   const REF_STORAGE_KEY = "openmi_pending_ref_code";
-  const MODELS_STATUS_ENDPOINT = "https://umjlmqeghfrfpduhkits.supabase.co/functions/v1/models";
 
   // Single source of truth for landing-page versions and starter token allowance.
   // Kept in sync with /version.json at build time by scripts/assemble-dist.mjs
@@ -8,6 +7,7 @@
   const OPENMI_CONFIG = {
     cliVersion: "0.3.28",
     androidVersion: "1.5.2",
+    desktopVersion: "1.3.4",
     starterTokens: "2M",
   };
 
@@ -26,7 +26,7 @@
     } catch (_) {}
   }
 
-  // Optional subtle light/dark theme toggle (light warm parchment is default)
+  // Light/dark theme toggle (persisted across all pages under openmi_landing_theme)
   const THEME_STORAGE_KEY = "openmi_landing_theme";
   const themeBtn = document.getElementById("lp-theme-toggle");
   const themeMeta = document.querySelector('meta[name="theme-color"]');
@@ -58,7 +58,7 @@
     });
   }
 
-  // Mobile navigation toggle (reuses .lp-nav without duplicate links)
+  // Mobile navigation toggle
   const header = document.getElementById("lp-header");
   const menuBtn = document.getElementById("lp-menu-toggle");
   const nav = document.getElementById("lp-nav");
@@ -163,6 +163,7 @@
   function applyMetadata(meta) {
     const cliLabel = formatVersion(meta.cli || meta.version, OPENMI_CONFIG.cliVersion);
     const androidLabel = formatVersion(meta.android, OPENMI_CONFIG.androidVersion);
+    const desktopLabel = formatVersion(meta.desktop, OPENMI_CONFIG.desktopVersion);
     const starterTokens = String(meta.starter_tokens || OPENMI_CONFIG.starterTokens).trim();
 
     document.querySelectorAll("[data-openmi-version]").forEach((el) => {
@@ -170,6 +171,9 @@
     });
     document.querySelectorAll("[data-openmi-android-version]").forEach((el) => {
       el.textContent = androidLabel;
+    });
+    document.querySelectorAll("[data-openmi-desktop-version]").forEach((el) => {
+      el.textContent = desktopLabel;
     });
     document.querySelectorAll("[data-openmi-starter-tokens]").forEach((el) => {
       el.textContent = starterTokens;
@@ -180,6 +184,7 @@
     applyMetadata({
       cli: OPENMI_CONFIG.cliVersion,
       android: OPENMI_CONFIG.androidVersion,
+      desktop: OPENMI_CONFIG.desktopVersion,
       starter_tokens: OPENMI_CONFIG.starterTokens,
     });
 
@@ -192,131 +197,29 @@
       .catch(() => {});
   }
 
-  // Live Shared Free Pool Pill (fetches /functions/v1/models with clean fallback)
-  function isFreePoolModel(m) {
-    if (!m || typeof m !== "object") return false;
-    if (m.free_unlimited === true) return true;
-    const label = `${m.display_name || ""} ${m.label || ""}`.toLowerCase();
-    return label.includes("openmi free");
-  }
-
-  function computeFreePoolPercentage(payload) {
-    if (!payload) return null;
-
-    if (!Array.isArray(payload) && typeof payload === "object") {
-      const direct =
-        payload.free_pool_availability_pct ??
-        payload.availability_pct ??
-        payload.capacity_pct;
-      if (typeof direct === "number" && Number.isFinite(direct)) {
-        return Math.max(0, Math.min(100, Math.round(direct)));
+  // Optional live GitHub star count across Openmi repos (fails silently to "GitHub ->")
+  function syncGithubStars() {
+    const el = document.getElementById("gh-stars-label");
+    if (!el || typeof fetch !== "function") return;
+    const repos = [
+      "LOWENDLAGANI/Openmi-cli",
+      "LOWENDLAGANI/Openmi-Android",
+      "LOWENDLAGANI/Openmi-Desktop",
+    ];
+    Promise.all(
+      repos.map((r) =>
+        fetch(`https://api.github.com/repos/${r}`, { headers: { Accept: "application/vnd.github+json" } })
+          .then((res) => (res.ok ? res.json() : null))
+          .catch(() => null),
+      ),
+    ).then((results) => {
+      const total = results.reduce((sum, item) => sum + (Number(item?.stargazers_count) || 0), 0);
+      if (total > 0) {
+        el.textContent = `${total} stars on GitHub →`;
       }
-    }
-
-    const list = Array.isArray(payload)
-      ? payload
-      : Array.isArray(payload.models)
-        ? payload.models
-        : Array.isArray(payload.data)
-          ? payload.data
-          : null;
-
-    if (!list) return null;
-
-    const freeModels = list.filter(isFreePoolModel);
-    if (freeModels.length === 0) return 0;
-
-    for (const m of freeModels) {
-      const direct =
-        m.availability_pct ?? m.free_pool_availability_pct ?? m.capacity_pct;
-      if (typeof direct === "number" && Number.isFinite(direct)) {
-        return Math.max(0, Math.min(100, Math.round(direct)));
-      }
-    }
-
-    let totalSlots = 0;
-    let activeSlots = 0;
-
-    for (const m of freeModels) {
-      const pool = Array.isArray(m.free_pool_models)
-        ? m.free_pool_models.filter((item) => item && typeof item.id === "string" && item.id.trim())
-        : [];
-      if (pool.length > 0) {
-        const hasExplicitFlags = pool.some((item) => typeof item.active === "boolean");
-        totalSlots += pool.length;
-        activeSlots += hasExplicitFlags
-          ? pool.filter((item) => item.active === true).length
-          : pool.length;
-      } else {
-        totalSlots += 1;
-        activeSlots += 1;
-      }
-    }
-
-    if (totalSlots === 0) return 0;
-    return Math.max(0, Math.min(100, Math.round((activeSlots / totalSlots) * 100)));
+    });
   }
-
-  async function fetchFreePoolAvailability(endpoint = MODELS_STATUS_ENDPOINT) {
-    const controller = typeof AbortController === "function" ? new AbortController() : null;
-    const timeoutId = controller ? setTimeout(() => controller.abort(), 7000) : null;
-    try {
-      const res = await fetch(endpoint, {
-        cache: "no-store",
-        signal: controller ? controller.signal : undefined,
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const pct = computeFreePoolPercentage(data);
-      if (pct === null) throw new Error("Unrecognized payload");
-      return { ok: true, pct };
-    } catch (_) {
-      return { ok: false, pct: null };
-    } finally {
-      if (timeoutId) clearTimeout(timeoutId);
-    }
-  }
-
-  function renderPoolPill(state) {
-    const pillDot = document.getElementById("starter-pool-dot");
-    const pillText = document.getElementById("starter-pool-text");
-    if (!pillDot || !pillText) return;
-
-    pillDot.classList.remove("is-live", "is-degraded", "is-offline", "is-loading");
-    if (state.status === "loading") {
-      pillDot.classList.add("is-loading");
-      pillText.textContent = "Free pool: checking…";
-    } else if (state.status === "unavailable") {
-      pillDot.classList.add("is-offline");
-      pillText.textContent = "Free pool status";
-    } else {
-      pillText.textContent = `Free pool: ${state.pct}% available`;
-      if (state.pct >= 70) {
-        pillDot.classList.add("is-live");
-      } else if (state.pct > 0) {
-        pillDot.classList.add("is-degraded");
-      } else {
-        pillDot.classList.add("is-offline");
-      }
-    }
-  }
-
-  async function initFreePoolPill() {
-    renderPoolPill({ status: "loading" });
-    const result = await fetchFreePoolAvailability();
-    if (result.ok) {
-      renderPoolPill({ status: "live", pct: result.pct });
-    } else {
-      renderPoolPill({ status: "unavailable" });
-    }
-  }
-
-  window.OpenmiFreePool = {
-    endpoint: MODELS_STATUS_ENDPOINT,
-    fetchAvailability: fetchFreePoolAvailability,
-    refresh: initFreePoolPill,
-  };
 
   syncVersions();
-  initFreePoolPill();
+  syncGithubStars();
 })();

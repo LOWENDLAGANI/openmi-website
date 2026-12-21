@@ -25,7 +25,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/models.css?v=20261221d" />
+  <link rel="stylesheet" href="/models.css?v=20261221e" />
 </head>
 <body>
   <header class="lp-header" id="lp-header">
@@ -167,20 +167,63 @@
 
   <footer class="lp-footer">
     <div class="lp-footer-inner">
-      <a href="/" class="lp-foot-brand">Openmi</a>
-      <nav class="lp-foot-links" aria-label="Footer navigation">
-        <a href="https://github.com/LOWENDLAGANI" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="/changelog">Changelog</a>
-        <a href="/status">System Status</a>
-        <a href="/privacy">Privacy</a>
-        <a href="/terms">Terms</a>
-        <a href="/refund-policy">Refund Policy</a>
-        <a href="mailto:support@openmi.space">support@openmi.space</a>
-      </nav>
+      <div class="lp-foot-grid">
+        <div class="lp-foot-brand-col">
+          <a href="/" class="lp-brand" aria-label="Openmi Home">
+            <span class="lp-brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 100 100" fill="currentColor">
+                <path fill-rule="evenodd" d="M54.3 11.2A37.5 38.8 0 1 0 54.3 88.8A37.5 38.8 0 1 0 54.3 11.2ZM54.3 23.4A21.7 26.6 0 1 1 54.3 76.6A21.7 26.6 0 1 1 54.3 23.4Z"/>
+                <rect x="8" y="36.2" width="78" height="13.8"/>
+              </svg>
+            </span>
+            <span class="lp-brand-name">Openmi</span>
+          </a>
+          <p class="lp-foot-blurb">AI coding agent for Android, Terminal CLI, Desktop, and read-only Web Repo Chat. Android, CLI, and Desktop clients are MIT open source; hosted Openmi Cloud API is proprietary.</p>
+          <p class="lp-foot-meta">Built by <a href="https://github.com/LOWENDLAGANI" target="_blank" rel="noopener noreferrer">LOWENDLAGANI</a> &middot; <a href="mailto:support@openmi.space">support@openmi.space</a></p>
+        </div>
+        <div class="lp-foot-cols">
+          <div class="lp-foot-col">
+            <div class="lp-foot-heading">Product</div>
+            <ul class="lp-foot-list">
+              <li><a href="/try">Try on a repo</a></li>
+              <li><a href="/download">Download</a></li>
+              <li><a href="/models">Models</a></li>
+              <li><a href="/pay">Pricing</a></li>
+            </ul>
+          </div>
+          <div class="lp-foot-col">
+            <div class="lp-foot-heading">Resources</div>
+            <ul class="lp-foot-list">
+              <li><a href="/docs">Documentation</a></li>
+              <li><a href="/changelog">Changelog</a></li>
+              <li><a href="/status">System Status</a></li>
+              <li><a href="/support">Support</a></li>
+            </ul>
+          </div>
+          <div class="lp-foot-col">
+            <div class="lp-foot-heading">Account</div>
+            <ul class="lp-foot-list">
+              <li><a href="/login">Sign in</a></li>
+              <li><a href="/dashboard">Dashboard</a></li>
+              <li><a href="/provider">Providers (BYOK)</a></li>
+              <li><a href="/receipt">Receipts</a></li>
+            </ul>
+          </div>
+          <div class="lp-foot-col">
+            <div class="lp-foot-heading">Legal</div>
+            <ul class="lp-foot-list">
+              <li><a href="https://github.com/LOWENDLAGANI" target="_blank" rel="noopener noreferrer">GitHub &#8599;</a></li>
+              <li><a href="/privacy">Privacy</a></li>
+              <li><a href="/terms">Terms</a></li>
+              <li><a href="/refund-policy">Refund Policy</a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
     </div>
   </footer>
 
   <script src="/analytics.js" defer></script>
-  <script src="/models.js?v=20261221d" defer></script>
+  <script src="/models.js?v=20261221e" defer></script>
 </body>
 </html>

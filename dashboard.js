@@ -245,16 +245,15 @@ function renderCredits(c) {
     $("metric-reset-countdown").textContent = "Free models only · BYOK uses 0 Openmi tokens";
   }
 
-  // Card 3: Rewards
+  const cost30 = Number(c.pass_30_coin_cost ?? 29);
   $("metric-max-steps").textContent = `${wallet} ${wallet === 1 ? "Reward" : "Rewards"}`;
   $("metric-wallet-line").textContent =
-    wallet >= 15
+    wallet >= cost30
       ? "Ready to convert into a Pro Pass below"
       : "Earn via promo codes or convert to pass days";
 
   // Rewards -> Pass conversion panel
   const cost15 = Number(c.pass_15_coin_cost ?? 15);
-  const cost30 = Number(c.pass_30_coin_cost ?? 29);
   const walletBadge = $("convert-wallet-badge");
   if (walletBadge) walletBadge.textContent = `${wallet} ${wallet === 1 ? "Reward" : "Rewards"}`;
 

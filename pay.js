@@ -112,10 +112,9 @@ function renderPlans(plans, paymentLink, paused) {
   const freePriceRaw = formatFromMyr(0, currState.currency).text;
   const freePriceText = freePriceRaw.replace(/([.,]00)(?=\s|$)/, "");
 
-  // Hide confusing multi-duration switch — one clear monthly Pro price
   const switchSlot = $("billing-switch-slot");
   if (switchSlot) {
-    switchSlot.innerHTML = `<p class="billing-switch-caption">Simple pricing: Free to start, or Pro at ${escapeHtml(passPrice.text)} / month. No auto-renewal.</p>`;
+    switchSlot.innerHTML = `<p class="billing-switch-caption">Simple pricing: Starter free, Pro Pass at ${escapeHtml(passPrice.text)} / 30 days (no auto-renewal), or BYOK at zero Openmi fee.</p>`;
   }
 
   const safePaymentLink = /^https?:\/\//i.test(String(paymentLink || "").trim())
@@ -123,7 +122,7 @@ function renderPlans(plans, paymentLink, paused) {
     : "#";
   const passCta = paused
     ? `<button type="button" class="btn btn-secondary plan-cta" disabled>Checkout Temporarily Paused</button>`
-    : `<a href="${escapeHtml(safePaymentLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-featured plan-cta" data-select-plan="${escapeHtml(activePass.id)}">Upgrade to Pro &mdash; ${escapeHtml(passPrice.text)}</a>`;
+    : `<a href="${escapeHtml(safePaymentLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-featured plan-cta" data-select-plan="${escapeHtml(activePass.id)}">Get Pro Pass &mdash; ${escapeHtml(passPrice.text)}</a>`;
 
   const starterLabel = window.OPENMI_CONFIG?.STARTER_TOKENS_LABEL || "2M";
   const freeCard = `
@@ -134,15 +133,14 @@ function renderPlans(plans, paymentLink, paused) {
       <div class="plan-price-block">
         <div class="plan-price-row">
           <span class="plan-price">${escapeHtml(freePriceText)}</span>
-          <span class="plan-period">/ starter trial</span>
+          <span class="plan-period">/ no card required</span>
         </div>
       </div>
-      <a href="/try" class="btn btn-secondary plan-cta">Try now, no signup</a>
+      <a href="/try" class="btn btn-secondary plan-cta">Try on a repo</a>
       ${renderFeatureList([
-        `${escapeHtml(starterLabel)} starter tokens, no card required`,
+        `${escapeHtml(starterLabel)} non-expiring starter tokens, no card required`,
         "Free coding models included",
-        "Use your own API key at no Openmi token cost",
-        "Android app, Terminal CLI &amp; Web",
+        "Android, Terminal CLI, Desktop &amp; Web Repo Chat",
       ])}
     </article>
   `;
@@ -150,28 +148,48 @@ function renderPlans(plans, paymentLink, paused) {
   const passCard = `
     <article class="plan-card is-popular">
       <div class="plan-head">
-        <h2 class="plan-title">Pro</h2>
+        <h2 class="plan-title">Pro Pass</h2>
         <span class="plan-kicker">Recommended</span>
       </div>
       <div class="plan-price-block">
         <div class="plan-price-row">
           <span class="plan-price">${escapeHtml(passPrice.text)}</span>
-          <span class="plan-period">/ month</span>
+          <span class="plan-period">/ 30 days</span>
         </div>
       </div>
       ${passCta}
       ${renderFeatureList([
-        "50M tokens for 30 days (stacks with balance)",
+        "50M tokens for 30 days (dedicated capacity, stacks with balance)",
         "All frontier models (Claude, GPT, Gemini, DeepSeek)",
-        "Works on Android, Terminal CLI &amp; Web",
-        "One-time payment &middot; cancel anytime (no auto-charge)",
+        "Pay once, no auto-renewal &middot; spends before starter wallet",
+        "Works on Android, Terminal CLI, Desktop &amp; Web Repo Chat",
+      ])}
+    </article>
+  `;
+
+  const byokCard = `
+    <article class="plan-card">
+      <div class="plan-head">
+        <h2 class="plan-title">BYOK (your own API key)</h2>
+      </div>
+      <div class="plan-price-block">
+        <div class="plan-price-row">
+          <span class="plan-price">${escapeHtml(freePriceText)}</span>
+          <span class="plan-period">/ zero Openmi fee</span>
+        </div>
+      </div>
+      <a href="/provider" class="btn btn-secondary plan-cta">Configure keys</a>
+      ${renderFeatureList([
+        "Zero Openmi token fee",
+        "Gemini, Groq, OpenRouter, Ollama, OpenAI, Anthropic",
+        "Local-only CLI keys or encrypted sync across Android &amp; Desktop",
       ])}
     </article>
   `;
 
   const grid = $("plans-grid");
   if (grid) {
-    grid.innerHTML = freeCard + passCard;
+    grid.innerHTML = freeCard + passCard + byokCard;
 
     grid.querySelectorAll("[data-select-plan]").forEach((el) => {
       el.addEventListener("click", (e) => {

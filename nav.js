@@ -1,7 +1,33 @@
 (function () {
   const DEFAULT_VERSION = "0.3.28";
-  const DEFAULT_ANDROID_VERSION = "1.4.8";
+  const DEFAULT_ANDROID_VERSION = "1.5.2";
   const DEFAULT_DESKTOP_VERSION = "1.3.4";
+  const THEME_STORAGE_KEY = "openmi_landing_theme";
+
+  // Apply persisted dark mode immediately before paint to keep theme synced across all pages
+  function applyTheme(theme) {
+    const isDark = theme === "dark";
+    if (isDark) {
+      document.documentElement.setAttribute("data-theme", "dark");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute("content", isDark ? "#151513" : "#f8f6f1");
+    }
+    const themeBtn = document.getElementById("om-theme-toggle");
+    if (themeBtn) {
+      themeBtn.setAttribute("aria-pressed", String(isDark));
+      themeBtn.setAttribute("aria-label", isDark ? "Switch to light theme" : "Switch to dark theme");
+    }
+  }
+
+  try {
+    if (localStorage.getItem(THEME_STORAGE_KEY) === "dark") {
+      document.documentElement.setAttribute("data-theme", "dark");
+    }
+  } catch (_) {}
 
   // Single shared source of truth for starter token copy across website scripts & HTML
   const OPENMI_CONFIG = Object.freeze({
@@ -19,7 +45,7 @@
     document.head.appendChild(s);
   }
 
-  // Auto-load unified Openmi Motion system (View Transitions, Spring, Morph, Stagger, Rolling Numbers)
+  // Auto-load unified Openmi Motion system (View Transitions, Spring, Morph, Stagger)
   if (!document.querySelector('link[href^="/motion.css"]')) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
@@ -33,18 +59,18 @@
     document.head.appendChild(ms);
   }
 
+  // Unified editorial header links (matches Home and /models)
   const HEADER_LINKS = [
-    { label: "Try", href: "/try", match: ["/try", "/analyze"] },
-    { label: "Download", href: "/download", match: ["/download"] },
     { label: "Models", href: "/models", match: ["/models"] },
     { label: "Pricing", href: "/pay", match: ["/pay", "/pricing"] },
+    { label: "Download", href: "/download", match: ["/download"] },
     { label: "Docs", href: "/docs", match: ["/docs"] },
-    { label: "Changelog", href: "/changelog", match: ["/changelog"] },
+    { label: "Dashboard", href: "/dashboard", match: ["/dashboard"] },
   ];
 
   const DRAWER_SECONDARY = [
-    { label: "Dashboard", href: "/dashboard", match: ["/dashboard"] },
     { label: "Providers (BYOK)", href: "/provider", match: ["/provider"] },
+    { label: "Changelog", href: "/changelog", match: ["/changelog"] },
     { label: "System Status", href: "/status", match: ["/status"] },
     { label: "Support", href: "/support", match: ["/support"] },
     { label: "GitHub", href: "https://github.com/LOWENDLAGANI", match: [], external: true },
@@ -64,7 +90,7 @@
       label: "Product",
       items: [
         { label: "Home", href: "/", match: ["/"] },
-        { label: "Try in Browser", href: "/try", match: ["/try", "/analyze"] },
+        { label: "Web Repo Chat", href: "/try", match: ["/try", "/analyze"] },
         { label: "Download", href: "/download", match: ["/download"] },
         { label: "Pricing", href: "/pay", match: ["/pay", "/pricing"] },
         { label: "Models", href: "/models", match: ["/models"] },
@@ -86,7 +112,7 @@
     {
       heading: "Product",
       links: [
-        { label: "Try in Browser", href: "/try" },
+        { label: "Try on a repo", href: "/try" },
         { label: "Download", href: "/download" },
         { label: "Models", href: "/models" },
         { label: "Pricing", href: "/pay" },
@@ -104,14 +130,14 @@
     {
       heading: "Account",
       links: [
+        { label: "Sign in", href: "/login" },
         { label: "Dashboard", href: "/dashboard" },
         { label: "Providers (BYOK)", href: "/provider" },
         { label: "Receipts", href: "/receipt" },
-        { label: "Settings", href: "/settings" },
       ],
     },
     {
-      heading: "Open Source & Legal",
+      heading: "Legal",
       links: [
         { label: "GitHub", href: "https://github.com/LOWENDLAGANI", external: true },
         { label: "Privacy", href: "/privacy" },
@@ -125,6 +151,15 @@
     `<svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">` +
       `<path fill-rule="evenodd" d="M54.3 11.2A37.5 38.8 0 1 0 54.3 88.8A37.5 38.8 0 1 0 54.3 11.2ZM54.3 23.4A21.7 26.6 0 1 1 54.3 76.6A21.7 26.6 0 1 1 54.3 23.4Z"/>` +
       `<rect x="8" y="36.2" width="78" height="13.8"/>` +
+    `</svg>`;
+
+  const THEME_ICONS_SVG =
+    `<svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` +
+      `<path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/>` +
+    `</svg>` +
+    `<svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` +
+      `<circle cx="12" cy="12" r="4"/>` +
+      `<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>` +
     `</svg>`;
 
   function normalizePath(pathname) {
@@ -160,9 +195,22 @@
       });
     }
     if (desktopVersionText) {
+      const cleanDesktop = String(desktopVersionText).trim().replace(/^v/i, "");
       const desktopLabel = formatVersion(desktopVersionText);
       document.querySelectorAll("[data-openmi-desktop-version]").forEach((el) => {
         el.textContent = desktopLabel;
+      });
+      document.querySelectorAll("[data-openmi-desktop-exe]").forEach((el) => {
+        el.setAttribute(
+          "href",
+          `https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/download/v${cleanDesktop}/Openmi-Desktop_${cleanDesktop}_x64-setup.exe`,
+        );
+      });
+      document.querySelectorAll("[data-openmi-desktop-zip]").forEach((el) => {
+        el.setAttribute(
+          "href",
+          `https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/download/v${cleanDesktop}/Openmi-Desktop_${cleanDesktop}_x64-portable.zip`,
+        );
       });
     }
     if (desktopSha256) {
@@ -194,7 +242,7 @@
     if (!sidebar) return;
     const brandSub = sidebar.querySelector(".brand-sub");
     if (brandSub) {
-      brandSub.textContent = "Android · CLI · Web";
+      brandSub.textContent = "Android · CLI · Desktop · Web";
     }
     const sideNav = sidebar.querySelector(".side-nav");
     if (sideNav) {
@@ -243,7 +291,7 @@
               `<span class="openmi-brand-mark" aria-hidden="true">${LOGO_SVG}</span>` +
               `<span class="openmi-brand-title">Openmi</span>` +
             `</a>` +
-            `<p class="om-foot-blurb">AI coding agent for Android, Terminal CLI, and the browser. Client apps are MIT-licensed.</p>` +
+            `<p class="om-foot-blurb">AI coding agent for Android, Terminal CLI, Desktop, and read-only Web Repo Chat. Android, CLI, and Desktop clients are MIT open source; hosted Openmi Cloud API is proprietary.</p>` +
             `<p class="om-foot-meta">Built by <a href="https://github.com/LOWENDLAGANI" target="_blank" rel="noopener noreferrer">LOWENDLAGANI</a> &middot; <a href="mailto:support@openmi.space">support@openmi.space</a></p>` +
           `</div>` +
           `<div class="om-foot-cols">${colsHtml}</div>` +
@@ -302,17 +350,20 @@
               `<span class="openmi-brand-mark" aria-hidden="true">${LOGO_SVG}</span>` +
               `<span class="openmi-brand-title">Openmi</span>` +
             `</a>` +
-            `<span class="openmi-version-badge" data-openmi-version>${initialLabel}</span>` +
           `</div>` +
-          `<nav class="om-desktop-nav" aria-label="Primary navigation">${desktopLinksHtml}</nav>` +
           `<div class="om-header-right">` +
-            `<a href="/dashboard" class="om-nav-link om-nav-account${current === "/dashboard" ? " is-active" : ""}">Dashboard</a>` +
-            `<a href="/try" class="om-nav-cta">Try free</a>` +
-            `<button type="button" class="om-menu-btn" id="om-menu-toggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="om-mobile-drawer">` +
-              `<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">` +
-                `<path d="M2.5 5H15.5M2.5 9H15.5M2.5 13H15.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>` +
-              `</svg>` +
-            `</button>` +
+            `<nav class="om-desktop-nav" aria-label="Primary navigation">${desktopLinksHtml}</nav>` +
+            `<div class="om-header-actions">` +
+              `<a href="/try" class="om-nav-cta">Try on a repo</a>` +
+              `<button type="button" class="om-icon-btn om-theme-btn" id="om-theme-toggle" aria-label="Switch to dark theme" aria-pressed="false" title="Toggle theme">` +
+                `${THEME_ICONS_SVG}` +
+              `</button>` +
+              `<button type="button" class="om-icon-btn om-menu-btn" id="om-menu-toggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="om-mobile-drawer">` +
+                `<svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">` +
+                  `<path d="M2.5 5H15.5M2.5 9H15.5M2.5 13H15.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>` +
+                `</svg>` +
+              `</button>` +
+            `</div>` +
           `</div>` +
         `</div>` +
         `<div class="om-mobile-drawer" id="om-mobile-drawer" hidden>` +
@@ -322,11 +373,11 @@
               `${drawerPrimaryHtml}` +
             `</div>` +
             `<div class="om-drawer-group">` +
-              `<div class="om-drawer-label">Account &amp; Links</div>` +
+              `<div class="om-drawer-label">More</div>` +
               `${drawerSecondaryHtml}` +
             `</div>` +
             `<div class="om-drawer-actions">` +
-              `<a href="/try" class="om-drawer-cta">Try in browser</a>` +
+              `<a href="/try" class="om-drawer-cta">Try on a repo</a>` +
               `<a href="/login?next=${encodeURIComponent(current)}" class="om-drawer-signin">Sign in</a>` +
             `</div>` +
           `</div>` +
@@ -338,6 +389,19 @@
     }
 
     mount.innerHTML = topbarHtml;
+
+    // Bind theme toggle synced with Home & /models
+    applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
+    const themeBtn = document.getElementById("om-theme-toggle");
+    if (themeBtn) {
+      themeBtn.addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        applyTheme(next);
+        try {
+          localStorage.setItem(THEME_STORAGE_KEY, next);
+        } catch (_) {}
+      });
+    }
 
     const toggleBtn = document.getElementById("om-menu-toggle");
     const drawer = document.getElementById("om-mobile-drawer");

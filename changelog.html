@@ -4,21 +4,21 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <meta name="theme-color" content="#F7F5F0" />
-  <meta name="description" content="Release notes and updates for Openmi across Android, Terminal CLI, and Web." />
+  <meta name="theme-color" content="#f8f6f1" />
+  <meta name="description" content="Release notes and updates for Openmi across Android, Terminal CLI, Desktop, and Web." />
   <title>Changelog | Openmi</title>
   <link rel="canonical" href="https://www.openmi.space/changelog" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/site.css?v=20261217" />
-  <link rel="stylesheet" href="/nav.css?v=20261217" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/site.css?v=20261221e" />
+  <link rel="stylesheet" href="/nav.css?v=20261221e" />
   <style>
     .cl-list { display: flex; flex-direction: column; gap: 18px; margin-top: 28px; max-width: 780px; }
-    .cl-entry { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px 26px; box-shadow: var(--shadow-sm); }
+    .cl-entry { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 24px 26px; }
     .cl-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; font-size: 12.5px; color: var(--ink-muted); }
-    .cl-tag { background: var(--pink-soft); color: var(--pink-ink); border: 1px solid var(--pink-border); border-radius: 999px; padding: 2px 10px; font-weight: 600; font-family: var(--font-mono); font-size: 11.5px; }
-    .cl-entry h2 { margin: 0 0 10px; font-size: 19px; letter-spacing: -0.02em; color: var(--ink); }
+    .cl-tag { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border); border-radius: 6px; padding: 2px 10px; font-weight: 500; font-family: var(--font-mono); font-size: 11.5px; }
+    .cl-entry h2 { margin: 0 0 10px; font-family: var(--font-display); font-size: 22px; font-weight: 500; letter-spacing: -0.015em; color: var(--ink); }
     .cl-entry ul { margin: 0; padding-left: 18px; color: var(--ink-secondary); font-size: 14.5px; line-height: 1.65; }
     .cl-entry li { margin-bottom: 5px; }
   </style>
@@ -31,20 +31,33 @@
         <div class="section-kicker">Release Notes</div>
         <h1 class="section-title" style="font-size:clamp(32px,4.5vw,48px);">Changelog</h1>
         <p class="section-desc" style="max-width:640px;">
-          Weekly releases across Android, Terminal CLI, and Web.
+          Weekly releases across Android, Terminal CLI, Desktop, and Web Repo Chat.
         </p>
 
         <div class="cl-list">
           <article class="cl-entry">
             <div class="cl-meta">
-              <span class="cl-tag">2026-12-16</span>
-              <span>Android <span data-openmi-android-version>v1.4.8</span> &middot; CLI <span data-openmi-version>v0.3.28</span></span>
+              <span class="cl-tag">2026-12-20</span>
+              <span>Android <span data-openmi-android-version>v1.5.2</span> &middot; CLI <span data-openmi-version>v0.3.28</span> &middot; Desktop <span data-openmi-desktop-version>v1.3.4</span></span>
             </div>
-            <h2>Zero ads, 2M starter tokens, two-tier pricing, and Android fixes</h2>
+            <h2>Live free-pool meter &amp; editorial site unification</h2>
+            <ul>
+              <li>Linked the shared Free Pool availability meter on <code>/models</code> directly to Supabase token budgets and admin controls.</li>
+              <li>Unified the calm editorial design system (Newsreader serif, forest green accent, and persistent light/dark mode) across every page.</li>
+              <li>Added Windows Desktop App downloads alongside Android, Terminal CLI, and read-only Web Repo Chat.</li>
+            </ul>
+          </article>
+
+          <article class="cl-entry">
+            <div class="cl-meta">
+              <span class="cl-tag">2026-12-16</span>
+              <span>Android v1.4.8 &middot; CLI v0.3.28</span>
+            </div>
+            <h2>Zero ads, 2M starter tokens, simplified pricing, and Android fixes</h2>
             <ul>
               <li>Removed all website ads and the adblock gate permanently.</li>
               <li>Doubled the starter tier to <strong>2M tokens, no card required</strong>.</li>
-              <li>Simplified pricing to two options: <strong>Free</strong> and <strong>Pro Pass (RM 29 / 30 days)</strong>.</li>
+              <li>Simplified paid access to <strong>Pro Pass (RM 29 / 30 days)</strong> with no auto-renewal.</li>
               <li>Fixed Android Plans &amp; Billing layout clipping and added Linux rootfs download progress with size estimates and one-tap retry.</li>
               <li>Unified client repositories under the <strong>MIT License</strong> and added the live Status page and Changelog.</li>
             </ul>
@@ -53,11 +66,11 @@
           <article class="cl-entry">
             <div class="cl-meta">
               <span class="cl-tag">2026-12-15</span>
-              <span>Android v1.4.7 &middot; CLI v0.3.27</span>
+              <span>Android v1.4.7 &middot; CLI v0.3.27 &middot; Desktop v1.3.4</span>
             </div>
             <h2>Updated BYOK defaults and Android Linux bootstrap</h2>
             <ul>
-              <li>Updated BYOK default models for Gemini, Groq, and SambaNova free tiers across Android and CLI.</li>
+              <li>Updated BYOK default models for Gemini, Groq, and SambaNova free tiers across Android, CLI, and Desktop.</li>
               <li>Improved embedded Alpine and Ubuntu Linux bootstrap reliability on Android.</li>
             </ul>
           </article>
@@ -66,6 +79,6 @@
     </section>
   </main>
   <footer class="site-footer"><div class="container footer-inner"></div></footer>
-  <script src="/nav.js?v=20261217"></script>
+  <script src="/nav.js?v=20261221e"></script>
 </body>
 </html>

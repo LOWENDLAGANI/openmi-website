@@ -11,8 +11,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/site.css?v=20261217" />
-  <link rel="stylesheet" href="/nav.css?v=20261217" />
+  <link rel="stylesheet" href="/site.css?v=20261221e" />
+  <link rel="stylesheet" href="/nav.css?v=20261221e" />
   <style>
     .docs-layout {
       display: grid;
@@ -91,7 +91,7 @@
       position: relative;
       background: var(--surface-subtle);
       border: 1px solid var(--border-strong);
-      border-radius: 12px;
+      border-radius: 8px;
       margin: 12px 0;
       overflow: hidden;
     }
@@ -105,19 +105,52 @@
       border-bottom: 1px solid var(--border);
       font-family: var(--font-mono);
       font-size: 11.5px;
-      font-weight: 600;
+      font-weight: 500;
       color: var(--ink-muted);
+    }
+    .docs-code-scroll-wrap {
+      position: relative;
+    }
+    .docs-code-scroll-wrap::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 8px;
+      width: 28px;
+      pointer-events: none;
+      background: linear-gradient(to right, transparent, var(--surface-subtle));
     }
     .docs-pre {
       background: var(--surface-subtle);
       color: var(--ink);
       border-radius: 0;
-      padding: 14px 16px;
+      padding: 14px 28px 14px 16px;
       font-family: var(--font-mono);
       font-size: 12.5px;
       line-height: 1.6;
       overflow-x: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-strong) transparent;
       margin: 0;
+    }
+    .docs-pre::-webkit-scrollbar {
+      height: 7px;
+    }
+    .docs-pre::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .docs-pre::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 999px;
+    }
+    .docs-scroll-hint {
+      display: inline-block;
+      margin-left: 8px;
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--ink-muted);
+      opacity: 0.8;
     }
     .docs-table {
       width: 100%;
@@ -167,12 +200,13 @@
             <h3>Terminal CLI (macOS, Linux, Windows, Termux)</h3>
             <div class="docs-code-block">
               <div class="docs-code-head">
-                <span>bash</span>
+                <span>bash <span class="docs-scroll-hint">scroll &rarr;</span></span>
                 <button type="button" class="copy-btn" data-copy="npm install -g @minetallestmc/openmi&#10;&#10;# Option A: Use your own API key locally (no account required)&#10;export OPENAI_API_KEY=&quot;sk-...&quot;&#10;openmi&#10;&#10;# Option B: Sign in to Openmi Cloud for 2M free starter tokens&#10;openmi login&#10;openmi" aria-label="Copy quickstart commands">
                   <span data-copy-label>Copy</span>
                 </button>
               </div>
-              <pre class="docs-pre">npm install -g @minetallestmc/openmi
+              <div class="docs-code-scroll-wrap">
+                <pre class="docs-pre">npm install -g @minetallestmc/openmi
 
 # Option A: Use your own API key locally (no account required)
 export OPENAI_API_KEY="sk-..."
@@ -181,6 +215,7 @@ openmi
 # Option B: Sign in to Openmi Cloud for 2M free starter tokens
 openmi login
 openmi</pre>
+              </div>
             </div>
             <h3>Android App</h3>
             <p>
@@ -211,7 +246,7 @@ openmi</pre>
           <section class="docs-section" id="project-guides">
             <h2>3. OPENMI.md &amp; AGENTS.md Project Guides</h2>
             <p>
-              Place an <code>OPENMI.md</code> or <code>AGENTS.md</code> file at the root of your repository to give Openmi persistent instructions about your stack, build commands, coding conventions, and safety rules. Both <code>Openmi-cli</code> and <code>Openmi-Android</code> load these files automatically when starting a session.
+              Place an <code>OPENMI.md</code> or <code>AGENTS.md</code> file at the root of your repository to give Openmi persistent instructions about your stack, build commands, coding conventions, and safety rules. <code>Openmi-cli</code>, <code>Openmi-Android</code>, and <code>Openmi-Desktop</code> load these files automatically when starting a session.
             </p>
           </section>
 
@@ -234,12 +269,13 @@ openmi</pre>
             </p>
             <div class="docs-code-block">
               <div class="docs-code-head">
-                <span>~/.openmi/config.toml</span>
+                <span>~/.openmi/config.toml <span class="docs-scroll-hint">scroll &rarr;</span></span>
                 <button type="button" class="copy-btn" data-copy="[mcp.servers.filesystem]&#10;command = &quot;npx&quot;&#10;args = [&quot;-y&quot;, &quot;@modelcontextprotocol/server-filesystem&quot;, &quot;.&quot;]&#10;&#10;[mcp.servers.github]&#10;command = &quot;npx&quot;&#10;args = [&quot;-y&quot;, &quot;@modelcontextprotocol/server-github&quot;]&#10;env = { GITHUB_PERSONAL_ACCESS_TOKEN = &quot;${GITHUB_TOKEN}&quot; }" aria-label="Copy MCP server config">
                   <span data-copy-label>Copy</span>
                 </button>
               </div>
-              <pre class="docs-pre">[mcp.servers.filesystem]
+              <div class="docs-code-scroll-wrap">
+                <pre class="docs-pre">[mcp.servers.filesystem]
 command = "npx"
 args = ["-y", "@modelcontextprotocol/server-filesystem", "."]
 
@@ -247,6 +283,7 @@ args = ["-y", "@modelcontextprotocol/server-filesystem", "."]
 command = "npx"
 args = ["-y", "@modelcontextprotocol/server-github"]
 env = { GITHUB_PERSONAL_ACCESS_TOKEN = "${GITHUB_TOKEN}" }</pre>
+              </div>
             </div>
           </section>
 
@@ -256,16 +293,17 @@ env = { GITHUB_PERSONAL_ACCESS_TOKEN = "${GITHUB_TOKEN}" }</pre>
               <strong>Local CLI key (never uploaded):</strong> You never need an Openmi Cloud account to use Openmi CLI. Set a provider environment variable or configure <code>~/.openmi/config.toml</code> locally — your API keys stay on your machine and are never uploaded to Openmi's servers.
             </p>
             <p>
-              <strong>Saved in Openmi account (encrypted):</strong> If you want your keys synced across Android, CLI, and Web, configure them on <a href="/provider">Providers (BYOK)</a> — keys are encrypted with AES-256-GCM at rest.
+              <strong>Saved in Openmi account (encrypted):</strong> If you want your keys synced across Android, CLI, Desktop, and Web Repo Chat, configure them on <a href="/provider">Providers (BYOK)</a> — keys are encrypted with AES-256-GCM at rest.
             </p>
             <div class="docs-code-block">
               <div class="docs-code-head">
-                <span>env / config.toml</span>
+                <span>env / config.toml <span class="docs-scroll-hint">scroll &rarr;</span></span>
                 <button type="button" class="copy-btn" data-copy="# Supported environment variables (auto-detected)&#10;export OPENAI_API_KEY=&quot;sk-...&quot;&#10;export ANTHROPIC_API_KEY=&quot;sk-ant-...&quot;&#10;export GEMINI_API_KEY=&quot;AIza...&quot;&#10;export OPENROUTER_API_KEY=&quot;sk-or-...&quot;&#10;export GROQ_API_KEY=&quot;gsk_...&quot;&#10;export DEEPSEEK_API_KEY=&quot;sk-...&quot;&#10;&#10;# Or configure ~/.openmi/config.toml&#10;[provider]&#10;name = &quot;openai&quot;          # openai | anthropic | gemini | openrouter | groq | deepseek | ollama&#10;model = &quot;gpt-4.1&quot;&#10;api_key_env = &quot;OPENAI_API_KEY&quot;" aria-label="Copy BYOK configuration">
                   <span data-copy-label>Copy</span>
                 </button>
               </div>
-              <pre class="docs-pre"># Supported environment variables (auto-detected)
+              <div class="docs-code-scroll-wrap">
+                <pre class="docs-pre"># Supported environment variables (auto-detected)
 export OPENAI_API_KEY="sk-..."
 export ANTHROPIC_API_KEY="sk-ant-..."
 export GEMINI_API_KEY="AIza..."
@@ -278,9 +316,10 @@ export DEEPSEEK_API_KEY="sk-..."
 name = "openai"          # openai | anthropic | gemini | openrouter | groq | deepseek | ollama
 model = "gpt-4.1"
 api_key_env = "OPENAI_API_KEY"</pre>
+              </div>
             </div>
             <p>
-              Want to sync encrypted keys across Web Studio and Android? You can optionally manage cloud BYOK keys in <a href="/provider">Providers (BYOK)</a>.
+              Want to sync encrypted keys across Android, Desktop, CLI, and Web Repo Chat? You can optionally manage cloud BYOK keys in <a href="/provider">Providers (BYOK)</a>.
             </p>
           </section>
         </div>

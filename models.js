@@ -208,7 +208,7 @@
     }
 
     const pct = poolState.pct;
-    pctEl.textContent = `${pct}% available`;
+    pctEl.textContent = `${pct}%`;
     bar.style.width = `${pct}%`;
     track.setAttribute("aria-valuenow", String(pct));
 

@@ -1,45 +1,86 @@
 :root {
-  /* Core Palette: Warm Paper, Ink, Openmi Pink, Signal Lime */
-  --pink: #FFB5D8;
-  --pink-hover: #ff9ec9;
-  --pink-soft: #fff1f7;
-  --pink-border: #f0a1c6;
-  --pink-ink: #9d174d;
+  /* Core Palette: Calm Editorial Parchment & Forest Green (matches Home & /models) */
+  --accent: #1f6b4e;
+  --accent-hover: #18563e;
+  --accent-ink: #ffffff;
+  --accent-soft: #e7f2ec;
+  --accent-border: rgba(31, 107, 78, 0.28);
 
-  --lime: #C6FF4D;
-  --lime-hover: #b7f538;
-  --lime-soft: #f3fcd8;
-  --lime-border: #9fd42b;
-  --lime-ink: #274405;
+  /* Legacy alias tokens mapped to editorial green so existing components unify cleanly */
+  --pink: #1f6b4e;
+  --pink-hover: #18563e;
+  --pink-soft: #e7f2ec;
+  --pink-border: rgba(31, 107, 78, 0.28);
+  --pink-ink: #1f6b4e;
 
-  --chrome: #D3CEC4;
-  --chrome-soft: #EFECE4;
+  --lime: #1f6b4e;
+  --lime-hover: #18563e;
+  --lime-soft: #e7f2ec;
+  --lime-border: rgba(31, 107, 78, 0.28);
+  --lime-ink: #1f6b4e;
+
+  --chrome: rgba(43, 44, 48, 0.22);
+  --chrome-soft: #f1ede5;
 
   /* Neutrals */
-  --bg: #F7F5F0;
-  --surface: #FFFFFF;
-  --surface-subtle: #EFECE4;
-  --ink: #121215;
-  --ink-secondary: #46454D;
-  --ink-muted: #6E6C73;
-  --border: #E4E0D8;
-  --border-strong: #D3CEC4;
+  --bg: #f8f6f1;
+  --surface: #ffffff;
+  --surface-subtle: #f1ede5;
+  --ink: #141414;
+  --ink-secondary: #4d4e53;
+  --ink-muted: #6b6c70;
+  --border: rgba(43, 44, 48, 0.14);
+  --border-strong: rgba(43, 44, 48, 0.26);
 
   /* Terminal Surface */
-  --term-bg: #111114;
-  --term-surface: #1A1A1F;
-  --term-border: #2A2A32;
-  --term-ink: #F4F3EF;
-  --term-muted: #9997A3;
+  --term-bg: #151513;
+  --term-surface: #1f1e1b;
+  --term-border: rgba(236, 233, 226, 0.16);
+  --term-ink: #f6f4ef;
+  --term-muted: #8a877f;
 
-  --radius: 16px;
-  --radius-sm: 10px;
-  --shadow-sm: 0 1px 2px rgba(18, 18, 21, 0.04);
-  --shadow-card: 0 10px 30px rgba(18, 18, 21, 0.06);
+  --radius: 8px;
+  --radius-sm: 6px;
+  --shadow-sm: none;
+  --shadow-card: none;
 
   --font-display: "Newsreader", Georgia, "Times New Roman", serif;
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:root[data-theme="dark"] {
+  --accent: #52a382;
+  --accent-hover: #64b594;
+  --accent-ink: #101210;
+  --accent-soft: rgba(82, 163, 130, 0.14);
+  --accent-border: rgba(82, 163, 130, 0.32);
+
+  --pink: #52a382;
+  --pink-hover: #64b594;
+  --pink-soft: rgba(82, 163, 130, 0.14);
+  --pink-border: rgba(82, 163, 130, 0.32);
+  --pink-ink: #52a382;
+
+  --lime: #52a382;
+  --lime-hover: #64b594;
+  --lime-soft: rgba(82, 163, 130, 0.14);
+  --lime-border: rgba(82, 163, 130, 0.32);
+  --lime-ink: #52a382;
+
+  --chrome: rgba(236, 233, 226, 0.24);
+  --chrome-soft: #1f1e1b;
+
+  --bg: #151513;
+  --surface: #1c1b18;
+  --surface-subtle: #24231f;
+  --ink: #f6f4ef;
+  --ink-secondary: #b8b5ad;
+  --ink-muted: #8a877f;
+  --border: rgba(236, 233, 226, 0.14);
+  --border-strong: rgba(236, 233, 226, 0.26);
+
+  color-scheme: dark;
 }
 
 *, *::before, *::after {
@@ -52,6 +93,8 @@ html {
   max-width: 100%;
   overflow-x: clip;
   overscroll-behavior-x: none;
+  background-color: var(--bg);
+  color-scheme: light;
 }
 
 body {
@@ -63,11 +106,10 @@ body {
   overscroll-behavior-x: none;
   touch-action: pan-y;
   background-color: var(--bg);
-  background-image: radial-gradient(circle at 82% 0%, rgba(255, 181, 216, 0.14) 0%, rgba(247, 245, 240, 0) 42%);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1.6;
+  font-size: 16px;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -233,71 +275,71 @@ button {
   border-top: 1px solid var(--border);
 }
 
-/* ── Buttons ── */
+/* ── Buttons (Flat Editorial, 6px Radius, Zero Shadows) ── */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1;
-  padding: 11px 18px;
-  border-radius: var(--radius-sm);
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  padding: 10px 20px;
+  border-radius: 6px;
   border: 1px solid transparent;
+  box-shadow: none;
   cursor: pointer;
-  transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease, border-color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
   white-space: nowrap;
 }
 
 .btn-hero {
-  background: var(--ink);
-  color: #ffffff;
-  border: 1.5px solid var(--ink);
-  padding: 15px 28px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 1px solid var(--accent);
+  padding: 12px 24px;
   font-size: 15px;
-  border-radius: 10px;
-  box-shadow: -4px 4px 0 var(--lime);
+  border-radius: 6px;
+  box-shadow: none;
 }
 
 @media (hover: hover) {
   .btn-hero:hover {
-    transform: translate(1.5px, -1.5px);
-    box-shadow: -6px 6px 0 var(--lime);
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
   }
 }
 
 .btn-hero:active {
-  transform: translate(-2px, 2px);
-  box-shadow: -2px 2px 0 var(--lime);
+  background: var(--accent-hover);
 }
 
 .btn-primary {
-  background: var(--ink);
-  color: #ffffff;
-  border-color: var(--ink);
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
 }
 
 .btn-primary:hover {
-  background: #27272e;
-  border-color: #27272e;
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 .btn-secondary {
-  background: var(--surface);
+  background: transparent;
   color: var(--ink);
   border-color: var(--border-strong);
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
 }
 
 .btn-secondary:hover {
   background: var(--surface-subtle);
-  border-color: #bcbcc4;
+  border-color: var(--ink);
 }
 
 .btn-sm {
-  padding: 8px 13px;
-  font-size: 13px;
+  padding: 8px 14px;
+  font-size: 13.5px;
 }
 
 /* ── Hero Section ── */

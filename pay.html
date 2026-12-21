@@ -4,22 +4,22 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <meta name="theme-color" content="#F7F5F0" />
-  <meta name="description" content="Plans and billing for Openmi. Start with 2M starter tokens free, or upgrade with a 30-day or 15-day Paid Pass via SociaBuzz." />
+  <meta name="theme-color" content="#f8f6f1" />
+  <meta name="description" content="Plans and billing for Openmi. Start with 2M starter tokens free, or upgrade to Pro Pass (50M tokens / 30 days) via SociaBuzz." />
   <title>Plans &amp; Billing | Openmi</title>
   <link rel="canonical" href="https://www.openmi.space/pay" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Openmi" />
   <meta property="og:title" content="Plans &amp; Billing | Openmi" />
-  <meta property="og:description" content="Start with 2M starter tokens free, or upgrade with a 30-day or 15-day Paid Pass via SociaBuzz." />
+  <meta property="og:description" content="Start with 2M starter tokens free, or upgrade to Pro Pass (50M tokens / 30 days) via SociaBuzz." />
   <meta property="og:url" content="https://www.openmi.space/pay" />
   <meta property="og:image" content="https://www.openmi.space/og-image.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Openmi AI coding agent for Android, Terminal CLI, and Web." />
+  <meta property="og:image:alt" content="Openmi AI coding agent for Android, Terminal CLI, Desktop, and Web." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Plans &amp; Billing | Openmi" />
-  <meta name="twitter:description" content="Start with 2M starter tokens free, or upgrade with a 30-day or 15-day Paid Pass via SociaBuzz." />
+  <meta name="twitter:description" content="Start with 2M starter tokens free, or upgrade to Pro Pass (50M tokens / 30 days) via SociaBuzz." />
   <meta name="twitter:image" content="https://www.openmi.space/og-image.jpg" />
   <script type="application/ld+json">
   {
@@ -32,9 +32,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261217" />
+  <link rel="stylesheet" href="/styles.css?v=20261221e" />
   <link rel="stylesheet" href="/currency.css" />
-  <link rel="stylesheet" href="/nav.css?v=20261217" />
+  <link rel="stylesheet" href="/nav.css?v=20261221e" />
   <style>
     body {
       display: block;
@@ -216,10 +216,10 @@
       color: var(--ink-muted);
     }
 
-    /* Plans grid — 2 clear plans: Free and Pro */
+    /* Plans grid — 3 clear plans matching Home: Starter, Pro Pass, BYOK */
     .plans-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 20px;
       align-items: stretch;
       width: 100%;
@@ -228,8 +228,8 @@
     .plan-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 20px 18px;
+      border-radius: 8px;
+      padding: 22px 20px;
       display: flex;
       flex-direction: column;
       gap: 12px;
@@ -238,7 +238,7 @@
 
     .plan-card.is-popular {
       background: var(--surface);
-      border: 2px solid var(--ink);
+      border: 1.5px solid var(--accent);
       box-shadow: none;
     }
 
@@ -250,19 +250,21 @@
     }
 
     .plan-kicker {
+      font-family: var(--font-mono);
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 500;
       letter-spacing: 0.04em;
       text-transform: uppercase;
-      color: var(--pink-ink);
+      color: var(--accent);
       line-height: 1;
     }
 
     .plan-title {
       margin: 0;
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
       color: var(--ink);
       line-height: 1.2;
     }
@@ -285,31 +287,31 @@
     }
 
     .plan-price {
-      font-family: var(--font-sans);
-      font-size: 32px;
-      font-weight: 750;
-      letter-spacing: -0.04em;
+      font-family: var(--font-display);
+      font-size: 34px;
+      font-weight: 500;
+      letter-spacing: -0.025em;
       color: var(--ink);
       line-height: 1.05;
       font-variant-numeric: tabular-nums;
     }
 
     .plan-card.is-popular .plan-price {
-      font-size: 34px;
+      font-size: 36px;
     }
 
     .plan-period {
       font-size: 13px;
       color: var(--ink-muted);
-      font-weight: 500;
+      font-weight: 400;
     }
 
     .plan-cta {
       width: 100%;
       height: 40px;
-      border-radius: 9px;
-      font-size: 13.5px;
-      font-weight: 600;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 500;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -317,14 +319,14 @@
     }
 
     .btn-featured {
-      background: var(--ink);
-      color: #ffffff;
-      border-color: var(--ink);
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
     }
 
     .btn-featured:hover:not(:disabled) {
-      background: #27272e;
-      border-color: #27272e;
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
     }
 
     .plan-features {
@@ -454,9 +456,9 @@
 
     .compare-table thead th {
       font-size: 13px;
-      font-weight: 650;
+      font-weight: 600;
       color: var(--ink-secondary);
-      background: #fafafa;
+      background: var(--surface-subtle);
       border-bottom: 1px solid var(--border-strong);
       white-space: nowrap;
     }
@@ -469,11 +471,11 @@
 
     .compare-table thead th.col-featured {
       color: var(--ink);
-      background: #f5f5f7;
+      background: var(--surface-subtle);
     }
 
     .compare-table td.col-featured {
-      background: #fafafa;
+      background: var(--surface-subtle);
       font-weight: 600;
       color: var(--ink);
     }
@@ -489,7 +491,7 @@
       text-transform: uppercase;
       letter-spacing: 0.05em;
       color: var(--ink-muted);
-      background: #fafafa;
+      background: var(--surface-subtle);
     }
 
     .compare-table td:first-child {
@@ -979,22 +981,13 @@
       Checkout and receipt uploads are temporarily paused by the operator.
     </div>
 
-    <!-- Link to dedicated Receipt page -->
-    <div class="pay-card" style="flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;">
-      <div>
-        <h2 style="margin:0;">Already paid on Sociabuzz?</h2>
-        <p class="muted" style="margin:4px 0 0;">Upload your proof of payment or check your submission history on the Receipts page.</p>
-      </div>
-      <a href="/receipt" class="btn btn-secondary" style="width:auto;padding:0 18px;">Upload Receipt →</a>
-    </div>
-
     <!-- Plans showcase (visible to everyone, synced with live backend when signed in) -->
     <section aria-label="Available plans">
       <div class="pricing-header">
         <div class="pricing-heading-group">
-          <h1 class="pricing-title">Plans</h1>
-          <p class="muted" style="margin:6px 0 0;font-size:14.5px;max-width:640px;">
-            Pro is for frontier models and more tokens. Free uses free models, and your own API key never costs Openmi tokens.
+          <h1 class="pricing-title">Pricing</h1>
+          <p class="muted" style="margin:6px 0 0;font-size:15px;max-width:640px;">
+            Start free with 2M starter tokens, upgrade to Pro Pass for frontier models and 50M tokens, or use BYOK (your own API key) at zero Openmi token fee.
           </p>
         </div>
         <div class="billing-switch-wrap" id="billing-switch-slot"></div>
@@ -1008,7 +1001,7 @@
       <div>
         <h2>Sign in to manage your pass</h2>
       </div>
-      <a href="/login?next=/pay" class="btn btn-secondary">Sign in →</a>
+      <a href="/login?next=/pay" class="btn btn-secondary">Sign in &rarr;</a>
     </section>
 
     <!-- Signed-in balance + review status -->
@@ -1018,35 +1011,41 @@
           <div class="balance-item">
             <span class="balance-label">Quota</span>
             <span class="balance-val">
-              <span id="stat-daily">—</span>
+              <span id="stat-daily">&mdash;</span>
             </span>
           </div>
           <div class="balance-divider" aria-hidden="true"></div>
           <div class="balance-item">
             <span class="balance-label">Rewards</span>
-            <span class="balance-val" id="stat-wallet">—</span>
+            <span class="balance-val" id="stat-wallet">&mdash;</span>
           </div>
           <div class="balance-divider" aria-hidden="true"></div>
           <div class="balance-item">
             <span class="balance-label">Tier</span>
-            <span class="tier-badge is-free" id="stat-tier">—</span>
+            <span class="tier-badge is-free" id="stat-tier">&mdash;</span>
           </div>
         </div>
 
         <span class="active-pill is-free" id="stat-paid-until">Free</span>
       </div>
 
-      <div id="review-notice-banner" class="hidden" role="status" style="padding:12px 14px;border-radius:10px;border:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.10);color:var(--ink-primary);">
-        <div style="font-weight:700;margin-bottom:4px;" id="review-notice-title">Pending review</div>
+      <div id="review-notice-banner" class="hidden" role="status" style="padding:12px 14px;border-radius:8px;border:1px solid rgba(154,90,48,0.4);background:rgba(154,90,48,0.08);color:var(--ink);">
+        <div style="font-weight:600;margin-bottom:4px;" id="review-notice-title">Pending review</div>
         <div style="font-size:13px;color:var(--ink-secondary);line-height:1.45;" id="review-notice-body"></div>
       </div>
     </section>
 
+    <!-- Token weights summary + updated live model fallback -->
     <section class="pay-card" style="margin-top:8px;">
-      <h2 style="margin:0 0 4px;font-size:16px;">How Token Limits &amp; Model Weights Work</h2>
-      <p class="muted" style="margin:0;font-size:13px;line-height:1.55;">
-        Every pass grants a weighted token budget across Terminal, Android, and Web. Each model has a token multiplier based on provider cost. Using your own API key (<a href="/provider" style="color:var(--ink);font-weight:600;text-decoration:underline;">BYOK</a>) uses <strong>0 Openmi tokens</strong>.
-      </p>
+      <div class="compare-head">
+        <div>
+          <h2 style="margin:0 0 4px;font-size:16px;">How Token Limits &amp; Model Weights Work</h2>
+          <p class="muted" style="margin:0;font-size:13.5px;line-height:1.55;">
+            Every pass grants a weighted token budget across Android, Terminal CLI, Desktop, and Web Repo Chat. Using your own API key (<a href="/provider" style="color:var(--accent);font-weight:500;text-decoration:underline;">BYOK</a>) uses <strong>0 Openmi tokens</strong>.
+          </p>
+        </div>
+        <a href="/models" class="btn btn-secondary btn-sm" style="width:auto;">View live catalog on /models &rarr;</a>
+      </div>
       <div class="compare-table-wrap" style="margin-top:6px;">
         <table class="compare-table" aria-label="Per-model token weight multipliers">
           <thead>
@@ -1059,51 +1058,71 @@
           </thead>
           <tbody id="model-weights-tbody">
             <tr>
-              <td><strong>Gemini 2.5 Flash</strong> <span class="muted mono">gemini-2.5-flash</span></td>
-              <td>Starter / Pro</td>
-              <td class="mono">1000k</td>
-              <td class="mono"><strong>1×</strong></td>
+              <td><strong>Openmi Free</strong> <span class="muted mono">openmi-free</span></td>
+              <td>Free / Starter</td>
+              <td class="mono">128k</td>
+              <td class="mono"><strong>0&times;</strong></td>
             </tr>
             <tr>
-              <td><strong>GPT-4.1 Mini</strong> <span class="muted mono">gpt-4.1-mini</span></td>
-              <td>Starter / Pro</td>
-              <td class="mono">1000k</td>
-              <td class="mono"><strong>1×</strong></td>
-            </tr>
-            <tr>
-              <td><strong>DeepSeek V3</strong> <span class="muted mono">deepseek-v3</span></td>
+              <td><strong>DeepSeek V4.1 Flash</strong> <span class="muted mono">deepseek-v4.1-flash</span></td>
               <td>Starter / Pro</td>
               <td class="mono">128k</td>
-              <td class="mono"><strong>1×</strong></td>
+              <td class="mono"><strong>1&times;</strong></td>
             </tr>
             <tr>
-              <td><strong>DeepSeek R1</strong> <span class="muted mono">deepseek-r1</span></td>
+              <td><strong>GPT-6 Luna</strong> <span class="muted mono">gpt-6-luna</span></td>
               <td>Pro</td>
-              <td class="mono">128k</td>
-              <td class="mono"><strong>2×</strong></td>
+              <td class="mono">256k</td>
+              <td class="mono"><strong>2&times;</strong></td>
             </tr>
             <tr>
-              <td><strong>GPT-4.1</strong> <span class="muted mono">gpt-4.1</span></td>
-              <td>Pro</td>
-              <td class="mono">1000k</td>
-              <td class="mono"><strong>3×</strong></td>
-            </tr>
-            <tr>
-              <td><strong>Gemini 2.5 Pro</strong> <span class="muted mono">gemini-2.5-pro</span></td>
-              <td>Pro</td>
-              <td class="mono">1000k</td>
-              <td class="mono"><strong>3×</strong></td>
-            </tr>
-            <tr>
-              <td><strong>Claude Sonnet 4.5</strong> <span class="muted mono">claude-sonnet-4.5</span></td>
+              <td><strong>Haiku 5.5</strong> <span class="muted mono">haiku-5.5</span></td>
               <td>Pro</td>
               <td class="mono">200k</td>
-              <td class="mono"><strong>5×</strong></td>
+              <td class="mono"><strong>2&times;</strong></td>
+            </tr>
+            <tr>
+              <td><strong>GPT 6.1 Terra</strong> <span class="muted mono">gpt-6.1-terra</span></td>
+              <td>Pro</td>
+              <td class="mono">256k</td>
+              <td class="mono"><strong>4&times;</strong></td>
             </tr>
           </tbody>
         </table>
       </div>
     </section>
+
+    <!-- Pricing FAQ -->
+    <section class="pay-card" aria-label="Pricing FAQ">
+      <h2 style="margin:0 0 6px;font-size:17px;">Frequently Asked Questions</h2>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <details style="border-top:1px solid var(--border);padding-top:12px;">
+          <summary style="cursor:pointer;font-weight:600;color:var(--ink);font-size:14.5px;">Does Pro Pass auto-renew?</summary>
+          <p class="muted" style="margin:8px 0 0;line-height:1.6;">No. Pro Pass is a one-time 30-day payment via SociaBuzz with zero recurring charges. You only pay again if and when you want another pass.</p>
+        </details>
+        <details style="border-top:1px solid var(--border);padding-top:12px;">
+          <summary style="cursor:pointer;font-weight:600;color:var(--ink);font-size:14.5px;">What happens to my 2M starter tokens when I buy Pro Pass?</summary>
+          <p class="muted" style="margin:8px 0 0;line-height:1.6;">Your 50M Pro Pass balance stacks with your account and spends first. Your non-expiring 2M starter tokens remain saved for after the 30-day pass ends.</p>
+        </details>
+        <details style="border-top:1px solid var(--border);padding-top:12px;">
+          <summary style="cursor:pointer;font-weight:600;color:var(--ink);font-size:14.5px;">Does BYOK (your own API key) use Openmi tokens?</summary>
+          <p class="muted" style="margin:8px 0 0;line-height:1.6;">Never. Using your own Gemini, Groq, OpenRouter, OpenAI, Anthropic, or local Ollama key costs 0 Openmi tokens.</p>
+        </details>
+        <details style="border-top:1px solid var(--border);padding-top:12px;">
+          <summary style="cursor:pointer;font-weight:600;color:var(--ink);font-size:14.5px;">What is the refund policy?</summary>
+          <p class="muted" style="margin:8px 0 0;line-height:1.6;">Completed SociaBuzz payments are non-refundable because digital token quotas are provisioned immediately. Try the 2M free starter tokens first. See our <a href="/refund-policy" style="color:var(--accent);text-decoration:underline;">Refund Policy</a>.</p>
+        </details>
+      </div>
+    </section>
+
+    <!-- Payment support / Receipt upload (placed below plans & FAQ) -->
+    <div class="pay-card" style="flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;">
+      <div>
+        <h2 style="margin:0;">Already paid on SociaBuzz?</h2>
+        <p class="muted" style="margin:4px 0 0;">Upload your proof of payment or check your submission history on the Receipts page.</p>
+      </div>
+      <a href="/receipt" class="btn btn-secondary" style="width:auto;padding:0 18px;">Upload Receipt &rarr;</a>
+    </div>
   </main>
 
   <footer class="site-footer">
@@ -1113,14 +1132,14 @@
   <!-- Sociabuzz payment instructions modal -->
   <div id="pay-confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pay-modal-title">
     <div class="modal-dialog">
-      <h2 id="pay-modal-title">Paste Code in Sociabuzz</h2>
+      <h2 id="pay-modal-title">Paste Code in SociaBuzz</h2>
       <p class="modal-body" id="pay-modal-body">
-        Paste this code in the <strong>Sociabuzz Message</strong> box for instant activation. Need manual review? Use <a href="/receipt" style="color:var(--pink-ink);text-decoration:underline;">Receipt</a>.
+        Paste this code in the <strong>SociaBuzz Message</strong> box for instant activation. Need manual review? Use <a href="/receipt" style="color:var(--accent);text-decoration:underline;">Receipt</a>.
       </p>
       <div id="pay-intent-box" class="pay-intent-box hidden">
         <div>
           <div style="font-size:12px;color:var(--ink-secondary);margin-bottom:2px;">Activation Code</div>
-          <code id="pay-intent-code" style="font-size:16px;font-weight:700;letter-spacing:0.06em;">Loading…</code>
+          <code id="pay-intent-code" style="font-size:16px;font-weight:700;letter-spacing:0.06em;">Loading&hellip;</code>
         </div>
         <button type="button" class="btn btn-secondary btn-sm" id="pay-intent-copy">Copy</button>
       </div>
@@ -1131,7 +1150,7 @@
     </div>
   </div>
 
-  <script type="module" src="/pay.js?v=20261205a"></script>
-  <script src="/nav.js"></script>
+  <script type="module" src="/pay.js?v=20261221e"></script>
+  <script src="/nav.js?v=20261221e"></script>
 </body>
 </html>

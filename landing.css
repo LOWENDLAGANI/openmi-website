@@ -333,23 +333,73 @@ code {
 
 .hero-lead {
   margin: 22px 0 0;
-  max-width: 560px;
+  max-width: 600px;
   font-size: 18px;
   line-height: 1.5;
   color: var(--body);
 }
 
+.hero-offer {
+  margin: 16px 0 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--accent);
+  letter-spacing: -0.01em;
+}
+
 .hero-cta-row {
-  margin-top: 32px;
+  margin-top: 28px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
 
+.hero-proof {
+  margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.proof-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+a.proof-item:hover {
+  color: var(--ink-strong);
+}
+
+.proof-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--tint);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-strong);
+}
+
+.proof-sep {
+  color: var(--hairline-strong);
+}
+
+.hero-proof code {
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
 /* Understated Tabbed Showcase */
 .showcase {
-  margin-top: 64px;
+  margin-top: 56px;
 }
 
 .showcase-tabs {
@@ -391,7 +441,7 @@ code {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-frame);
   overflow: hidden;
-  min-height: 400px;
+  min-height: 460px;
   display: flex;
   flex-direction: column;
 }
@@ -407,19 +457,28 @@ code {
   display: flex;
 }
 
-/* Tab 1: Flat Android Preview */
+/* Tab 1: Large Readable Android Preview */
 .android-stage {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 28px 24px;
+  gap: 36px;
+  padding: 32px 28px;
+}
+
+.android-shot {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
 }
 
 .android-phone-frame {
-  height: 360px;
+  width: 260px;
   aspect-ratio: 9 / 19;
-  border-radius: var(--radius-frame);
+  border-radius: 12px;
   border: 1px solid var(--hairline-strong);
   overflow: hidden;
   background: #0b0c0e;
@@ -430,6 +489,13 @@ code {
   height: 100%;
   object-fit: cover;
   object-position: top center;
+}
+
+.android-caption {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
 }
 
 /* Tab 2: Flat Editorial Terminal TUI */
@@ -872,44 +938,375 @@ code {
 }
 
 /* ==========================================================================
-   5. Slim Footer
+   Shared Band Helpers, Features, How It Works, 4-Surface Grid, FAQ, Trust, Changelog
    ========================================================================== */
 
-.lp-footer {
-  border-top: 1px solid var(--hairline);
-  padding: 36px 0;
+.band-kicker {
+  margin: 0 0 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
 }
 
-.lp-foot-row {
+.band-lead {
+  margin: 12px 0 0;
+  max-width: 620px;
+  font-size: 16.5px;
+  line-height: 1.55;
+  color: var(--body);
+}
+
+.band-header-row {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 16px 28px;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
-.lp-foot-brand {
+.inline-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.inline-link:hover {
+  color: var(--accent-hover);
+}
+
+/* 3. Features Grid */
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px 36px;
+}
+
+.feature-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 20px;
+  border-top: 1px solid var(--hairline);
+  transition: border-color 140ms ease;
+}
+
+.feature-item:hover {
+  border-top-color: var(--accent);
+}
+
+.feature-tag {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.feature-title {
+  margin: 0;
   font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: var(--ink-strong);
+}
+
+.feature-desc {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--body);
+}
+
+.feature-desc code {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.feature-item .text-link {
+  margin-top: auto;
+  padding-top: 6px;
+  font-size: 14.5px;
+}
+
+/* 4. How It Works (3 Steps) */
+.steps-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px;
+}
+
+.step-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 20px;
+  border-top: 1px solid var(--hairline);
+}
+
+.step-num {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.step-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--ink-strong);
+}
+
+.step-desc {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--body);
+}
+
+.step-desc code {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+/* 5. Four-Surface Platforms Grid */
+.surface-grid-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px 48px;
+}
+
+/* 6. Pricing Subtags */
+.price-subtag {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.price-subtag.is-accent {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+/* 7. FAQ Accordion */
+.faq-list {
+  max-width: 780px;
+  border-top: 1px solid var(--hairline);
+}
+
+.faq-item {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.faq-q {
+  list-style: none;
+  cursor: pointer;
+  padding: 20px 0;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--ink-strong);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.faq-q::-webkit-details-marker {
+  display: none;
+}
+
+.faq-q::after {
+  content: "+";
+  font-family: var(--font-mono);
   font-size: 18px;
+  font-weight: 400;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.faq-item[open] .faq-q::after {
+  content: "−";
+  color: var(--accent);
+}
+
+.faq-a {
+  margin: 0;
+  padding: 0 0 20px;
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--body);
+}
+
+.faq-a code {
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+/* 8. Trust & Privacy Row */
+.trust-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px;
+}
+
+.trust-col {
+  padding-top: 20px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.trust-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 21px;
   font-weight: 500;
   color: var(--ink-strong);
 }
 
-.lp-foot-links {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px 20px;
-  font-size: 14px;
+.trust-desc {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--body);
+}
+
+.trust-desc code {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+/* 9. Recently Shipped / Changelog Teaser */
+.changelog-teaser {
+  border-top: 1px solid var(--hairline);
+}
+
+.cl-row {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 24px;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--hairline);
+  align-items: baseline;
+}
+
+.cl-date {
+  font-family: var(--font-mono);
+  font-size: 13px;
   color: var(--muted);
 }
 
-.lp-foot-links a {
+.cl-title {
+  margin: 0 0 6px;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--ink-strong);
+}
+
+.cl-desc {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--body);
+}
+
+/* ==========================================================================
+   10. Unified 4-Column Editorial Footer
+   ========================================================================== */
+
+.lp-footer {
+  border-top: 1px solid var(--hairline);
+  padding: 48px 0 40px;
+}
+
+.lp-foot-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(220px, 1.35fr) minmax(0, 2.4fr);
+  gap: 40px;
+  align-items: start;
+}
+
+.lp-foot-brand-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lp-foot-blurb {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--body);
+  max-width: 320px;
+}
+
+.lp-foot-meta {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.lp-foot-meta a {
+  color: var(--body);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.lp-foot-meta a:hover {
+  color: var(--ink-strong);
+}
+
+.lp-foot-cols {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.lp-foot-heading {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+
+.lp-foot-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lp-foot-list a {
+  font-size: 13.5px;
+  color: var(--body);
+  text-decoration: none;
   transition: color 140ms ease;
 }
 
-.lp-foot-links a:hover {
+.lp-foot-list a:hover {
   color: var(--ink-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* ==========================================================================
@@ -948,7 +1345,15 @@ code {
     display: inline-flex;
   }
 
-  .surface-grid {
+  .feature-grid,
+  .steps-grid,
+  .trust-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px;
+  }
+
+  .surface-grid,
+  .surface-grid-4 {
     grid-template-columns: minmax(0, 1fr);
     gap: 36px;
   }
@@ -971,6 +1376,36 @@ code {
   .price-col + .price-col {
     border-left: 0;
     border-top: 1px solid var(--hairline);
+  }
+
+  .lp-foot-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .lp-foot-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .android-shot-secondary {
+    display: none;
+  }
+
+  .android-phone-frame {
+    width: min(300px, 84vw);
+  }
+
+  .feature-grid,
+  .steps-grid,
+  .trust-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cl-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
   }
 }
 
@@ -1005,7 +1440,15 @@ code {
   }
 
   .showcase {
-    margin-top: 44px;
+    margin-top: 40px;
+  }
+
+  .showcase-stage {
+    min-height: 380px;
+  }
+
+  .android-stage {
+    padding: 24px 16px;
   }
 
   .band {

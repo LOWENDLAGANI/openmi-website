@@ -1,50 +1,91 @@
 :root {
-  /* Core Palette: Warm Paper, Ink, Openmi Pink, Signal Lime */
-  --pink: #FFB5D8;
-  --pink-hover: #ff9ec9;
-  --pink-soft: #fff1f7;
-  --pink-border: #f0a1c6;
-  --pink-ink: #9d174d;
+  /* Core Palette: Calm Editorial Parchment & Forest Green */
+  --pink: #1f6b4e;
+  --pink-hover: #18563e;
+  --pink-soft: #e7f2ec;
+  --pink-border: rgba(31, 107, 78, 0.28);
+  --pink-ink: #1f6b4e;
 
-  --lime: #C6FF4D;
-  --lime-hover: #b7f538;
-  --lime-soft: #f3fcd8;
-  --lime-border: #9fd42b;
-  --lime-ink: #274405;
+  --lime: #1f6b4e;
+  --lime-hover: #18563e;
+  --lime-soft: #e7f2ec;
+  --lime-border: rgba(31, 107, 78, 0.28);
+  --lime-ink: #1f6b4e;
 
-  --chrome: #D3CEC4;
-  --chrome-soft: #EFECE4;
+  --chrome: rgba(43, 44, 48, 0.22);
+  --chrome-soft: #f1ede5;
 
   /* Neutrals */
-  --bg: #F7F5F0;
-  --surface: #FFFFFF;
-  --surface-subtle: #EFECE4;
-  --ink: #121215;
-  --ink-secondary: #46454D;
-  --ink-muted: #6E6C73;
-  --border: #E4E0D8;
-  --border-strong: #D3CEC4;
+  --bg: #f8f6f1;
+  --surface: #ffffff;
+  --surface-subtle: #f1ede5;
+  --ink: #141414;
+  --ink-secondary: #4d4e53;
+  --ink-muted: #6b6c70;
+  --border: rgba(43, 44, 48, 0.14);
+  --border-strong: rgba(43, 44, 48, 0.26);
 
   /* Semantic */
-  --accent: var(--pink);
-  --accent-hover: var(--pink-hover);
-  --accent-ink: #121215;
-  --ok: #0f6b47;
-  --ok-bg: #ecfdf5;
-  --ok-border: #a7f3d0;
-  --warn: #854d0e;
-  --warn-bg: #fefce8;
-  --warn-border: #fde047;
-  --danger: #b91c1c;
-  --danger-bg: #fef2f2;
-  --danger-border: #fecaca;
+  --accent: #1f6b4e;
+  --accent-hover: #18563e;
+  --accent-ink: #ffffff;
+  --ok: #1f6b4e;
+  --ok-bg: #e7f2ec;
+  --ok-border: rgba(31, 107, 78, 0.3);
+  --warn: #9a5a30;
+  --warn-bg: rgba(154, 90, 48, 0.08);
+  --warn-border: rgba(154, 90, 48, 0.3);
+  --danger: #9e3b2e;
+  --danger-bg: rgba(158, 59, 46, 0.08);
+  --danger-border: rgba(158, 59, 46, 0.28);
 
-  --radius: 14px;
-  --radius-sm: 9px;
-  --shadow-sm: 0 1px 2px rgba(18, 18, 21, 0.04);
+  --radius: 8px;
+  --radius-sm: 6px;
+  --shadow-sm: none;
   --font-display: "Newsreader", Georgia, "Times New Roman", serif;
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:root[data-theme="dark"] {
+  --pink: #52a382;
+  --pink-hover: #64b594;
+  --pink-soft: rgba(82, 163, 130, 0.14);
+  --pink-border: rgba(82, 163, 130, 0.32);
+  --pink-ink: #52a382;
+
+  --lime: #52a382;
+  --lime-hover: #64b594;
+  --lime-soft: rgba(82, 163, 130, 0.14);
+  --lime-border: rgba(82, 163, 130, 0.32);
+  --lime-ink: #52a382;
+
+  --chrome: rgba(236, 233, 226, 0.24);
+  --chrome-soft: #1f1e1b;
+
+  --bg: #151513;
+  --surface: #1c1b18;
+  --surface-subtle: #24231f;
+  --ink: #f6f4ef;
+  --ink-secondary: #b8b5ad;
+  --ink-muted: #8a877f;
+  --border: rgba(236, 233, 226, 0.14);
+  --border-strong: rgba(236, 233, 226, 0.26);
+
+  --accent: #52a382;
+  --accent-hover: #64b594;
+  --accent-ink: #101210;
+  --ok: #52a382;
+  --ok-bg: rgba(82, 163, 130, 0.14);
+  --ok-border: rgba(82, 163, 130, 0.32);
+  --warn: #c88656;
+  --warn-bg: rgba(200, 134, 86, 0.12);
+  --warn-border: rgba(200, 134, 86, 0.32);
+  --danger: #d97a6c;
+  --danger-bg: rgba(217, 122, 108, 0.12);
+  --danger-border: rgba(217, 122, 108, 0.32);
+
+  color-scheme: dark;
 }
 
 * {
@@ -325,32 +366,32 @@ body {
 }
 
 .btn-primary {
-  background: var(--ink);
-  color: #ffffff;
-  border-color: var(--ink);
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #27272e;
-  border-color: #27272e;
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 .btn-primary:disabled {
-  background: #e4e4e7;
-  color: #52525b;
-  border-color: #d4d4d8;
-  opacity: 1;
+  background: var(--surface-subtle);
+  color: var(--ink-muted);
+  border-color: var(--border);
+  opacity: 0.7;
 }
 
 .btn-secondary {
-  background: var(--surface);
+  background: transparent;
   color: var(--ink);
   border-color: var(--border-strong);
 }
 
 .btn-secondary:hover:not(:disabled) {
   background: var(--chrome-soft);
-  border-color: #c7c7cc;
+  border-color: var(--ink);
 }
 
 .btn-danger {

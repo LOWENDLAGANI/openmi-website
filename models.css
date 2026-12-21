@@ -827,47 +827,105 @@ code {
 }
 
 /* ==========================================================================
-   Slim Footer (Matches index.html)
+   Unified 4-Column Editorial Footer (Matches Home & nav.css)
    ========================================================================== */
 
 .lp-footer {
   border-top: 1px solid var(--hairline);
-  padding: 36px 0;
+  padding: 48px 0 40px;
 }
 
 .lp-footer-inner {
   max-width: var(--container);
   margin: 0 auto;
   padding: 0 28px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 28px;
-  flex-wrap: wrap;
 }
 
-.lp-foot-brand {
-  font-family: var(--font-serif);
-  font-size: 18px;
-  font-weight: 500;
-  color: var(--ink-strong);
+.lp-foot-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(220px, 1.35fr) minmax(0, 2.4fr);
+  gap: 40px;
+  align-items: start;
 }
 
-.lp-foot-links {
+.lp-foot-brand-col {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px 20px;
-  font-size: 14px;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lp-foot-blurb {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--body);
+  max-width: 320px;
+}
+
+.lp-foot-meta {
+  margin: 0;
+  font-size: 12.5px;
   color: var(--muted);
 }
 
-.lp-foot-links a {
+.lp-foot-meta a {
+  color: var(--body);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.lp-foot-meta a:hover {
+  color: var(--ink-strong);
+}
+
+.lp-foot-cols {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.lp-foot-heading {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+
+.lp-foot-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lp-foot-list a {
+  font-size: 13.5px;
+  color: var(--body);
+  text-decoration: none;
   transition: color 140ms ease;
 }
 
-.lp-foot-links a:hover {
+.lp-foot-list a:hover {
   color: var(--ink-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+  .lp-foot-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .lp-foot-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* ==========================================================================

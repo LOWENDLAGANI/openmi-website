@@ -147,6 +147,12 @@ if (existsSync(distLandingPath)) {
       `androidVersion: ${JSON.stringify(String(resolvedAndroid))}`,
     );
   }
+  if (resolvedDesktop) {
+    landingSrc = landingSrc.replace(
+      /desktopVersion:\s*"[^"]+"/,
+      `desktopVersion: ${JSON.stringify(String(resolvedDesktop))}`,
+    );
+  }
   if (resolvedStarterTokens) {
     landingSrc = landingSrc.replace(
       /starterTokens:\s*"[^"]+"/,

@@ -106,8 +106,6 @@
     "#metric-max-steps",
     "#convert-wallet-badge",
     "#free-api-tab-count",
-    ".plan-price",
-    ".model-price",
     "[data-openmi-starter-tokens]",
     "#metric-pending",
     "#metric-users",
@@ -158,7 +156,6 @@
     { container: ".view-toggle", item: "[data-view]", active: ".is-active, .active" },
     { container: ".auth-tabs", item: "button", active: ".active, .is-active" },
     { container: ".byok-tabs", item: "button", active: ".active, .is-active" },
-    { container: ".om-desktop-nav", item: ".om-nav-link", active: ".is-active, .active" },
   ];
 
   const attachedTabHosts = new WeakSet();
