@@ -138,7 +138,7 @@ function renderSettings(s) {
 
   $("llm-base-url").value = s.llm_base_url || "";
   $("llm-default-model").value = s.llm_default_model || "";
-  const starterQuota = s.free_starter_quota ?? 1000000;
+  const starterQuota = s.free_starter_quota ?? 2000000;
   $("free-starter-quota").value = starterQuota;
   const freePlanOpt = document.querySelector('#new-user-plan option[value="free"]');
   if (freePlanOpt) {

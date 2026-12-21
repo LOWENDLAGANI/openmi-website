@@ -124,7 +124,7 @@ function renderPlans(plans, paymentLink, paused) {
     ? `<button type="button" class="btn btn-secondary plan-cta" disabled>Checkout Temporarily Paused</button>`
     : `<a href="${escapeHtml(safePaymentLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-featured plan-cta" data-select-plan="${escapeHtml(activePass.id)}">Get Pro Pass &mdash; ${escapeHtml(passPrice.text)}</a>`;
 
-  const starterLabel = window.OPENMI_CONFIG?.STARTER_TOKENS_LABEL || "1M";
+  const starterLabel = window.OPENMI_CONFIG?.STARTER_TOKENS_LABEL || "2M";
   const freeCard = `
     <article class="plan-card">
       <div class="plan-head">
@@ -615,7 +615,7 @@ async function loadPayments() {
     const quotaWallet = Number(c.quota_wallet ?? 0);
     const passRemaining = Number(c.pass_quota_remaining ?? 0);
     const hasPaid = Boolean(c.has_paid);
-    const starterQuota = Number(c.free_starter_quota ?? window.OPENMI_CONFIG?.STARTER_TOKENS ?? 1_000_000);
+    const starterQuota = Number(c.free_starter_quota ?? window.OPENMI_CONFIG?.STARTER_TOKENS ?? 2_000_000);
     const tierEl = $("stat-tier");
     if (tierEl) {
       tierEl.textContent = (isUltra || isPaid) ? "PRO" : (hasPaid && quotaWallet > 0) ? "QUOTA" : "STARTER";

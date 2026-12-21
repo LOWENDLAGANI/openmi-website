@@ -274,7 +274,7 @@ function initRepoAnalyzer() {
 
     const locked = isRunning || isExhausted();
     if (sendBtn) sendBtn.disabled = locked;
-    const starterLabel = window.OPENMI_CONFIG?.STARTER_TOKENS_LABEL || "1M";
+    const starterLabel = window.OPENMI_CONFIG?.STARTER_TOKENS_LABEL || "2M";
     if (promptInput) {
       promptInput.disabled = isExhausted();
       promptInput.placeholder = isExhausted()
@@ -328,7 +328,7 @@ function initRepoAnalyzer() {
 
   function appendConvertBanner(reason) {
     if (!transcriptEl || transcriptEl.querySelector(".analyzer-convert-card")) return;
-    const starterLabel = window.OPENMI_CONFIG?.STARTER_TOKENS_LABEL || "1M";
+    const starterLabel = window.OPENMI_CONFIG?.STARTER_TOKENS_LABEL || "2M";
     const card = document.createElement("div");
     card.className = "analyzer-convert-card";
     const headline =
@@ -521,7 +521,7 @@ function initRepoAnalyzer() {
         const errBox = document.createElement("div");
         errBox.className = "chat-error";
         const baseErr = errData.error || `Request failed (HTTP ${resp.status}).`;
-        errBox.textContent = `${baseErr} Try sending your message again, verify the repo URL is public, or sign in for 1M free tokens.`;
+        errBox.textContent = `${baseErr} Try sending your message again, verify the repo URL is public, or sign in for 2M free tokens.`;
         botBubble.appendChild(errBox);
         if (errData.code === "prompt_limit_reached" || errData.code === "token_limit_reached") {
           appendConvertBanner(errData.code);
@@ -605,7 +605,7 @@ function initRepoAnalyzer() {
                 foot.className = "chat-turn-meta";
                 const turnTok = Number(evt.turn_tokens) || 0;
                 const remP = Math.max(0, MAX_PROMPTS - state.prompts_used);
-                const starterLabel = window.OPENMI_CONFIG?.STARTER_TOKENS_LABEL || "1M";
+                const starterLabel = window.OPENMI_CONFIG?.STARTER_TOKENS_LABEL || "2M";
                 const shareBtn = document.createElement("button");
                 shareBtn.type = "button";
                 shareBtn.className = "btn btn-secondary btn-sm";

@@ -183,7 +183,7 @@ function formatSettings(row, supabaseUrl) {
     llm_api_key_masked: maskApiKey(apiKey),
     llm_default_model: row?.llm_default_model || "openai/gpt-4o-mini",
     credit_cost: typeof row?.credit_cost === "number" ? row.credit_cost : 3,
-    free_starter_quota: typeof row?.free_starter_quota === "number" ? row.free_starter_quota : 1000000,
+    free_starter_quota: typeof row?.free_starter_quota === "number" ? row.free_starter_quota : 2000000,
     pass_15_quota: typeof row?.pass_15_quota === "number" ? row.pass_15_quota : 25000000,
     pass_30_quota: typeof row?.pass_30_quota === "number" ? row.pass_30_quota : 50000000,
     ultra_30_quota: typeof row?.ultra_30_quota === "number" ? row.ultra_30_quota : 200000000,

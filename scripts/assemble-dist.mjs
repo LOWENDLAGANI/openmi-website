@@ -93,7 +93,7 @@ const resolvedDesktopSha = skipGithubFetch
   ? fallbackVersions.desktop_sha256 || ""
   : (await fetchDesktopSha256(resolvedDesktop)) || fallbackVersions.desktop_sha256 || "";
 
-const resolvedStarterTokens = fallbackVersions.starter_tokens || "1M";
+const resolvedStarterTokens = fallbackVersions.starter_tokens || "2M";
 
 const generatedVersionPayload = {
   version: resolvedCli,

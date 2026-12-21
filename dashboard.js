@@ -142,7 +142,7 @@ function renderCredits(c) {
   const isPaid = Boolean(c.is_paid || c.is_ultra);
   const wallet = Number(c.wallet_credit ?? 0);
   const hasPaid = Boolean(c.has_paid);
-  const defaultStarter = window.OPENMI_CONFIG?.STARTER_TOKENS ?? 1_000_000;
+  const defaultStarter = window.OPENMI_CONFIG?.STARTER_TOKENS ?? 2_000_000;
   const starterQuota = Number(c.free_starter_quota ?? defaultStarter);
   const starterLabel = starterQuota >= 1_000_000
     ? `${+(starterQuota / 1_000_000).toFixed(1)}M`
