@@ -1247,6 +1247,14 @@ a.proof-item:hover {
   gap: 12px;
 }
 
+.lp-foot-tagline {
+  margin: -4px 0 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink-strong);
+  letter-spacing: -0.01em;
+}
+
 .lp-foot-blurb {
   margin: 0;
   font-size: 13.5px;

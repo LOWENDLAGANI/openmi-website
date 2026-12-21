@@ -291,6 +291,7 @@
               `<span class="openmi-brand-mark" aria-hidden="true">${LOGO_SVG}</span>` +
               `<span class="openmi-brand-title">Openmi</span>` +
             `</a>` +
+            `<p class="om-foot-tagline">Making for everyone</p>` +
             `<p class="om-foot-blurb">AI coding agent for Android, Terminal CLI, Desktop, and read-only Web Repo Chat. Android, CLI, and Desktop clients are MIT open source; hosted Openmi Cloud API is proprietary.</p>` +
             `<p class="om-foot-meta">Built by <a href="https://github.com/LOWENDLAGANI" target="_blank" rel="noopener noreferrer">LOWENDLAGANI</a> &middot; <a href="mailto:support@openmi.space">support@openmi.space</a></p>` +
           `</div>` +
