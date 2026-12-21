@@ -190,6 +190,7 @@ function renderSettings(s) {
     ? `Stored: ${s.llm_api_key_masked}`
     : "No DB key stored (falls back to Supabase secret)";
 
+  renderFreePoolMeter(s);
   renderModels();
 }
 
@@ -1455,6 +1456,202 @@ if (saveFreePoolBtn) {
     }
   });
 }
+
+function formatCompactTokens(n) {
+  const v = Math.max(0, Math.floor(Number(n) || 0));
+  if (v >= 1_000_000_000) return `${parseFloat((v / 1_000_000_000).toFixed(2))}B`;
+  if (v >= 1_000_000) return `${parseFloat((v / 1_000_000).toFixed(2))}M`;
+  if (v >= 1_000) return `${parseFloat((v / 1_000).toFixed(1))}K`;
+  return v.toLocaleString();
+}
+
+function parseTokenAmount(raw) {
+  const cleaned = String(raw ?? "").trim().replaceAll(",", "").replaceAll("_", "");
+  if (!cleaned) return null;
+  const match = cleaned.match(/^(\d+(?:\.\d+)?)\s*([kmb])?$/i);
+  if (!match) return null;
+  const base = Number(match[1]);
+  if (!Number.isFinite(base) || base <= 0) return null;
+  const suffix = (match[2] || "").toLowerCase();
+  const mult = suffix === "b" ? 1_000_000_000 : suffix === "m" ? 1_000_000 : suffix === "k" ? 1_000 : 1;
+  return Math.floor(base * mult);
+}
+
+function computePoolPct(remaining, total) {
+  const r = Math.max(0, Number(remaining) || 0);
+  const t = Math.max(0, Number(total) || 0);
+  if (t <= 0 || r <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.round((r / t) * 100)));
+}
+
+function updateFreePoolBudgetPreview() {
+  const preview = $("fp-preview-pct");
+  const remInput = $("fp-remaining-input");
+  const totInput = $("fp-total-input");
+  if (!preview || !remInput || !totInput) return;
+  const r = Number(remInput.value);
+  const t = Number(totInput.value);
+  if (!Number.isFinite(r) || !Number.isFinite(t) || r < 0 || t < 0) {
+    preview.textContent = "";
+    return;
+  }
+  const pct = computePoolPct(r, t);
+  preview.textContent = `(will display ${pct}% on site)`;
+}
+
+function renderFreePoolMeter(s) {
+  const dot = $("fp-meter-dot");
+  const pctEl = $("fp-meter-pct");
+  const badge = $("fp-meter-badge");
+  const track = $("fp-meter-bar-track");
+  const fill = $("fp-meter-bar-fill");
+  const remEl = $("fp-stat-remaining");
+  const remExactEl = $("fp-stat-remaining-exact");
+  const totEl = $("fp-stat-total");
+  const totExactEl = $("fp-stat-total-exact");
+  const usedEl = $("fp-stat-used");
+  const usedExactEl = $("fp-stat-used-exact");
+  const remInput = $("fp-remaining-input");
+  const totInput = $("fp-total-input");
+  if (!pctEl || !fill) return;
+
+  const total = Math.max(0, Math.floor(Number(s?.free_pool_total_tokens ?? 100_000_000)));
+  const remaining = Math.max(0, Math.floor(Number(s?.free_pool_remaining_tokens ?? 100_000_000)));
+  const used = Math.max(0, total - remaining);
+  const pct =
+    typeof s?.free_pool_availability_pct === "number" && Number.isFinite(s.free_pool_availability_pct)
+      ? Math.max(0, Math.min(100, Math.round(s.free_pool_availability_pct)))
+      : computePoolPct(remaining, total);
+
+  pctEl.textContent = `${pct}%`;
+  fill.style.width = `${pct}%`;
+  if (track) track.setAttribute("aria-valuenow", String(pct));
+
+  dot?.classList.remove("is-available", "is-busy", "is-limited");
+  fill.classList.remove("is-busy", "is-limited");
+  badge?.classList.remove("badge-active", "badge-zero", "badge-banned");
+
+  if (pct >= 70) {
+    dot?.classList.add("is-available");
+    badge?.classList.add("badge-active");
+    if (badge) badge.textContent = "Available";
+  } else if (pct >= 30) {
+    dot?.classList.add("is-busy");
+    fill.classList.add("is-busy");
+    badge?.classList.add("badge-zero");
+    if (badge) badge.textContent = "Busy";
+  } else {
+    dot?.classList.add("is-limited");
+    fill.classList.add("is-limited");
+    badge?.classList.add("badge-banned");
+    if (badge) badge.textContent = "Limited";
+  }
+
+  if (remEl) remEl.textContent = formatCompactTokens(remaining);
+  if (remExactEl) remExactEl.textContent = `${remaining.toLocaleString()} tokens`;
+  if (totEl) totEl.textContent = formatCompactTokens(total);
+  if (totExactEl) totExactEl.textContent = `${total.toLocaleString()} tokens`;
+  if (usedEl) usedEl.textContent = formatCompactTokens(used);
+  if (usedExactEl) usedExactEl.textContent = `${used.toLocaleString()} tokens`;
+
+  if (remInput) remInput.value = String(remaining);
+  if (totInput) totInput.value = String(total);
+  updateFreePoolBudgetPreview();
+}
+
+async function runFreePoolAdjustment(payload, successMsg, triggerBtn) {
+  if (triggerBtn) triggerBtn.disabled = true;
+  try {
+    const updated = await api("/api/settings", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "adjust_free_pool",
+        ...payload,
+      }),
+    });
+    renderSettings(updated);
+    showToast(successMsg);
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    if (triggerBtn) triggerBtn.disabled = false;
+  }
+}
+
+const fpAddBtn = $("fp-add-btn");
+if (fpAddBtn) {
+  fpAddBtn.addEventListener("click", () => {
+    const amt = parseTokenAmount($("fp-delta-input")?.value);
+    if (!amt) {
+      showToast("Enter a positive token amount (e.g. 5M, 500K, or 1000000)", true);
+      return;
+    }
+    runFreePoolAdjustment(
+      { delta: amt },
+      `Added ${formatCompactTokens(amt)} tokens to Free Pool`,
+      fpAddBtn,
+    );
+  });
+}
+
+const fpDeductBtn = $("fp-deduct-btn");
+if (fpDeductBtn) {
+  fpDeductBtn.addEventListener("click", () => {
+    const amt = parseTokenAmount($("fp-delta-input")?.value);
+    if (!amt) {
+      showToast("Enter a positive token amount (e.g. 5M, 500K, or 1000000)", true);
+      return;
+    }
+    runFreePoolAdjustment(
+      { delta: -amt },
+      `Deducted ${formatCompactTokens(amt)} tokens from Free Pool`,
+      fpDeductBtn,
+    );
+  });
+}
+
+document.querySelectorAll("[data-fp-delta]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const delta = Number(btn.getAttribute("data-fp-delta"));
+    if (!Number.isFinite(delta) || delta === 0) return;
+    const label = delta > 0 ? `Added ${formatCompactTokens(delta)}` : `Deducted ${formatCompactTokens(Math.abs(delta))}`;
+    runFreePoolAdjustment({ delta }, `${label} tokens on Free Pool`, btn);
+  });
+});
+
+const fpRefillBtn = $("fp-refill-btn");
+if (fpRefillBtn) {
+  fpRefillBtn.addEventListener("click", () => {
+    runFreePoolAdjustment({ refill: true }, "Free Pool refilled to 100%", fpRefillBtn);
+  });
+}
+
+const fpEmptyBtn = $("fp-empty-btn");
+if (fpEmptyBtn) {
+  fpEmptyBtn.addEventListener("click", () => {
+    runFreePoolAdjustment({ set_remaining: 0 }, "Free Pool set to 0%", fpEmptyBtn);
+  });
+}
+
+const fpSaveBudgetBtn = $("fp-save-budget-btn");
+if (fpSaveBudgetBtn) {
+  fpSaveBudgetBtn.addEventListener("click", () => {
+    const rem = Math.floor(Number($("fp-remaining-input")?.value));
+    const tot = Math.floor(Number($("fp-total-input")?.value));
+    if (!Number.isFinite(rem) || rem < 0 || !Number.isFinite(tot) || tot < 0) {
+      showToast("Remaining and Total tokens must be >= 0", true);
+      return;
+    }
+    runFreePoolAdjustment(
+      { set_remaining: rem, set_total: tot },
+      `Free Pool budget saved (${computePoolPct(rem, tot)}%)`,
+      fpSaveBudgetBtn,
+    );
+  });
+}
+
+$("fp-remaining-input")?.addEventListener("input", updateFreePoolBudgetPreview);
+$("fp-total-input")?.addEventListener("input", updateFreePoolBudgetPreview);
 
 $("user-search").addEventListener("input", renderUsers);
 

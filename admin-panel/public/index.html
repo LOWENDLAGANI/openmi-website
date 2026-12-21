@@ -565,15 +565,84 @@
     <section class="panel" aria-labelledby="free-pool-heading" id="free-pool-panel">
       <div class="panel-head">
         <div>
-          <h2 id="free-pool-heading">Openmi Free · Rotating Pool <span class="hint" id="free-pool-linked-label"></span></h2>
+          <h2 id="free-pool-heading">Openmi Free · Pool Meter &amp; Rotating Models <span class="hint" id="free-pool-linked-label"></span></h2>
           <p class="panel-desc">
-            Manage the list of models displayed in real time under <strong>Openmi Free</strong> on <code>/models</code>.
-            Toggle <strong>Active now</strong> on whichever model(s) are currently being served — changes sync to <code>/models</code> within 15 seconds.
+            Control the live <strong>Free Pool availability meter</strong> shown as a percentage on <code>/</code> and <code>/models</code> (raw token numbers stay hidden from users). Real user usage on Free models automatically deducts from Remaining.
           </p>
         </div>
         <div class="panel-head-actions">
           <button type="button" class="btn btn-secondary" id="add-free-pool-btn">+ Add Pool Model</button>
           <button type="button" class="btn btn-primary" id="save-free-pool-btn">Save Free Pool</button>
+        </div>
+      </div>
+
+      <div class="free-pool-meter-card" id="free-pool-meter-card">
+        <div class="fp-meter-head">
+          <div class="fp-meter-title-group">
+            <span class="fp-meter-dot" id="fp-meter-dot" aria-hidden="true"></span>
+            <strong class="fp-meter-pct mono" id="fp-meter-pct">—%</strong>
+            <span class="badge" id="fp-meter-badge">Checking</span>
+            <span class="hint">Public site only displays this % (auto-calculated)</span>
+          </div>
+          <div class="fp-meter-quick-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="fp-refill-btn" title="Set Remaining equal to Total (100%)">Refill 100%</button>
+            <button type="button" class="btn btn-danger-ghost btn-sm" id="fp-empty-btn" title="Set Remaining to 0 (0%)">Set 0%</button>
+          </div>
+        </div>
+
+        <div class="fp-meter-bar-track" id="fp-meter-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="fp-meter-bar-fill" id="fp-meter-bar-fill" style="width: 0%;"></div>
+        </div>
+
+        <div class="fp-meter-stats">
+          <div class="fp-stat">
+            <span class="fp-stat-label">Remaining</span>
+            <strong class="fp-stat-val mono" id="fp-stat-remaining">—</strong>
+            <span class="fp-stat-sub mono" id="fp-stat-remaining-exact">— tokens</span>
+          </div>
+          <div class="fp-stat">
+            <span class="fp-stat-label">Total Pool</span>
+            <strong class="fp-stat-val mono" id="fp-stat-total">—</strong>
+            <span class="fp-stat-sub mono" id="fp-stat-total-exact">— tokens</span>
+          </div>
+          <div class="fp-stat">
+            <span class="fp-stat-label">Used (auto)</span>
+            <strong class="fp-stat-val mono" id="fp-stat-used">—</strong>
+            <span class="fp-stat-sub mono" id="fp-stat-used-exact">— tokens</span>
+          </div>
+        </div>
+
+        <div class="fp-meter-controls">
+          <div class="fp-control-block">
+            <label for="fp-delta-input">Add or Deduct Remaining Tokens <span class="hint">(accepts e.g. <code>5M</code>, <code>500K</code>, or exact number)</span></label>
+            <div class="input-group">
+              <input id="fp-delta-input" type="text" class="input mono" placeholder="e.g. 10M or 2500000" autocomplete="off" />
+              <button type="button" class="btn btn-primary" id="fp-add-btn">+ Add</button>
+              <button type="button" class="btn btn-danger-ghost" id="fp-deduct-btn">− Deduct</button>
+            </div>
+            <div class="fp-preset-row">
+              <button type="button" class="btn btn-ghost btn-sm" data-fp-delta="1000000">+1M</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-fp-delta="10000000">+10M</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-fp-delta="50000000">+50M</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-fp-delta="-1000000">−1M</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-fp-delta="-10000000">−10M</button>
+            </div>
+          </div>
+
+          <div class="fp-control-block">
+            <label>Set Pool Budget Directly <span class="hint" id="fp-preview-pct"></span></label>
+            <div class="fp-direct-grid">
+              <div>
+                <span class="fp-mini-label">Remaining tokens</span>
+                <input id="fp-remaining-input" type="number" min="0" step="100000" class="input mono" />
+              </div>
+              <div>
+                <span class="fp-mini-label">Total tokens</span>
+                <input id="fp-total-input" type="number" min="0" step="100000" class="input mono" />
+              </div>
+              <button type="button" class="btn btn-secondary" id="fp-save-budget-btn">Save Budget</button>
+            </div>
+          </div>
         </div>
       </div>
 

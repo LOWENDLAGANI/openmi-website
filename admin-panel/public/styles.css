@@ -887,8 +887,168 @@ code, .mono {
   align-items: center;
 }
 
+/* Free Pool Token Meter card */
+.free-pool-meter-card {
+  margin-bottom: 18px;
+  padding: 16px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fp-meter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fp-meter-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fp-meter-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.fp-meter-dot.is-available {
+  background: var(--ok, #16a34a);
+}
+
+.fp-meter-dot.is-busy {
+  background: #d97706;
+}
+
+.fp-meter-dot.is-limited {
+  background: var(--danger);
+}
+
+.fp-meter-pct {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.fp-meter-quick-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.fp-meter-bar-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.fp-meter-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ok, #16a34a);
+  transition: width 0.25s ease, background 0.2s ease;
+}
+
+.fp-meter-bar-fill.is-busy {
+  background: #d97706;
+}
+
+.fp-meter-bar-fill.is-limited {
+  background: var(--danger);
+}
+
+.fp-meter-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fp-stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fp-stat-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.fp-stat-val {
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.fp-stat-sub {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.fp-meter-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.fp-control-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fp-control-block > label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.fp-preset-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.fp-direct-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.fp-mini-label {
+  display: block;
+  font-size: 11px;
+  color: var(--ink-muted);
+  margin-bottom: 4px;
+}
+
 @media (max-width: 820px) {
-  .create-grid {
+  .create-grid,
+  .fp-meter-controls,
+  .fp-direct-grid {
+    grid-template-columns: 1fr;
+  }
+  .fp-meter-stats {
     grid-template-columns: 1fr;
   }
   .summary-strip {

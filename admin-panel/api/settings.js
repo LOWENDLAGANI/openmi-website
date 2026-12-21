@@ -234,6 +234,25 @@ function formatSettings(row, supabaseUrl) {
     sponsor_7d_price_myr: Number(row?.sponsor_7d_price_myr ?? 25),
     sponsor_14d_price_myr: Number(row?.sponsor_14d_price_myr ?? 45),
     sponsor_30d_price_myr: Number(row?.sponsor_30d_price_myr ?? 80),
+    ...(() => {
+      const total =
+        typeof row?.free_pool_total_tokens === "number" && Number.isFinite(row.free_pool_total_tokens)
+          ? Math.max(0, Math.floor(row.free_pool_total_tokens))
+          : 100000000;
+      const remaining =
+        typeof row?.free_pool_remaining_tokens === "number" && Number.isFinite(row.free_pool_remaining_tokens)
+          ? Math.max(0, Math.floor(row.free_pool_remaining_tokens))
+          : 100000000;
+      const pct =
+        total <= 0 || remaining <= 0
+          ? 0
+          : Math.max(0, Math.min(100, Math.round((remaining / total) * 100)));
+      return {
+        free_pool_total_tokens: total,
+        free_pool_remaining_tokens: remaining,
+        free_pool_availability_pct: pct,
+      };
+    })(),
     models: normalizeModels(row?.models, row?.models).map(publicModel),
     updated_at: row?.updated_at || null,
   };
@@ -303,6 +322,42 @@ export default async function handler(req, res) {
         }
         await probe.body?.cancel().catch(() => {});
         return sendJson(res, 200, { ok: true, status: probe.status, latency_ms: latencyMs });
+      }
+
+      if (body.action === "adjust_free_pool") {
+        const rpcPayload = {
+          p_delta: 0,
+          p_set_remaining: null,
+          p_set_total: null,
+          p_refill: Boolean(body.refill),
+        };
+        if (body.delta !== undefined && body.delta !== null && body.delta !== "") {
+          const d = Number(body.delta);
+          if (!Number.isFinite(d)) {
+            return sendJson(res, 400, { error: "delta must be a finite number" });
+          }
+          rpcPayload.p_delta = Math.trunc(d);
+        }
+        if (body.set_remaining !== undefined && body.set_remaining !== null && body.set_remaining !== "") {
+          const r = Number(body.set_remaining);
+          if (!Number.isFinite(r) || r < 0) {
+            return sendJson(res, 400, { error: "set_remaining must be >= 0" });
+          }
+          rpcPayload.p_set_remaining = Math.floor(r);
+        }
+        if (body.set_total !== undefined && body.set_total !== null && body.set_total !== "") {
+          const t = Number(body.set_total);
+          if (!Number.isFinite(t) || t < 0) {
+            return sendJson(res, 400, { error: "set_total must be >= 0" });
+          }
+          rpcPayload.p_set_total = Math.floor(t);
+        }
+        await supabaseFetch("/rest/v1/rpc/adjust_free_pool_tokens", {
+          method: "POST",
+          body: JSON.stringify(rpcPayload),
+        });
+        const row = await fetchRow();
+        return sendJson(res, 200, formatSettings(row, supabaseUrl));
       }
 
       const patch = { updated_at: new Date().toISOString() };
