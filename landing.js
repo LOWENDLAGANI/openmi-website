@@ -8,7 +8,7 @@
     cliVersion: "0.3.28",
     androidVersion: "1.5.2",
     desktopVersion: "1.3.4",
-    starterTokens: "2M",
+    starterTokens: "1M",
   };
 
   // Preserve legacy `/?code=XXXX-XXXX` device-login links by forwarding to `/verify`,

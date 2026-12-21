@@ -325,7 +325,7 @@
         <div class="field">
           <label for="free-starter-quota">Free Starter Quota (one-time units)</label>
           <input id="free-starter-quota" type="number" min="0" step="50000" class="input mono" />
-          <span class="field-help">Default: <code>2000000</code> (2M) one-time units granted into <code>quota_wallet</code> on signup (free models only, no daily reset).</span>
+          <span class="field-help">Default: <code>1000000</code> (1M) one-time units granted into <code>quota_wallet</code> on signup (free models only, no daily reset).</span>
         </div>
 
         <div class="field">
@@ -683,7 +683,7 @@
           <input id="new-user-email" type="email" class="input" placeholder="user@example.com" autocomplete="off" />
           <input id="new-user-password" type="password" class="input" placeholder="Password (min 6 chars)" autocomplete="new-password" />
           <select id="new-user-plan" class="select">
-            <option value="free">free (2M starter)</option>
+            <option value="free">free (1M starter)</option>
             <option value="paid">paid (30d pass)</option>
             <option value="ultra">ultra (30d pass)</option>
           </select>

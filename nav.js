@@ -31,9 +31,9 @@
 
   // Single shared source of truth for starter token copy across website scripts & HTML
   const OPENMI_CONFIG = Object.freeze({
-    STARTER_TOKENS: 2_000_000,
-    STARTER_TOKENS_LABEL: "2M",
-    STARTER_TOKENS_FULL: "2,000,000",
+    STARTER_TOKENS: 1_000_000,
+    STARTER_TOKENS_LABEL: "1M",
+    STARTER_TOKENS_FULL: "1,000,000",
   });
   window.OPENMI_CONFIG = OPENMI_CONFIG;
 
