@@ -184,6 +184,7 @@
           <a href="#permissions">PathGuard &amp; Permissions</a>
           <a href="#mcp">MCP Server Setup</a>
           <a href="#byok">Cloud-Synced BYOK</a>
+          <a href="#web-research">Web Search &amp; Researcher</a>
         </aside>
 
         <div class="docs-content">
@@ -300,6 +301,18 @@ openmi
 /model</pre>
               </div>
             </div>
+          </section>
+
+          <section class="docs-section" id="web-research">
+            <h2>7. Web Search &amp; Researcher Sub-agent</h2>
+            <p>
+              Openmi CLI and Android include built-in, read-only web research tools backed by the shared Openmi Cloud search proxy (authenticated with your session token and rate-limited per user):
+            </p>
+            <ul>
+              <li><code>web_search</code> — Search current documentation, releases, and errors with optional <code>max_results</code> (up to 10), <code>domains</code> filters, and <code>recency</code> windows (<code>day</code>, <code>week</code>, <code>month</code>, <code>year</code>).</li>
+              <li><code>web_fetch</code> — Read clean Markdown/text from public web pages (HTTPS-only on Android, SSRF-protected on CLI, capped at 16 KB).</li>
+              <li><code>spawn_agent</code> (<code>subagent_type: "researcher"</code>) — Launch an isolated read-only research sub-agent that searches, reads sources, cross-checks facts, and returns a concise cited summary without cluttering your main context.</li>
+            </ul>
           </section>
         </div>
       </div>
