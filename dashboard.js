@@ -300,14 +300,13 @@ function renderModels() {
   });
 
   if (list.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="4" class="empty-cell">No matching models.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="3" class="empty-cell">No matching models.</td></tr>`;
     return;
   }
 
   tbody.innerHTML = list
     .map((m) => {
       const name = m.display_name || m.label || m.id;
-      const mult = Number(m.token_multiplier ?? 1);
       let availHtml = "";
       if (!aiOnline) {
         availHtml = `<span class="badge badge-danger">Service Paused</span>`;
@@ -327,7 +326,6 @@ function renderModels() {
             ${m.description ? `<div class="model-desc">${escapeHtml(m.description)}</div>` : ""}
           </td>
           <td class="mono">${escapeHtml(fmtContext(m.context_window))}</td>
-          <td class="mono">${mult}× tokens</td>
           <td>${availHtml}</td>
         </tr>
       `;
@@ -343,7 +341,7 @@ async function loadModels() {
     loadedModels = Array.isArray(data) ? data : [];
     renderModels();
   } catch (err) {
-    $("models-tbody").innerHTML = `<tr><td colspan="4" class="empty-cell">Could not load models (${escapeHtml(err.message)}).</td></tr>`;
+    $("models-tbody").innerHTML = `<tr><td colspan="3" class="empty-cell">Could not load models (${escapeHtml(err.message)}).</td></tr>`;
   }
 }
 

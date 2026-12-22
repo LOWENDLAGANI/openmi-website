@@ -108,14 +108,6 @@
     return String(v);
   }
 
-  function formatWeight(n, freeUnlimited) {
-    if (freeUnlimited) return "0×";
-    const v = Number(n);
-    if (!Number.isFinite(v)) return "1×";
-    const rounded = Math.round(v * 100) / 100;
-    return `${rounded}×`;
-  }
-
   function computeFreePoolPercentage(payload) {
     if (!payload) return null;
 
@@ -311,8 +303,6 @@
         const provider = inferProvider(m);
         const publicId = getPublicModelId(m);
         const contextStr = formatContext(m.context_window);
-        const weightStr = formatWeight(m.token_multiplier, m.free_unlimited);
-        const isZero = m.free_unlimited === true || Number(m.token_multiplier) === 0;
         const visionTag =
           m.supports_vision === true
             ? `<span class="vision-tag" title="Vision input supported">${VISION_ICON}Vision</span>`
@@ -343,9 +333,6 @@
             </div>
             <div class="model-spec-cell">
               <span class="mobile-spec-label">Context</span>${escapeHtml(contextStr)}
-            </div>
-            <div class="model-spec-cell is-weight${isZero ? " is-zero" : ""}">
-              <span class="mobile-spec-label">Weight</span>${escapeHtml(weightStr)}
             </div>
           </div>
         `;

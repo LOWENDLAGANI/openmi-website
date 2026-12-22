@@ -524,7 +524,7 @@ code {
 
 .models-list-head {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.35fr) 88px 92px;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.35fr) 88px;
   gap: 16px;
   align-items: center;
   padding: 12px 0;
@@ -550,7 +550,7 @@ code {
 
 .model-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.35fr) 88px 92px;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.35fr) 88px;
   gap: 16px;
   align-items: center;
   padding: 18px 0;
@@ -971,7 +971,7 @@ code {
   }
 
   .model-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px 14px;
     padding: 18px 0;
   }

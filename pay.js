@@ -949,7 +949,6 @@ async function hydrateModelWeightsTable() {
             <td><strong>${escapeHtml(name)}</strong> <span class="muted mono">${escapeHtml(m.id)}</span></td>
             <td>${escapeHtml(tierLabel)}</td>
             <td class="mono">${escapeHtml(ctxLabel)}</td>
-            <td class="mono"><strong>${mult}×</strong></td>
           </tr>
         `;
       })
