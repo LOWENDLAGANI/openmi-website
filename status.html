@@ -36,7 +36,6 @@
 
         <div id="overall-banner" class="status-banner">
           <span id="overall-text">Checking live services…</span>
-          <button type="button" id="recheck-btn" class="btn btn-secondary btn-sm">Recheck</button>
         </div>
 
         <div class="status-list" id="status-list">
@@ -93,8 +92,10 @@
         ? "All Openmi systems operational"
         : "One or more services are unreachable. Refresh or email support@openmi.space.";
     }
-    document.getElementById("recheck-btn").addEventListener("click", runChecks);
     runChecks();
+    setInterval(() => {
+      if (!document.hidden) runChecks();
+    }, 60000);
   </script>
 </body>
 </html>
