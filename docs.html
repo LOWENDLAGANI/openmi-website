@@ -188,80 +188,73 @@
 
         <div class="docs-content">
           <header>
-            <div class="section-kicker">Documentation</div>
+            <div class="section-kicker">Docs</div>
             <h1 class="section-title" style="font-size:clamp(30px,4.2vw,42px);margin-bottom:8px;">Openmi Docs</h1>
-            <p class="section-desc" style="margin:0;max-width:680px;">
-              Install, configure, and run Openmi across Android, Terminal CLI, Desktop, and the browser.
-            </p>
+            <p class="section-desc" style="margin:0;">Setup, commands, permissions, MCP, and BYOK.</p>
           </header>
 
           <section class="docs-section" id="quickstart">
-            <h2>1. Quickstart (CLI &amp; Android)</h2>
-            <h3>Terminal CLI (macOS, Linux, Windows, Termux)</h3>
+            <h2>1. Quickstart</h2>
+            <h3>CLI</h3>
             <div class="docs-code-block">
               <div class="docs-code-head">
                 <span>bash <span class="docs-scroll-hint">scroll &rarr;</span></span>
-                <button type="button" class="copy-btn" data-copy="npm install -g @minetallestmc/openmi&#10;&#10;# Sign in to Openmi Cloud (2M free starter tokens + synced BYOK)&#10;openmi login&#10;openmi" aria-label="Copy quickstart commands">
+                <button type="button" class="copy-btn" data-copy="npm install -g @minetallestmc/openmi&#10;openmi login&#10;openmi" aria-label="Copy quickstart commands">
                   <span data-copy-label>Copy</span>
                 </button>
               </div>
               <div class="docs-code-scroll-wrap">
                 <pre class="docs-pre">npm install -g @minetallestmc/openmi
-
-# Sign in to Openmi Cloud (2M free starter tokens + synced BYOK)
 openmi login
 openmi</pre>
               </div>
             </div>
-            <h3>Android App</h3>
+            <h3>Android</h3>
             <p>
-              Download the latest signed APK directly from GitHub Releases and install it on Android 7.0+ (API 24):
-            </p>
-            <p>
-              <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/openmi-android.apk" class="btn btn-hero" style="margin-right:8px;">Download openmi-android.apk</a>
-              <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Verify SHA256SUMS.txt</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/openmi-android.apk" class="btn btn-hero" style="margin-right:8px;">Download APK</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">SHA256SUMS</a>
             </p>
           </section>
 
           <section class="docs-section" id="commands">
-            <h2>2. Core CLI Commands</h2>
+            <h2>2. Commands</h2>
             <table class="docs-table">
               <thead>
-                <tr><th>Command</th><th>Description</th></tr>
+                <tr><th>Command</th><th>Action</th></tr>
               </thead>
               <tbody>
-                <tr><td><code>/plan</code></td><td>Switch to planning mode to map changes before writing any files.</td></tr>
-                <tr><td><code>/diff</code></td><td>Inspect unified diffs of all file edits made in the current session.</td></tr>
-                <tr><td><code>/undo [file|run_id]</code></td><td>Restore exact pre-edit bytes from automatic pre-write checkpoints (UTF-8 BOM / CRLF safe).</td></tr>
-                <tr><td><code>/model [name]</code></td><td>Switch active LLM model or provider mid-session.</td></tr>
-                <tr><td><code>openmi run "..." --json</code></td><td>Run headlessly in CI/CD with structured JSONL output and deterministic exit codes.</td></tr>
+                <tr><td><code>/plan</code></td><td>Plan changes before editing.</td></tr>
+                <tr><td><code>/diff</code></td><td>View session diffs.</td></tr>
+                <tr><td><code>/undo [file|run_id]</code></td><td>Exact-byte rollback.</td></tr>
+                <tr><td><code>/model [name]</code></td><td>Switch model or provider.</td></tr>
+                <tr><td><code>openmi run "..." --json</code></td><td>Headless JSONL run for CI.</td></tr>
               </tbody>
             </table>
           </section>
 
           <section class="docs-section" id="project-guides">
-            <h2>3. OPENMI.md &amp; AGENTS.md Project Guides</h2>
+            <h2>3. Project Guides</h2>
             <p>
-              Place an <code>OPENMI.md</code> or <code>AGENTS.md</code> file at the root of your repository to give Openmi persistent instructions about your stack, build commands, coding conventions, and safety rules. <code>Openmi-cli</code>, <code>Openmi-Android</code>, and <code>Openmi-Desktop</code> load these files automatically when starting a session.
+              Add <code>OPENMI.md</code> or <code>AGENTS.md</code> at your repo root for project rules. Loaded automatically.
             </p>
           </section>
 
           <section class="docs-section" id="permissions">
-            <h2>4. PathGuard &amp; Permission Modes</h2>
+            <h2>4. Permissions</h2>
             <p>
-              <code>PathGuard</code> confines file reads and writes to your active workspace root and blocks path traversal outside the repository. Press <code>Shift+Tab</code> in the TUI or pass <code>--permission</code> to switch modes:
+              <code>PathGuard</code> locks file access to your workspace. Press <code>Shift+Tab</code> or pass <code>--permission</code>:
             </p>
             <ul>
-              <li><code>read-only</code> — Inspect files, search code, and plan changes without modifying disk or running mutating commands.</li>
-              <li><code>ask</code> — Prompt for confirmation before file writes or shell commands (recommended default).</li>
-              <li><code>trusted</code> — Auto-approve workspace edits and commands for fast iteration or headless CI (<code>--yes</code>).</li>
+              <li><code>read-only</code> — Inspect only.</li>
+              <li><code>ask</code> — Confirm writes and commands (default).</li>
+              <li><code>trusted</code> — Auto-approve (<code>--yes</code>).</li>
             </ul>
           </section>
 
           <section class="docs-section" id="mcp">
-            <h2>5. MCP Server Setup</h2>
+            <h2>5. MCP Servers</h2>
             <p>
-              Openmi supports stdio Model Context Protocol (MCP) servers. Add servers under <code>"mcpServers"</code> in <code>~/.config/openmi/mcp.json</code> (global) or your project's <code>.openmi/mcp.json</code>:
+              Configure stdio servers in <code>~/.config/openmi/mcp.json</code> or <code>.openmi/mcp.json</code>:
             </p>
             <div class="docs-code-block">
               <div class="docs-code-head">
@@ -289,26 +282,20 @@ openmi</pre>
           </section>
 
           <section class="docs-section" id="byok">
-            <h2>6. BYOK Configuration</h2>
+            <h2>6. BYOK</h2>
             <p>
-              <strong>Cloud-managed BYOK (0&times; Openmi tokens):</strong> Sign in with <code>openmi login</code> (or sign in on <a href="/login">openmi.space/login</a>), then add your own HTTPS OpenAI-compatible API keys on <a href="/provider">https://www.openmi.space/provider</a>. Keys are encrypted with <strong>AES-256-GCM</strong> at rest and automatically synced across Web, Terminal CLI, Android, and Desktop.
-            </p>
-            <p>
-              Supported presets include <strong>Google Gemini</strong>, <strong>Groq</strong>, <strong>OpenRouter</strong>, <strong>Mistral</strong>, <strong>Cerebras</strong>, <strong>SambaNova</strong>, <strong>OpenAI</strong>, <strong>DeepSeek</strong>, and any custom HTTPS OpenAI-compatible endpoint. You can also configure a multi-provider <strong>Free API (Auto)</strong> failover chain on <a href="/provider">Providers (BYOK)</a>.
+              Add OpenAI-compatible API keys on <a href="/provider">Providers</a>. AES-256-GCM encrypted, synced everywhere, <strong>0&times; Openmi tokens</strong>.
             </p>
             <div class="docs-code-block">
               <div class="docs-code-head">
                 <span>bash <span class="docs-scroll-hint">scroll &rarr;</span></span>
-                <button type="button" class="copy-btn" data-copy="# 1. Sign in to your Openmi account&#10;openmi login&#10;&#10;# 2. Add your API key at https://www.openmi.space/provider&#10;# 3. Launch Openmi and pick your BYOK model&#10;openmi&#10;/model" aria-label="Copy BYOK setup steps">
+                <button type="button" class="copy-btn" data-copy="openmi login&#10;openmi&#10;/model" aria-label="Copy BYOK setup steps">
                   <span data-copy-label>Copy</span>
                 </button>
               </div>
               <div class="docs-code-scroll-wrap">
-                <pre class="docs-pre"># 1. Sign in to your Openmi account
-openmi login
-
-# 2. Add your API key at https://www.openmi.space/provider
-# 3. Launch Openmi and pick your BYOK model
+                <pre class="docs-pre">openmi login
+# Add key at https://www.openmi.space/provider
 openmi
 /model</pre>
               </div>

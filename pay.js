@@ -145,7 +145,7 @@ function renderPlans(plans, paymentLink, paused) {
 
   const switchSlot = $("billing-switch-slot");
   if (switchSlot) {
-    switchSlot.innerHTML = `<p class="billing-switch-caption">One-time passes (no auto-renewal), never-expiring Quota Top-Ups, or BYOK at zero Openmi fee.</p>`;
+    switchSlot.innerHTML = "";
   }
 
   const safePaymentLink = /^https?:\/\//i.test(String(paymentLink || "").trim())
@@ -161,14 +161,14 @@ function renderPlans(plans, paymentLink, paused) {
       <div class="plan-price-block">
         <div class="plan-price-row">
           <span class="plan-price">${escapeHtml(freePriceText)}</span>
-          <span class="plan-period">/ no card required</span>
+          <span class="plan-period">/ free</span>
         </div>
       </div>
-      <a href="/try" class="btn btn-secondary plan-cta">Try on a repo</a>
+      <a href="/try" class="btn btn-secondary plan-cta">Try now</a>
       ${renderFeatureList([
-        `${escapeHtml(starterLabel)} non-expiring starter tokens, no card required`,
-        "Free coding models included",
-        "Android, Terminal CLI, Desktop &amp; Web Repo Chat",
+        `${escapeHtml(starterLabel)} free tokens`,
+        "No card required",
+        "All 4 platforms",
       ])}
     </article>
   `;
@@ -188,17 +188,15 @@ function renderPlans(plans, paymentLink, paused) {
               ? "Ultra Pass"
               : plan.name || plan.id;
       const kicker = isPopular
-        ? `<span class="plan-kicker">Recommended</span>`
+        ? `<span class="plan-kicker">Popular</span>`
         : isUltra
-          ? `<span class="plan-kicker">Max Capacity</span>`
+          ? `<span class="plan-kicker">Max</span>`
           : "";
       const ctaClass = isPopular ? "btn btn-featured plan-cta" : "btn btn-secondary plan-cta";
       const cta = paused
-        ? `<button type="button" class="btn btn-secondary plan-cta" disabled>Checkout Temporarily Paused</button>`
-        : `<a href="${escapeHtml(safePaymentLink)}" target="_blank" rel="noopener noreferrer" class="${ctaClass}" data-select-plan="${escapeHtml(plan.id)}">Get ${escapeHtml(title)} &mdash; ${escapeHtml(price.text)}</a>`;
-      const modelLine = isUltra
-        ? "All Paid &amp; Ultra frontier models unlocked"
-        : "All Paid frontier models (Claude, GPT, Gemini, DeepSeek)";
+        ? `<button type="button" class="btn btn-secondary plan-cta" disabled>Paused</button>`
+        : `<a href="${escapeHtml(safePaymentLink)}" target="_blank" rel="noopener noreferrer" class="${ctaClass}" data-select-plan="${escapeHtml(plan.id)}">Get ${escapeHtml(title)}</a>`;
+      const modelLine = isUltra ? "All Paid &amp; Ultra models" : "All Paid models";
       return `
         <article class="plan-card${isPopular ? " is-popular" : ""}">
           <div class="plan-head">
@@ -208,15 +206,14 @@ function renderPlans(plans, paymentLink, paused) {
           <div class="plan-price-block">
             <div class="plan-price-row">
               <span class="plan-price">${escapeHtml(price.text)}</span>
-              <span class="plan-period">/ ${escapeHtml(String(plan.days || 30))} days</span>
+              <span class="plan-period">/ ${escapeHtml(String(plan.days || 30))}d</span>
             </div>
           </div>
           ${cta}
           ${renderFeatureList([
-            `${escapeHtml(bundleM)} tokens for ${escapeHtml(String(plan.days || 30))} days (stacks with balance)`,
+            `${escapeHtml(bundleM)} tokens`,
             modelLine,
-            "Pay once, no auto-renewal &middot; spends before starter wallet",
-            "Works on Android, Terminal CLI, Desktop &amp; Web Repo Chat",
+            "One-time payment",
           ])}
         </article>
       `;
@@ -224,8 +221,8 @@ function renderPlans(plans, paymentLink, paused) {
     .join("");
 
   const topupCta = paused
-    ? `<button type="button" class="btn btn-secondary plan-cta" disabled>Checkout Temporarily Paused</button>`
-    : `<a href="${escapeHtml(safePaymentLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary plan-cta" data-select-plan="wallet-topup">Top Up Quota</a>`;
+    ? `<button type="button" class="btn btn-secondary plan-cta" disabled>Paused</button>`
+    : `<a href="${escapeHtml(safePaymentLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary plan-cta" data-select-plan="wallet-topup">Top Up</a>`;
 
   const topupCard = `
     <article class="plan-card">
@@ -235,14 +232,14 @@ function renderPlans(plans, paymentLink, paused) {
       <div class="plan-price-block">
         <div class="plan-price-row">
           <span class="plan-price">${escapeHtml(topupUnitPrice)}</span>
-          <span class="plan-period">/ 250K tokens</span>
+          <span class="plan-period">/ 250K</span>
         </div>
       </div>
       ${topupCta}
       ${renderFeatureList([
-        "250,000 never-expiring pay-as-you-go tokens per RM 1",
-        "Use on standard/free models anytime or stack with an active pass",
-        "No subscription or expiry date",
+        "250K tokens / RM 1",
+        "Never expires",
+        "Stacks with passes",
       ])}
     </article>
   `;
@@ -250,19 +247,19 @@ function renderPlans(plans, paymentLink, paused) {
   const byokCard = `
     <article class="plan-card">
       <div class="plan-head">
-        <h2 class="plan-title">BYOK (your own API key)</h2>
+        <h2 class="plan-title">BYOK</h2>
       </div>
       <div class="plan-price-block">
         <div class="plan-price-row">
           <span class="plan-price">${escapeHtml(freePriceText)}</span>
-          <span class="plan-period">/ zero Openmi fee</span>
+          <span class="plan-period">/ own key</span>
         </div>
       </div>
-      <a href="/provider" class="btn btn-secondary plan-cta">Configure keys</a>
+      <a href="/provider" class="btn btn-secondary plan-cta">Add key</a>
       ${renderFeatureList([
-        "Zero Openmi token fee",
-        "Gemini, Groq, OpenRouter, Mistral, Cerebras, SambaNova, OpenAI, DeepSeek",
-        "AES-256-GCM encrypted &amp; synced across Android, CLI, Desktop &amp; Web",
+        "0 Openmi token fee",
+        "Any OpenAI-compatible API",
+        "AES-256 synced",
       ])}
     </article>
   `;

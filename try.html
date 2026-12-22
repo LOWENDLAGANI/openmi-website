@@ -202,33 +202,32 @@
   <div class="try-app" id="repo-analyzer">
     <header class="try-header">
       <div class="try-title-wrap">
-        <h1>Try in Browser</h1>
-        <p>Paste any public GitHub repository URL to inspect its architecture, trace bugs, or ask questions in read-only mode.</p>
+        <h1>Web Repo Chat</h1>
+        <p>Read-only Q&amp;A on any public GitHub repo.</p>
       </div>
       <div class="try-meta-pills">
         <span class="try-pill is-accent" id="analyzer-quota-badge">Checking session…</span>
         <span class="try-pill" id="analyzer-model-pill">Model: openmi-default</span>
-        <span class="try-pill" id="analyzer-repo-label">Read-only sandbox</span>
+        <span class="try-pill" id="analyzer-repo-label">Read-only</span>
       </div>
     </header>
 
     <main class="try-transcript" id="analyzer-transcript" aria-live="polite">
       <div class="try-empty analyzer-empty">
-        <h2 style="margin:0 0 6px;font-size:18px;color:var(--ink);">Pick a starting prompt</h2>
-        <p style="margin:0;font-size:13.5px;color:var(--ink-muted);">Click a card below to prefill the composer, or paste your own public GitHub repo URL.</p>
+        <h2 style="margin:0 0 6px;font-size:18px;color:var(--ink);">Try a prompt</h2>
 
         <div class="try-examples">
           <button type="button" class="try-example-btn" data-try-repo="https://github.com/LOWENDLAGANI/Openmi-cli" data-try-prompt="Explain the crate architecture and how PathGuard enforces workspace sandboxing.">
-            <strong>Inspect Openmi CLI architecture</strong>
-            <span>Map the crates and see how PathGuard confines workspace edits.</span>
+            <strong>Openmi CLI</strong>
+            <span>Crates &amp; PathGuard sandbox</span>
           </button>
           <button type="button" class="try-example-btn" data-try-repo="https://github.com/LOWENDLAGANI/Openmi-Android" data-try-prompt="How does Openmi-Android integrate the embedded Termux terminal with the Kotlin UI?">
-            <strong>Explore Openmi Android</strong>
-            <span>Trace how the Kotlin UI talks to the embedded Linux shell.</span>
+            <strong>Openmi Android</strong>
+            <span>Kotlin UI &amp; Linux shell</span>
           </button>
           <button type="button" class="try-example-btn" data-try-repo="https://github.com/honojs/hono" data-try-prompt="Summarize how Hono's router dispatches middleware and where to start contributing.">
-            <strong>Read an unfamiliar repo</strong>
-            <span>Map how Hono's router dispatches middleware and find entry points.</span>
+            <strong>Hono</strong>
+            <span>Router &amp; middleware</span>
           </button>
         </div>
       </div>

@@ -75,12 +75,10 @@
     <section class="hero">
       <div class="container">
         <div class="hero-eyebrow"><a href="/" style="color:inherit;text-decoration:none;">Openmi</a> &middot; Checkpoints</div>
-        <h1 class="hero-title">Exact-byte undo checkpoints for every AI edit.</h1>
-        <p class="hero-subtitle">
-          Openmi snapshots every file byte-for-byte before editing, so <code>/diff</code> and <code>/undo</code> work without <code>git reset --hard</code> or even a Git repo.
-        </p>
+        <h1 class="hero-title">Exact-byte <code>/undo</code>.</h1>
+        <p class="hero-subtitle">Pre-write snapshots restore files cleanly without touching Git.</p>
         <div class="hero-actions">
-          <a href="/download" class="btn btn-hero">Install Openmi</a>
+          <a href="/download" class="btn btn-hero">Install</a>
           <a href="/features/headless-ci" class="btn btn-secondary" style="padding:14px 22px;">Next: Headless CI &rarr;</a>
         </div>
       </div>
@@ -88,34 +86,23 @@
 
     <section class="section">
       <div class="container">
-        <div class="section-head">
-          <div class="section-kicker">Why exact-byte matters</div>
-          <h2 class="section-title">Rollbacks that keep your Git history clean.</h2>
-        </div>
-
         <div class="features-grid">
           <article class="feature-card">
             <span class="feature-tag is-lime">Byte-Exact</span>
-            <h3>Preserves CRLF &amp; UTF-8 BOM</h3>
-            <p>
-              Line-ending churn breaks diffs on Windows and mixed-OS teams. Openmi captures raw bytes before every write so rolling back leaves no whitespace diffs.
-            </p>
+            <h3>CRLF &amp; UTF-8 BOM safe</h3>
+            <p>Restores exact raw bytes with zero whitespace churn.</p>
           </article>
 
           <article class="feature-card">
             <span class="feature-tag is-pink">Inline Review</span>
-            <h3>Inspect changes with <code>/diff</code></h3>
-            <p>
-              View colorized unified diffs inside your terminal before you commit or run tests, without switching windows.
-            </p>
+            <h3><code>/diff</code></h3>
+            <p>Inspect colorized unified diffs right in your terminal.</p>
           </article>
 
           <article class="feature-card">
             <span class="feature-tag">Granular</span>
-            <h3>Roll back a file or an entire run</h3>
-            <p>
-              Use <code>/undo</code> to revert the last agent turn or restore a specific file to its exact pre-edit state while keeping your own manual edits untouched.
-            </p>
+            <h3>File or full turn</h3>
+            <p>Revert one file or the last turn without touching manual edits.</p>
           </article>
         </div>
       </div>
@@ -126,13 +113,10 @@
         <div class="callout-band">
           <div class="callout-copy">
             <h2>Try exact-byte undo</h2>
-            <p>
-              Install Openmi, or check <a href="/features/tui" style="text-decoration:underline;">Interactive TUI</a> and <a href="/features/byok" style="text-decoration:underline;">BYOK Providers</a>.
-            </p>
           </div>
           <div class="callout-actions">
-            <a href="/download" class="btn btn-hero">Download Openmi</a>
-            <a href="/dashboard" class="btn btn-secondary" style="padding:14px 20px;">Open Dashboard</a>
+            <a href="/download" class="btn btn-hero">Download</a>
+            <a href="/dashboard" class="btn btn-secondary" style="padding:14px 20px;">Dashboard</a>
           </div>
         </div>
       </div>

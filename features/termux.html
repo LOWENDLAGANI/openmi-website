@@ -74,11 +74,9 @@
   <main>
     <section class="hero">
       <div class="container">
-        <div class="hero-eyebrow"><a href="/" style="color:inherit;text-decoration:none;">Openmi</a> &middot; Android Termux</div>
-        <h1 class="hero-title">Openmi on Android Termux.</h1>
-        <p class="hero-subtitle">
-          Openmi ships a native <code>aarch64</code> Rust binary with <code>rustls</code> TLS and device-code login, so you can edit code and push commits from your phone.
-        </p>
+        <div class="hero-eyebrow"><a href="/" style="color:inherit;text-decoration:none;">Openmi</a> &middot; Android &amp; Termux</div>
+        <h1 class="hero-title">Openmi on Android.</h1>
+        <p class="hero-subtitle">Native <code>aarch64</code> Rust binary with <code>rustls</code> and device-code login.</p>
         <div class="cmd-box cmd-box-hero">
           <div class="cmd-text">
             <span class="cmd-prompt" aria-hidden="true">&gt;_</span>
@@ -93,34 +91,23 @@
 
     <section class="section">
       <div class="container">
-        <div class="section-head">
-          <div class="section-kicker">Mobile Terminals</div>
-          <h2 class="section-title">Runs without root, proot, or native C++ builds.</h2>
-        </div>
-
         <div class="features-grid">
           <article class="feature-card">
             <span class="feature-tag is-pink">Native aarch64</span>
-            <h3>Zero OpenSSL dependency</h3>
-            <p>
-              Most Node or Python agents fail on Termux due to native C++ addons or OpenSSL mismatches. Openmi compiles to a single Rust binary using <code>rustls</code>.
-            </p>
+            <h3>Zero OpenSSL</h3>
+            <p>Single Rust binary using <code>rustls</code>. No root or proot needed.</p>
           </article>
 
           <article class="feature-card">
-            <span class="feature-tag is-lime">Device-Code Auth</span>
-            <h3>One-tap browser login</h3>
-            <p>
-              Run <code>openmi login</code>, open the link in Chrome or Firefox on your phone, and approve the code. No localhost callback needed.
-            </p>
+            <span class="feature-tag is-lime">Auth</span>
+            <h3>Device-code login</h3>
+            <p>Run <code>openmi login</code> and approve in your browser.</p>
           </article>
 
           <article class="feature-card">
-            <span class="feature-tag">Low Memory</span>
-            <h3>Lightweight on battery &amp; RAM</h3>
-            <p>
-              Runs alongside <code>git</code>, <code>tmux</code>, and <code>nvim</code> even on budget Android phones, with <a href="/features/undo-checkpoints" style="text-decoration:underline;">exact-byte undo</a> and <a href="/features/byok" style="text-decoration:underline;">BYOK</a> support.
-            </p>
+            <span class="feature-tag">Lightweight</span>
+            <h3>Low RAM &amp; battery</h3>
+            <p>Runs smoothly alongside <code>git</code>, <code>tmux</code>, and <code>nvim</code>.</p>
           </article>
         </div>
       </div>
@@ -130,14 +117,11 @@
       <div class="container">
         <div class="callout-band">
           <div class="callout-copy">
-            <h2>Install Openmi on Termux, Linux, macOS, or Windows</h2>
-            <p>
-              View all platform installers and SHA-256 verification details on <a href="/download" style="text-decoration:underline;">Download</a>.
-            </p>
+            <h2>Install Openmi</h2>
           </div>
           <div class="callout-actions">
-            <a href="/download" class="btn btn-hero">All Install Options</a>
-            <a href="/features/tui" class="btn btn-secondary" style="padding:14px 20px;">Explore Interactive TUI</a>
+            <a href="/download" class="btn btn-hero">Download</a>
+            <a href="/features/tui" class="btn btn-secondary" style="padding:14px 20px;">Interactive TUI</a>
           </div>
         </div>
       </div>

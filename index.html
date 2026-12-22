@@ -117,16 +117,14 @@
   </header>
 
   <main>
-    <!-- 1. Editorial Hero + Offer Line + 2 CTAs -->
+    <!-- 1. Minimal Editorial Hero -->
     <section class="hero">
       <div class="container">
         <div class="hero-copy">
-          <h1 class="hero-h1">An AI coding agent for Android, terminal, desktop, and read-only repo chat.</h1>
-          <p class="hero-lead">
-            Edit local files and run shell commands on your phone, terminal, or Windows desktop&mdash;or ask read-only questions on any public GitHub repo in your browser with no signup.
-          </p>
+          <h1 class="hero-h1">Code with AI, anywhere.</h1>
+          <p class="hero-lead">Android, terminal, desktop, and browser.</p>
           <p class="hero-offer">
-            <span data-openmi-starter-tokens>2M</span> free starter tokens &middot; no card required &middot; MIT open-source clients
+            <span data-openmi-starter-tokens>2M</span> free tokens &middot; no card &middot; MIT open source
           </p>
           <div class="hero-cta-row">
             <a href="/try" class="btn btn-primary">Try on a repo</a>
@@ -134,17 +132,17 @@
           </div>
           <div class="hero-proof">
             <a href="https://github.com/LOWENDLAGANI" target="_blank" rel="noopener noreferrer" class="proof-item">
-              <span class="proof-badge">MIT Open Source</span>
+              <span class="proof-badge">MIT</span>
               <span id="gh-stars-label">GitHub &rarr;</span>
             </a>
             <span class="proof-sep" aria-hidden="true">&middot;</span>
-            <span class="proof-item">BYOK with zero Openmi token fee</span>
+            <span class="proof-item">0&times; BYOK</span>
             <span class="proof-sep" aria-hidden="true">&middot;</span>
-            <span class="proof-item">Exact-byte <code>/undo</code></span>
+            <span class="proof-item"><code>/undo</code></span>
           </div>
         </div>
 
-        <!-- 2. Large Product Showcase (3 tabs, readable screenshots) -->
+        <!-- 2. Product Showcase -->
         <div class="showcase">
           <div class="showcase-tabs" role="tablist" aria-label="Openmi surfaces">
             <button
@@ -166,7 +164,7 @@
               aria-controls="panel-cli"
               tabindex="-1"
               data-showcase-tab="cli"
-            >Terminal CLI</button>
+            >CLI</button>
             <button
               type="button"
               class="showcase-tab"
@@ -176,7 +174,7 @@
               aria-controls="panel-web"
               tabindex="-1"
               data-showcase-tab="web"
-            >Web Repo Chat</button>
+            >Web</button>
           </div>
 
           <div class="showcase-stage">
@@ -196,7 +194,7 @@
                       loading="eager"
                     />
                   </div>
-                  <figcaption class="android-caption">Local repositories &amp; shell access</figcaption>
+                  <figcaption class="android-caption">Local repos &amp; shell</figcaption>
                 </figure>
                 <figure class="android-shot android-shot-secondary">
                   <div class="android-phone-frame">
@@ -206,7 +204,7 @@
                       loading="lazy"
                     />
                   </div>
-                  <figcaption class="android-caption">Material 3 themes &amp; OLED dark mode</figcaption>
+                  <figcaption class="android-caption">Material 3 &amp; OLED</figcaption>
                 </figure>
               </div>
             </div>
@@ -225,7 +223,7 @@
                   <span class="tui-topbar-right">~/repos/api (main)</span>
                 </div>
                 <div class="tui-content">
-                  <div class="tui-prompt">Fix off-by-one pagination in routes/orders.py</div>
+                  <div class="tui-prompt">Fix pagination in routes/orders.py</div>
                   <div class="tui-event"><span class="tui-label">edit</span> <span class="tui-path">routes/orders.py</span></div>
                   <div class="tui-diff">
                     <span class="tui-diff-del">- next_page = page + 1 if len(rows) &gt;= limit else None</span>
@@ -235,7 +233,7 @@
                   <div class="tui-event"><span class="tui-label">undo</span> checkpoint #3 saved</div>
                 </div>
                 <div class="tui-statusline">
-                  <span>OPENMI.md loaded</span>
+                  <span>OPENMI.md</span>
                   <span>/undo &middot; /diff &middot; /model</span>
                 </div>
               </div>
@@ -252,14 +250,14 @@
               <div class="web-stage">
                 <div class="web-urlbar">
                   <span class="web-urlbar-repo">github.com/LOWENDLAGANI/Openmi-cli</span>
-                  <span class="web-urlbar-meta">Read-only repo chat &middot; No signup</span>
+                  <span class="web-urlbar-meta">Read-only &middot; No signup</span>
                 </div>
                 <div class="web-thread">
                   <div class="web-msg web-msg-user">
-                    Where are exact-byte checkpoints stored?
+                    Where are checkpoints stored?
                   </div>
                   <div class="web-msg web-msg-agent">
-                    In <code>crates/openmi-checkpoints/</code>. Pre-edit bytes are recorded per turn so <code>/undo</code> restores files cleanly without touching Git.
+                    <code>crates/openmi-checkpoints/</code> &mdash; exact pre-edit bytes for <code>/undo</code>.
                   </div>
                 </div>
               </div>
@@ -269,97 +267,60 @@
       </div>
     </section>
 
-    <!-- 3. Features Grid (links to all 5 feature pages + MIT differentiator) -->
+    <!-- 3. Features -->
     <section class="band" id="features">
       <div class="container">
         <div class="band-header">
-          <p class="band-kicker">Why Openmi</p>
-          <h2 class="band-title">Built for real shells, local Linux, and zero lock-in</h2>
-          <p class="band-lead">
-            MIT open-source clients, BYOK with zero token markup, on-device Android Linux, and exact-byte undo.
-          </p>
+          <p class="band-kicker">Features</p>
+          <h2 class="band-title">Built for speed and control.</h2>
         </div>
 
         <div class="feature-grid">
           <a href="/features/tui" class="feature-item">
             <span class="feature-tag">Terminal</span>
-            <h3 class="feature-title">Interactive Rust TUI</h3>
-            <p class="feature-desc">Fast native <code>ratatui</code> interface with <code>/plan</code> mode, <code>@path</code> completion, MCP servers, and SSH/tmux support.</p>
-            <span class="text-link">Explore TUI &rarr;</span>
+            <h3 class="feature-title">Rust TUI</h3>
+            <p class="feature-desc"><code>/plan</code>, <code>@path</code>, MCP, SSH &amp; tmux.</p>
           </a>
 
           <a href="/features/undo-checkpoints" class="feature-item">
             <span class="feature-tag">Safety</span>
-            <h3 class="feature-title">Exact-byte undo</h3>
-            <p class="feature-desc">Automatic pre-write snapshots restore exact bytes with <code>/undo</code> (UTF-8 BOM &amp; CRLF safe) without touching Git history.</p>
-            <span class="text-link">How checkpoints work &rarr;</span>
+            <h3 class="feature-title">Exact-byte <code>/undo</code></h3>
+            <p class="feature-desc">Instant rollback without touching Git.</p>
           </a>
 
           <a href="/features/byok" class="feature-item">
-            <span class="feature-tag">Zero markup</span>
-            <h3 class="feature-title">BYOK (your own API key)</h3>
-            <p class="feature-desc">Connect Gemini, Groq, OpenRouter, Mistral, Cerebras, SambaNova, OpenAI, or DeepSeek with zero Openmi token fee&mdash;encrypted and synced across every client.</p>
-            <span class="text-link">See BYOK guide &rarr;</span>
+            <span class="feature-tag">0&times; Fee</span>
+            <h3 class="feature-title">BYOK</h3>
+            <p class="feature-desc">Your own API keys, encrypted &amp; synced.</p>
           </a>
 
           <a href="/features/termux" class="feature-item">
             <span class="feature-tag">Mobile</span>
-            <h3 class="feature-title">Android + embedded Linux</h3>
-            <p class="feature-desc">Native Kotlin app with an on-device Alpine or Ubuntu Linux shell. Run git, node, python, and builds right on your phone.</p>
-            <span class="text-link">Android &amp; Termux &rarr;</span>
+            <h3 class="feature-title">Android + Linux</h3>
+            <p class="feature-desc">On-device Alpine or Ubuntu shell.</p>
           </a>
 
           <a href="/features/headless-ci" class="feature-item">
-            <span class="feature-tag">Automation</span>
-            <h3 class="feature-title">Headless CI/CD mode</h3>
-            <p class="feature-desc">Run <code>openmi run &quot;...&quot; --json</code> in GitHub Actions or scripts for structured JSONL logs and deterministic exit codes.</p>
-            <span class="text-link">Headless CI docs &rarr;</span>
+            <span class="feature-tag">CI/CD</span>
+            <h3 class="feature-title">Headless mode</h3>
+            <p class="feature-desc"><code>openmi run --json</code> for scripts.</p>
           </a>
 
           <a href="/docs#permissions" class="feature-item">
-            <span class="feature-tag">Control</span>
-            <h3 class="feature-title">PathGuard &amp; OPENMI.md</h3>
-            <p class="feature-desc">Confine writes to your workspace root, switch between read-only/ask/trusted modes, and share <code>OPENMI.md</code> rules across clients.</p>
-            <span class="text-link">Read permission docs &rarr;</span>
+            <span class="feature-tag">Sandbox</span>
+            <h3 class="feature-title">PathGuard</h3>
+            <p class="feature-desc">Workspace lock &amp; <code>OPENMI.md</code> rules.</p>
           </a>
         </div>
       </div>
     </section>
 
-    <!-- 4. How It Works (3 steps) -->
-    <section class="band" id="how-it-works">
-      <div class="container">
-        <div class="band-header">
-          <p class="band-kicker">Workflow</p>
-          <h2 class="band-title">From install to merged fix in three steps</h2>
-        </div>
-
-        <ol class="steps-grid">
-          <li class="step-item">
-            <span class="step-num">01</span>
-            <h3 class="step-title">Install or open in browser</h3>
-            <p class="step-desc">Download the Android APK or Windows Desktop app, run <code>npm install -g @minetallestmc/openmi</code>, or paste a public repo into Web Repo Chat with no signup.</p>
-          </li>
-          <li class="step-item">
-            <span class="step-num">02</span>
-            <h3 class="step-title">Pick a model or key</h3>
-            <p class="step-desc">Start with <span data-openmi-starter-tokens>2M</span> free starter tokens (no card), unlock frontier models with Pro Pass, or use your own API key (BYOK) at zero Openmi token cost.</p>
-          </li>
-          <li class="step-item">
-            <span class="step-num">03</span>
-            <h3 class="step-title">Edit, test, and undo</h3>
-            <p class="step-desc">Review unified <code>/diff</code> output, run tests in your local shell or embedded Linux, and roll back any change cleanly with <code>/undo</code>.</p>
-          </li>
-        </ol>
-      </div>
-    </section>
-
-    <!-- 5. Platforms (4 surfaces: Android, CLI, Desktop, Web Repo Chat) -->
+    <!-- 4. Platforms -->
     <section class="band" id="platforms">
       <div class="container">
         <div class="band-header">
           <p class="band-kicker">Platforms</p>
-          <h2 class="band-title">Four ways to run Openmi</h2>
+          <h2 class="band-title">Four surfaces.</h2>
         </div>
 
         <div class="surface-grid surface-grid-4">
@@ -368,8 +329,8 @@
               <span class="surface-num">01</span>
               <span class="surface-ver">Mobile</span>
             </div>
-            <h3 class="surface-title">Android App</h3>
-            <p class="surface-desc">Native Kotlin app with an on-device Alpine or Ubuntu Linux shell.</p>
+            <h3 class="surface-title">Android</h3>
+            <p class="surface-desc">Native app + local Linux shell.</p>
             <div class="surface-action">
               <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/openmi-android.apk" class="text-link">Download APK &rarr;</a>
             </div>
@@ -378,10 +339,10 @@
           <article class="surface-col">
             <div class="surface-meta">
               <span class="surface-num">02</span>
-              <span class="surface-ver">Shell &amp; CI</span>
+              <span class="surface-ver">Shell</span>
             </div>
             <h3 class="surface-title">Terminal CLI</h3>
-            <p class="surface-desc">Rust TUI and headless mode for macOS, Linux, Windows, and Termux.</p>
+            <p class="surface-desc">macOS, Linux, Windows, Termux.</p>
             <div class="surface-action">
               <div class="surface-cmd">
                 <code>npm install -g @minetallestmc/openmi</code>
@@ -395,249 +356,162 @@
               <span class="surface-num">03</span>
               <span class="surface-ver">Windows</span>
             </div>
-            <h3 class="surface-title">Desktop App</h3>
-            <p class="surface-desc">Native Windows desktop workspace connected to your local repos and Openmi Cloud.</p>
+            <h3 class="surface-title">Desktop</h3>
+            <p class="surface-desc">Native Windows workspace.</p>
             <div class="surface-action">
-              <a href="/download#desktop" class="text-link">Download for Windows &rarr;</a>
+              <a href="/download#desktop" class="text-link">Download &rarr;</a>
             </div>
           </article>
 
           <article class="surface-col">
             <div class="surface-meta">
               <span class="surface-num">04</span>
-              <span class="surface-ver">Read-only</span>
+              <span class="surface-ver">Browser</span>
             </div>
             <h3 class="surface-title">Web Repo Chat</h3>
-            <p class="surface-desc">Read-only repo Q&amp;A&mdash;paste any public GitHub repo and ask questions, no signup.</p>
+            <p class="surface-desc">Read-only GitHub Q&amp;A. No signup.</p>
             <div class="surface-action">
-              <a href="/try" class="text-link">Open Web Repo Chat &rarr;</a>
+              <a href="/try" class="text-link">Open &rarr;</a>
             </div>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- 6. Editorial Pricing Ledger (aligned with /pay) -->
+    <!-- 5. Pricing -->
     <section class="band" id="pricing">
       <div class="container">
-        <div class="band-header">
-          <p class="band-kicker">Pricing</p>
-          <h2 class="band-title">Simple pricing, no auto-renewal</h2>
-          <p class="band-lead">
-            Start free with <span data-openmi-starter-tokens>2M</span> tokens. Local currency conversion available on the <a href="/pay" class="inline-link">Pricing page</a>.
-          </p>
+        <div class="band-header band-header-row">
+          <div>
+            <p class="band-kicker">Pricing</p>
+            <h2 class="band-title">Pay once. No auto-renewal.</h2>
+          </div>
+          <a href="/pay" class="text-link">All currencies &rarr;</a>
         </div>
 
         <div class="pricing-ledger">
           <article class="price-col">
             <div class="price-tier-row">
               <h3 class="price-tier">Starter</h3>
-              <span class="price-subtag"><span data-openmi-starter-tokens>2M</span> free tokens, no card</span>
+              <span class="price-subtag">Free</span>
             </div>
-            <div class="price-amount">RM 0 <span>(&dollar;0)</span></div>
+            <div class="price-amount">RM 0</div>
             <ul class="price-list">
-              <li><span data-openmi-starter-tokens>2M</span> non-expiring starter tokens, no card required</li>
-              <li>Free coding models included</li>
-              <li>Android, Terminal CLI, Desktop, and Web Repo Chat</li>
+              <li><span data-openmi-starter-tokens>2M</span> free tokens</li>
+              <li>No card required</li>
             </ul>
             <div class="price-foot">
-              <a href="/try" class="btn btn-secondary btn-sm">Try on a repo</a>
+              <a href="/try" class="btn btn-secondary btn-sm">Try now</a>
             </div>
           </article>
 
           <article class="price-col">
             <div class="price-tier-row">
               <h3 class="price-tier">15-Day Pass</h3>
-              <span class="price-subtag">25M tokens</span>
+              <span class="price-subtag">25M</span>
             </div>
-            <div class="price-amount">RM 14.99 <span>/ 15 days</span></div>
+            <div class="price-amount">RM 14.99 <span>/ 15d</span></div>
             <ul class="price-list">
-              <li>25M tokens for 15 days (stacks with balance)</li>
-              <li>All Paid frontier models unlocked</li>
-              <li>One-time payment, no auto-renewal</li>
+              <li>25M tokens</li>
+              <li>All Paid models</li>
             </ul>
             <div class="price-foot">
-              <a href="/pay?plan=pass-15" class="btn btn-secondary btn-sm">Get 15-Day Pass</a>
+              <a href="/pay?plan=pass-15" class="btn btn-secondary btn-sm">Get Pass</a>
             </div>
           </article>
 
           <article class="price-col is-featured">
             <div class="price-tier-row">
               <h3 class="price-tier">Pro Pass</h3>
-              <span class="price-subtag is-accent">Recommended</span>
+              <span class="price-subtag is-accent">Popular</span>
             </div>
-            <div class="price-amount">RM 29 <span>/ 30 days &middot; &approx; &dollar;7 USD</span></div>
+            <div class="price-amount">RM 29 <span>/ 30d</span></div>
             <ul class="price-list">
-              <li>50M tokens for 30 days (dedicated capacity, stacks with balance)</li>
-              <li>All Paid frontier models (Claude, GPT, Gemini, DeepSeek)</li>
-              <li>Pay once, no auto-renewal &middot; spends before starter wallet</li>
+              <li>50M tokens</li>
+              <li>All Paid models</li>
             </ul>
             <div class="price-foot">
-              <a href="/pay?plan=pass-30" class="btn btn-primary btn-sm">Get Pro Pass</a>
+              <a href="/pay?plan=pass-30" class="btn btn-primary btn-sm">Get Pro</a>
             </div>
           </article>
 
           <article class="price-col">
             <div class="price-tier-row">
               <h3 class="price-tier">Ultra Pass</h3>
-              <span class="price-subtag">200M tokens</span>
+              <span class="price-subtag">200M</span>
             </div>
-            <div class="price-amount">RM 89 <span>/ 30 days</span></div>
+            <div class="price-amount">RM 89 <span>/ 30d</span></div>
             <ul class="price-list">
-              <li>200M tokens for 30 days (highest capacity, stacks with balance)</li>
-              <li>All Paid &amp; Ultra frontier models unlocked</li>
-              <li>One-time payment, no auto-renewal</li>
+              <li>200M tokens</li>
+              <li>Paid &amp; Ultra models</li>
             </ul>
             <div class="price-foot">
-              <a href="/pay?plan=ultra-30" class="btn btn-secondary btn-sm">Get Ultra Pass</a>
+              <a href="/pay?plan=ultra-30" class="btn btn-secondary btn-sm">Get Ultra</a>
             </div>
           </article>
 
           <article class="price-col">
             <div class="price-tier-row">
               <h3 class="price-tier">Quota Top-Up</h3>
-              <span class="price-subtag">Never expires</span>
+              <span class="price-subtag">No expiry</span>
             </div>
-            <div class="price-amount">RM 1 <span>= 250K tokens</span></div>
+            <div class="price-amount">RM 1 <span>/ 250K</span></div>
             <ul class="price-list">
-              <li>250,000 never-expiring pay-as-you-go tokens per RM 1</li>
-              <li>Use on standard/free models anytime or stack with a pass</li>
-              <li>No subscription or expiry date</li>
+              <li>Never expires</li>
+              <li>Stacks with passes</li>
             </ul>
             <div class="price-foot">
-              <a href="/pay?plan=wallet-topup" class="btn btn-secondary btn-sm">Top Up Quota</a>
+              <a href="/pay?plan=wallet-topup" class="btn btn-secondary btn-sm">Top Up</a>
             </div>
           </article>
 
           <article class="price-col">
             <div class="price-tier-row">
-              <h3 class="price-tier">BYOK (your own API key)</h3>
+              <h3 class="price-tier">BYOK</h3>
+              <span class="price-subtag">Own key</span>
             </div>
-            <div class="price-amount">RM 0 <span>(&dollar;0)</span></div>
+            <div class="price-amount">RM 0</div>
             <ul class="price-list">
-              <li>Zero Openmi token fee</li>
-              <li>Gemini, Groq, OpenRouter, Mistral, Cerebras, SambaNova, OpenAI, DeepSeek</li>
-              <li>AES-256-GCM encrypted &amp; synced across Android, CLI, Desktop &amp; Web</li>
+              <li>0 Openmi token fee</li>
+              <li>AES-256 synced</li>
             </ul>
             <div class="price-foot">
-              <a href="/provider" class="btn btn-secondary btn-sm">Configure keys</a>
+              <a href="/provider" class="btn btn-secondary btn-sm">Add key</a>
             </div>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- 7. FAQ -->
+    <!-- 6. Compact FAQ -->
     <section class="band" id="faq">
       <div class="container">
         <div class="band-header">
           <p class="band-kicker">FAQ</p>
-          <h2 class="band-title">Common questions</h2>
+          <h2 class="band-title">Quick answers.</h2>
         </div>
 
         <div class="faq-list">
           <details class="faq-item">
-            <summary class="faq-q">Do Openmi Passes auto-renew or charge my card monthly?</summary>
-            <p class="faq-a">No. All passes &mdash; 15-Day Pass (RM 14.99 / 25M tokens), Pro Pass (RM 29 / 30 days / 50M tokens), and Ultra Pass (RM 89 / 30 days / 200M tokens) &mdash; are one-time payments via SociaBuzz with zero recurring billing or auto-renewal. Unused tokens from your 2M starter balance remain untouched while your pass is active because pass tokens spend first.</p>
+            <summary class="faq-q">Do passes auto-renew?</summary>
+            <p class="faq-a">No. Every pass is a one-time payment.</p>
           </details>
 
           <details class="faq-item">
-            <summary class="faq-q">How do tokens and model weights work?</summary>
-            <p class="faq-a">Every hosted model has a transparent weight multiplier (e.g. 0&times; for Openmi Free, 1&times;&ndash;5&times; for frontier models) listed live on the <a href="/models" class="inline-link">Models page</a>. When you use BYOK (your own API key), Openmi charges 0 tokens.</p>
+            <summary class="faq-q">Does BYOK cost Openmi tokens?</summary>
+            <p class="faq-a">No. 0 tokens. Keys are AES-256-GCM encrypted on <a href="/provider" class="inline-link">Providers</a>.</p>
           </details>
 
           <details class="faq-item">
-            <summary class="faq-q">Can I try Openmi without creating an account, or use my own API key?</summary>
-            <p class="faq-a">Web Repo Chat works on any public GitHub repository with no signup. For Terminal CLI, Android, and Desktop, sign in with <code>openmi login</code> (free, no card required) to get 2M starter tokens or configure cloud-synced BYOK keys on <a href="/provider" class="inline-link">Providers (BYOK)</a> at 0&times; Openmi token cost.</p>
+            <summary class="faq-q">What is the refund policy?</summary>
+            <p class="faq-a">Non-refundable once provisioned. Test with 2M free tokens first. <a href="/refund-policy" class="inline-link">Details &rarr;</a></p>
           </details>
-
-          <details class="faq-item">
-            <summary class="faq-q">How do I install the Android app?</summary>
-            <p class="faq-a">Download the signed <code>openmi-android.apk</code> from the <a href="/download#android" class="inline-link">Download page</a> (with verifiable <code>SHA256SUMS.txt</code> on GitHub Releases), allow install from your browser or Files app, and choose Alpine (~3.5 MB) or Ubuntu (~28 MB) on first launch.</p>
-          </details>
-
-          <details class="faq-item">
-            <summary class="faq-q">What is the refund policy for Passes and Quota Top-Ups?</summary>
-            <p class="faq-a">Because digital token quotas are allocated immediately upon activation, completed SociaBuzz payments are non-refundable. We provide 2M free starter tokens so you can test Openmi thoroughly before upgrading. See the full <a href="/refund-policy" class="inline-link">Refund Policy</a>.</p>
-          </details>
-        </div>
-      </div>
-    </section>
-
-    <!-- 8. Trust & Privacy Row -->
-    <section class="band" id="trust">
-      <div class="container">
-        <div class="band-header">
-          <p class="band-kicker">Trust &amp; Security</p>
-          <h2 class="band-title">Open clients, encrypted keys, live status</h2>
-        </div>
-
-        <div class="trust-grid">
-          <article class="trust-col">
-            <h3 class="trust-title">MIT open-source clients</h3>
-            <p class="trust-desc">
-              <code>Openmi-Android</code>, <code>Openmi-cli</code>, and <code>Openmi-Desktop</code> are MIT-licensed under <a href="https://github.com/LOWENDLAGANI" target="_blank" rel="noopener noreferrer" class="inline-link">LOWENDLAGANI</a>. Inspect every line or build from source.
-            </p>
-          </article>
-
-          <article class="trust-col">
-            <h3 class="trust-title">AES-256-GCM key encryption</h3>
-            <p class="trust-desc">
-              BYOK API keys configured on <a href="/provider" class="inline-link">Providers</a> are encrypted with AES-256-GCM at rest and synced securely across Web, Terminal CLI, Android, and Desktop.
-            </p>
-          </article>
-
-          <article class="trust-col">
-            <h3 class="trust-title">Transparent uptime &amp; capacity</h3>
-            <p class="trust-desc">
-              Check live API availability on <a href="/status" class="inline-link">System Status</a> and real-time shared free-pool capacity on <a href="/models" class="inline-link">Models</a>.
-            </p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- 9. Recently Shipped (Changelog Teaser) -->
-    <section class="band" id="changelog">
-      <div class="container">
-        <div class="band-header band-header-row">
-          <div>
-            <p class="band-kicker">Recently Shipped</p>
-            <h2 class="band-title">Weekly releases across clients</h2>
-          </div>
-          <a href="/changelog" class="text-link">Full changelog &rarr;</a>
-        </div>
-
-        <div class="changelog-teaser">
-          <article class="cl-row">
-            <time class="cl-date" datetime="2026-12-20">Dec 20, 2026</time>
-            <div class="cl-body">
-              <h3 class="cl-title">Live free-pool meter &amp; editorial site unification</h3>
-              <p class="cl-desc">Connected the shared free-pool meter directly to Openmi Cloud token budgets and unified light/dark editorial styling across all pages.</p>
-            </div>
-          </article>
-
-          <article class="cl-row">
-            <time class="cl-date" datetime="2026-12-16">Dec 16, 2026</time>
-            <div class="cl-body">
-              <h3 class="cl-title">2M starter tokens, zero ads, and Android rootfs retry</h3>
-              <p class="cl-desc">Doubled the free starter allocation to 2M non-expiring tokens, removed all site ads permanently, and improved Linux rootfs downloads on Android.</p>
-            </div>
-          </article>
-
-          <article class="cl-row">
-            <time class="cl-date" datetime="2026-12-15">Dec 15, 2026</time>
-            <div class="cl-body">
-              <h3 class="cl-title">Updated BYOK defaults &amp; Windows Desktop release</h3>
-              <p class="cl-desc">Updated free-tier BYOK defaults for Gemini, Groq, and SambaNova, and published signed Windows Desktop installers on GitHub Releases.</p>
-            </div>
-          </article>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- 10. Full 4-Column Editorial Footer -->
+  <!-- Minimal Footer -->
   <footer class="lp-footer">
     <div class="container">
       <div class="lp-foot-grid">
@@ -652,11 +526,8 @@
             <span class="lp-brand-name">Openmi</span>
           </a>
           <p class="lp-foot-tagline">Making for everyone</p>
-          <p class="lp-foot-blurb">
-            AI coding agent for Android, Terminal CLI, Desktop, and read-only Web Repo Chat. Android, CLI, and Desktop clients are MIT open source; hosted Openmi Cloud API is proprietary.
-          </p>
           <p class="lp-foot-meta">
-            Built by <a href="https://github.com/LOWENDLAGANI" target="_blank" rel="noopener noreferrer">LOWENDLAGANI</a> &middot; <a href="mailto:support@openmi.space">support@openmi.space</a>
+            <a href="https://github.com/LOWENDLAGANI" target="_blank" rel="noopener noreferrer">LOWENDLAGANI</a> &middot; <a href="mailto:support@openmi.space">support@openmi.space</a>
           </p>
         </div>
 

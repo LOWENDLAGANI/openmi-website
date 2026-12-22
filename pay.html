@@ -986,8 +986,8 @@
       <div class="pricing-header">
         <div class="pricing-heading-group">
           <h1 class="pricing-title">Pricing</h1>
-          <p class="muted" style="margin:6px 0 0;font-size:15px;max-width:640px;">
-            Start free with 2M starter tokens, choose a 15-Day, 30-Day Pro, or 30-Day Ultra Pass, top up never-expiring Quota tokens, or use BYOK (your own API key) at zero Openmi token fee.
+          <p class="muted" style="margin:6px 0 0;font-size:15px;">
+            One-time passes. No auto-renewal.
           </p>
         </div>
         <div class="billing-switch-wrap" id="billing-switch-slot"></div>
@@ -1035,16 +1035,16 @@
       </div>
     </section>
 
-    <!-- Token weights summary + updated live model fallback -->
+    <!-- Token weights summary -->
     <section class="pay-card" style="margin-top:8px;">
       <div class="compare-head">
         <div>
-          <h2 style="margin:0 0 4px;font-size:16px;">How Token Limits &amp; Model Weights Work</h2>
-          <p class="muted" style="margin:0;font-size:13.5px;line-height:1.55;">
-            Every pass grants a weighted token budget across Android, Terminal CLI, Desktop, and Web Repo Chat. Using your own API key (<a href="/provider" style="color:var(--accent);font-weight:500;text-decoration:underline;">BYOK</a>) uses <strong>0 Openmi tokens</strong>.
+          <h2 style="margin:0 0 4px;font-size:16px;">Model Weights</h2>
+          <p class="muted" style="margin:0;font-size:13.5px;">
+            <a href="/provider" style="color:var(--accent);font-weight:500;text-decoration:underline;">BYOK</a> uses <strong>0&times;</strong> Openmi tokens.
           </p>
         </div>
-        <a href="/models" class="btn btn-secondary btn-sm" style="width:auto;">View live catalog on /models &rarr;</a>
+        <a href="/models" class="btn btn-secondary btn-sm" style="width:auto;">All models &rarr;</a>
       </div>
       <div class="compare-table-wrap" style="margin-top:6px;">
         <table class="compare-table" aria-label="Per-model token weight multipliers">
@@ -1053,13 +1053,13 @@
               <th>Model</th>
               <th>Tier</th>
               <th>Context</th>
-              <th>Token Weight</th>
+              <th>Weight</th>
             </tr>
           </thead>
           <tbody id="model-weights-tbody">
             <tr>
               <td><strong>Openmi Free</strong> <span class="muted mono">openmi-free</span></td>
-              <td>Free / Starter</td>
+              <td>Free</td>
               <td class="mono">128k</td>
               <td class="mono"><strong>0&times;</strong></td>
             </tr>
@@ -1094,32 +1094,32 @@
 
     <!-- Pricing FAQ -->
     <section class="pay-card" aria-label="Pricing FAQ">
-      <h2 style="margin:0 0 6px;font-size:17px;">Frequently Asked Questions</h2>
+      <h2 style="margin:0 0 6px;font-size:17px;">FAQ</h2>
       <div style="display:flex;flex-direction:column;gap:12px;">
         <details style="border-top:1px solid var(--border);padding-top:12px;">
-          <summary style="cursor:pointer;font-weight:600;color:var(--ink);font-size:14.5px;">Do Openmi Passes auto-renew?</summary>
-          <p class="muted" style="margin:8px 0 0;line-height:1.6;">No. 15-Day, 30-Day Pro, and 30-Day Ultra Passes are one-time payments via SociaBuzz with zero recurring charges. You only pay again if and when you want another pass.</p>
+          <summary style="cursor:pointer;font-weight:600;color:var(--ink);font-size:14.5px;">Do passes auto-renew?</summary>
+          <p class="muted" style="margin:8px 0 0;line-height:1.6;">No. One-time payments only.</p>
         </details>
         <details style="border-top:1px solid var(--border);padding-top:12px;">
-          <summary style="cursor:pointer;font-weight:600;color:var(--ink);font-size:14.5px;">What happens to my 2M starter tokens when I buy a Pass?</summary>
-          <p class="muted" style="margin:8px 0 0;line-height:1.6;">Your Pass token bundle (25M, 50M, or 200M) stacks with your account and spends first. Your non-expiring 2M starter tokens and Quota Top-Up balance remain saved for after the pass ends.</p>
+          <summary style="cursor:pointer;font-weight:600;color:var(--ink);font-size:14.5px;">What happens to my 2M starter tokens?</summary>
+          <p class="muted" style="margin:8px 0 0;line-height:1.6;">Pass tokens spend first. Your starter and top-up tokens stay saved.</p>
         </details>
         <details style="border-top:1px solid var(--border);padding-top:12px;">
-          <summary style="cursor:pointer;font-weight:600;color:var(--ink);font-size:14.5px;">Does BYOK (your own API key) use Openmi tokens?</summary>
-          <p class="muted" style="margin:8px 0 0;line-height:1.6;">Never. Using your own Gemini, Groq, OpenRouter, Mistral, Cerebras, SambaNova, OpenAI, or DeepSeek key configured on <a href="/provider" style="color:var(--accent);text-decoration:underline;">Providers (BYOK)</a> costs 0 Openmi tokens.</p>
+          <summary style="cursor:pointer;font-weight:600;color:var(--ink);font-size:14.5px;">Does BYOK use Openmi tokens?</summary>
+          <p class="muted" style="margin:8px 0 0;line-height:1.6;">No. 0 tokens on <a href="/provider" style="color:var(--accent);text-decoration:underline;">Providers</a>.</p>
         </details>
         <details style="border-top:1px solid var(--border);padding-top:12px;">
-          <summary style="cursor:pointer;font-weight:600;color:var(--ink);font-size:14.5px;">What is the refund policy?</summary>
-          <p class="muted" style="margin:8px 0 0;line-height:1.6;">Completed SociaBuzz payments are non-refundable because digital token quotas are provisioned immediately. Try the 2M free starter tokens first. See our <a href="/refund-policy" style="color:var(--accent);text-decoration:underline;">Refund Policy</a>.</p>
+          <summary style="cursor:pointer;font-weight:600;color:var(--ink);font-size:14.5px;">Refund policy?</summary>
+          <p class="muted" style="margin:8px 0 0;line-height:1.6;">Non-refundable once provisioned. <a href="/refund-policy" style="color:var(--accent);text-decoration:underline;">Details &rarr;</a></p>
         </details>
       </div>
     </section>
 
-    <!-- Payment support / Receipt upload (placed below plans & FAQ) -->
+    <!-- Payment support / Receipt upload -->
     <div class="pay-card" style="flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;">
       <div>
-        <h2 style="margin:0;">Already paid on SociaBuzz?</h2>
-        <p class="muted" style="margin:4px 0 0;">Upload your proof of payment or check your submission history on the Receipts page.</p>
+        <h2 style="margin:0;">Already paid?</h2>
+        <p class="muted" style="margin:4px 0 0;">Upload proof of payment.</p>
       </div>
       <a href="/receipt" class="btn btn-secondary" style="width:auto;padding:0 18px;">Upload Receipt &rarr;</a>
     </div>
@@ -1134,7 +1134,7 @@
     <div class="modal-dialog">
       <h2 id="pay-modal-title">Paste Code in SociaBuzz</h2>
       <p class="modal-body" id="pay-modal-body">
-        Paste this code in the <strong>SociaBuzz Message</strong> box for instant activation. Need manual review? Use <a href="/receipt" style="color:var(--accent);text-decoration:underline;">Receipt</a>.
+        Paste in the <strong>SociaBuzz Message</strong> box for instant activation, or upload on <a href="/receipt" style="color:var(--accent);text-decoration:underline;">Receipts</a>.
       </p>
       <div id="pay-intent-box" class="pay-intent-box hidden">
         <div>

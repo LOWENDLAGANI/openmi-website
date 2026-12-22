@@ -372,7 +372,7 @@
       <div class="page-header">
         <div>
           <h1>Providers (BYOK)</h1>
-          <p class="page-desc">Connect your own OpenAI-compatible API keys and custom models across Android, Terminal CLI, Desktop, and Web — 0 Openmi quota used.</p>
+          <p class="page-desc">AES-256 encrypted keys. 0&times; Openmi tokens. <a href="/docs#byok" style="text-decoration:underline;">Docs &rarr;</a></p>
         </div>
         <div class="header-actions">
           <button type="button" class="btn btn-secondary" id="btn-refresh">Refresh</button>
@@ -381,23 +381,12 @@
 
       <div id="status-banner" class="alert hidden" role="status"></div>
 
-      <section class="card" style="background:var(--surface);border:1px solid var(--border-strong);border-radius:14px;padding:18px 20px;">
-        <h2 style="margin:0 0 6px;font-size:16px;color:var(--ink);">Supported BYOK Providers</h2>
-        <p style="margin:0 0 12px;font-size:13.5px;color:var(--ink-secondary);line-height:1.55;">
-          Openmi supports <strong>Google Gemini</strong>, <strong>Groq</strong>, <strong>OpenRouter</strong>, <strong>Mistral</strong>, <strong>Cerebras</strong>, <strong>SambaNova</strong>, <strong>OpenAI</strong>, <strong>DeepSeek</strong>, and <strong>custom HTTPS OpenAI-compatible</strong> endpoints.
-        </p>
-        <p style="margin:0;font-size:13px;color:var(--ink-secondary);background:var(--surface-subtle);border:1px solid var(--border-strong);border-radius:10px;padding:10px 12px;">
-          <strong style="color:var(--ink);">Cloud-synced &amp; encrypted (0&times; Openmi tokens):</strong> Keys added below are encrypted with AES-256-GCM at rest in your Openmi account and synced across Web, Terminal CLI (via <code>openmi login</code>), Android, and Desktop. <a href="/docs#byok" style="color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:2px;">Read BYOK docs &rarr;</a>
-        </p>
-      </section>
-
       <section id="signed-out-section" class="signed-out-card hidden">
         <div>
-          <h2>Sign in to manage keys saved in your Openmi account</h2>
-          <p>Saved in Openmi account (encrypted with AES-256-GCM) and available in <code>/model</code>.</p>
+          <h2>Sign in to manage BYOK keys</h2>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <a href="/login?next=/provider" class="btn btn-primary">Sign in to Console</a>
+          <a href="/login?next=/provider" class="btn btn-primary">Sign in</a>
         </div>
       </section>
 
@@ -411,17 +400,15 @@
             <span class="badge badge-free" id="free-api-tab-count">0</span>
           </button>
         </div>
-        <span class="field-hint">Select <code>Free API (Auto)</code> in <code>/model</code> to use your failover chain.</span>
+        <span class="field-hint">Use <code>Free API (Auto)</code> in <code>/model</code>.</span>
       </div>
 
       <section id="free-api-section" class="free-api-stack hidden">
         <div class="free-api-hero">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <div>
-              <h2 style="margin:0;font-size:16px;font-weight:600;">⚡ Free API — Auto-Failover Chain</h2>
-              <p class="field-hint" style="margin-top:4px;">
-                Plug in a few free keys once. When your #1 hits a rate limit or crashes, Openmi puts it on a 1-minute timeout, automatically trims old middle messages if a backup has a smaller context window, swaps instantly to #2, and quietly switches back to #1 once the timeout ends.
-              </p>
+              <h2 style="margin:0;font-size:16px;font-weight:600;">⚡ Free API — Auto-Failover</h2>
+              <p class="field-hint" style="margin-top:4px;">Automatically fails over to the next key on rate limits.</p>
             </div>
           </div>
           <div id="free-api-chain-list" style="display:flex;flex-direction:column;gap:10px;"></div>
@@ -429,8 +416,8 @@
 
         <div class="form-card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <h2>Quick-Add Free API Presets</h2>
-            <span class="field-hint">Encrypted with AES-256-GCM · 0 Openmi quota used</span>
+            <h2>Quick-Add Presets</h2>
+            <span class="field-hint">AES-256 · 0 tokens</span>
           </div>
           <div id="free-api-presets-grid" class="free-api-presets-grid"></div>
 
@@ -456,26 +443,25 @@
                 <input id="free-quick-base-url" class="mono" type="url" required />
               </div>
               <div class="field">
-                <label for="free-quick-ctx">Context Window (for auto-trimming)</label>
+                <label for="free-quick-ctx">Context Window</label>
                 <input id="free-quick-ctx" class="mono" type="number" min="4096" max="10000000" step="1024" value="32768" />
               </div>
             </div>
             <div class="field">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <label for="free-quick-key">API Key</label>
-                <a id="free-quick-key-link" href="#" target="_blank" rel="noopener noreferrer" class="field-hint" style="text-decoration:underline;font-weight:600;">Get free API key &rarr;</a>
+                <a id="free-quick-key-link" href="#" target="_blank" rel="noopener noreferrer" class="field-hint" style="text-decoration:underline;font-weight:600;">Get key &rarr;</a>
               </div>
-              <input id="free-quick-key" class="mono" type="password" placeholder="Paste your free API key..." autocomplete="new-password" required />
+              <input id="free-quick-key" class="mono" type="password" placeholder="Paste API key..." autocomplete="new-password" required />
             </div>
             <div style="display:flex;gap:10px;align-items:center;">
-              <button type="submit" class="btn btn-primary" id="btn-save-free-quick">Add to Free API Chain</button>
+              <button type="submit" class="btn btn-primary" id="btn-save-free-quick">Add to Chain</button>
             </div>
           </form>
         </div>
 
         <div class="list-card" id="free-api-existing-card">
-          <h2>Include Saved BYOK Providers</h2>
-          <p class="field-hint" style="margin-top:-6px;">Already added a BYOK provider? Add it to your Free API failover chain without re-entering your key.</p>
+          <h2>Include Saved Providers</h2>
           <div id="free-api-existing-list" style="display:flex;flex-direction:column;gap:8px;"></div>
         </div>
       </section>

@@ -152,40 +152,36 @@
     <section class="section" style="padding-top:44px;padding-bottom:64px;border-top:0;">
       <div class="container">
         <div class="section-head" style="margin-bottom:12px;">
-          <div class="section-kicker">Install Openmi</div>
+          <div class="section-kicker">Download</div>
           <h1 class="section-title" style="font-size:clamp(32px,4.5vw,48px);">Pick your platform</h1>
-          <p class="section-desc" style="max-width:660px;">
-            Openmi runs on Android (<span data-openmi-android-version>v1.5.3</span>), Terminal CLI (<span data-openmi-version>v0.3.28</span>), Windows Desktop (<span data-openmi-desktop-version>v1.3.4</span>), and read-only Web Repo Chat. Android, CLI, and Desktop clients are MIT open source.
-          </p>
+          <p class="section-desc">MIT open-source clients.</p>
         </div>
 
         <div class="dl-grid">
           <!-- 1. Android App -->
           <article class="dl-card" id="android">
             <div class="dl-card-head">
-              <h2>Android App</h2>
-              <span class="dl-badge is-available">Available &middot; <span data-openmi-android-version>v1.5.3</span></span>
+              <h2>Android</h2>
+              <span class="dl-badge is-available"><span data-openmi-android-version>v1.5.3</span></span>
             </div>
-            <p class="dl-desc">
-              Native Kotlin app with an embedded Alpine or Ubuntu Linux shell. Edit local repos, run git, node, or python, and use BYOK (your own API key) or 2M starter tokens on your phone.
-            </p>
+            <p class="dl-desc">Native Kotlin app + local Linux shell.</p>
             <div class="dl-actions">
-              <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/openmi-android.apk" class="btn btn-hero">Download Android APK</a>
-              <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">All Releases</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/openmi-android.apk" class="btn btn-hero">Download APK</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Releases</a>
             </div>
             <details style="background:var(--surface-subtle);border:1px solid var(--border);border-radius:6px;padding:10px 12px;font-size:13px;color:var(--ink-secondary);">
-              <summary style="cursor:pointer;font-weight:600;color:var(--ink);">How to install the APK (4 steps)</summary>
+              <summary style="cursor:pointer;font-weight:600;color:var(--ink);">Install steps</summary>
               <ol style="margin:8px 0 0;padding-left:18px;line-height:1.6;">
-                <li>Tap <strong>Download Android APK</strong> above and wait for <code>openmi-android.apk</code> to finish downloading.</li>
-                <li>Open the downloaded file from your browser or Files app.</li>
-                <li>If Android prompts you, open <strong>Settings</strong>, turn on <strong>Allow from this source</strong>, and return.</li>
-                <li>Tap <strong>Install</strong>, open Openmi, and pick Alpine (~3.5 MB) or Ubuntu (~28 MB).</li>
+                <li>Download <code>openmi-android.apk</code>.</li>
+                <li>Open it from your browser or Files.</li>
+                <li>Allow unknown sources if prompted.</li>
+                <li>Install and pick Alpine or Ubuntu.</li>
               </ol>
             </details>
             <div class="dl-links">
-              <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">SHA256SUMS.txt</a>
-              <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest" target="_blank" rel="noopener noreferrer">Release Notes</a>
-              <a href="https://github.com/LOWENDLAGANI/Openmi-Android" target="_blank" rel="noopener noreferrer">GitHub (MIT)</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">SHA256SUMS</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest" target="_blank" rel="noopener noreferrer">Notes</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Android" target="_blank" rel="noopener noreferrer">GitHub</a>
             </div>
           </article>
 
@@ -193,11 +189,9 @@
           <article class="dl-card" id="cli">
             <div class="dl-card-head">
               <h2>Terminal CLI</h2>
-              <span class="dl-badge is-available">Available &middot; <span data-openmi-version>v0.3.28</span></span>
+              <span class="dl-badge is-available"><span data-openmi-version>v0.3.28</span></span>
             </div>
-            <p class="dl-desc">
-              Rust <code>ratatui</code> TUI and headless JSONL CI agent for macOS, Linux, Windows, and Termux (<code>aarch64</code>). Works with Openmi Cloud or cloud-synced BYOK keys.
-            </p>
+            <p class="dl-desc">macOS, Linux, Windows, and Termux.</p>
 
             <div class="dl-tabs" role="tablist" aria-label="Terminal CLI install methods">
               <button type="button" class="dl-tab is-active" data-dl-tab="npm">npm</button>
@@ -239,29 +233,27 @@
             </div>
 
             <div class="dl-links">
-              <a href="https://github.com/LOWENDLAGANI/Openmi-cli/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
-              <a href="https://github.com/LOWENDLAGANI/Openmi-cli" target="_blank" rel="noopener noreferrer">GitHub (MIT)</a>
-              <a href="/docs">CLI Docs</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-cli/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-cli" target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href="/docs">Docs</a>
             </div>
           </article>
 
           <!-- 3. Windows Desktop App -->
           <article class="dl-card" id="desktop">
             <div class="dl-card-head">
-              <h2>Desktop App (Windows)</h2>
-              <span class="dl-badge is-available">Available &middot; <span data-openmi-desktop-version>v1.3.4</span></span>
+              <h2>Desktop (Windows)</h2>
+              <span class="dl-badge is-available"><span data-openmi-desktop-version>v1.3.4</span></span>
             </div>
-            <p class="dl-desc">
-              Native Windows desktop coding assistant connected to your local repositories, Openmi Cloud account, and BYOK providers. Available as an installer or portable zip.
-            </p>
+            <p class="dl-desc">Native Windows workspace.</p>
             <div class="dl-actions">
-              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/download/v1.3.4/Openmi-Desktop_1.3.4_x64-setup.exe" data-openmi-desktop-exe class="btn btn-hero">Download Windows Installer</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/download/v1.3.4/Openmi-Desktop_1.3.4_x64-setup.exe" data-openmi-desktop-exe class="btn btn-hero">Download Installer</a>
               <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/download/v1.3.4/Openmi-Desktop_1.3.4_x64-portable.zip" data-openmi-desktop-zip class="btn btn-secondary">Portable ZIP</a>
             </div>
             <div class="dl-links">
-              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">SHA256SUMS.txt</a>
-              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/latest" target="_blank" rel="noopener noreferrer">Release Notes</a>
-              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop" target="_blank" rel="noopener noreferrer">GitHub (MIT)</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">SHA256SUMS</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/latest" target="_blank" rel="noopener noreferrer">Notes</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop" target="_blank" rel="noopener noreferrer">GitHub</a>
             </div>
           </article>
 
@@ -269,17 +261,15 @@
           <article class="dl-card" id="web">
             <div class="dl-card-head">
               <h2>Web Repo Chat</h2>
-              <span class="dl-badge is-web">Read-only &middot; No Signup</span>
+              <span class="dl-badge is-web">No Signup</span>
             </div>
-            <p class="dl-desc">
-              Read-only GitHub repository chat in your browser. Paste any public repository URL and ask architecture or code questions&mdash;nothing to install and no account required.
-            </p>
+            <p class="dl-desc">Read-only GitHub Q&amp;A in your browser.</p>
             <div class="dl-actions">
-              <a href="/try" class="btn btn-hero">Open Web Repo Chat</a>
+              <a href="/try" class="btn btn-hero">Open Web Chat</a>
             </div>
             <div class="dl-links">
-              <a href="/models">Live Models &amp; Free Pool</a>
-              <a href="/docs">Documentation</a>
+              <a href="/models">Models</a>
+              <a href="/docs">Docs</a>
             </div>
           </article>
         </div>
