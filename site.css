@@ -348,17 +348,6 @@ button {
   text-align: center;
 }
 
-.hero-eyebrow {
-  display: inline-block;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-  margin-bottom: 18px;
-}
-
 .hero-title {
   margin: 0 auto;
   max-width: 780px;
