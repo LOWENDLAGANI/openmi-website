@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta name="theme-color" content="#F7F5F0" />
-  <meta name="description" content="Openmi documentation for CLI, Android, and Web: quickstart, core commands, OPENMI.md guides, PathGuard permissions, MCP servers, and BYOK." />
+  <meta name="description" content="Openmi documentation for CLI, Android, Desktop, and Web: quickstart, core commands, OPENMI.md guides, PathGuard permissions, MCP servers, and BYOK." />
   <title>Documentation | Openmi</title>
   <link rel="canonical" href="https://www.openmi.space/docs" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -183,7 +183,7 @@
           <a href="#project-guides">OPENMI.md &amp; AGENTS.md</a>
           <a href="#permissions">PathGuard &amp; Permissions</a>
           <a href="#mcp">MCP Server Setup</a>
-          <a href="#byok">Local-First BYOK</a>
+          <a href="#byok">Cloud-Synced BYOK</a>
         </aside>
 
         <div class="docs-content">
@@ -191,7 +191,7 @@
             <div class="section-kicker">Documentation</div>
             <h1 class="section-title" style="font-size:clamp(30px,4.2vw,42px);margin-bottom:8px;">Openmi Docs</h1>
             <p class="section-desc" style="margin:0;max-width:680px;">
-              Install, configure, and run Openmi across Android, Terminal CLI, and the browser.
+              Install, configure, and run Openmi across Android, Terminal CLI, Desktop, and the browser.
             </p>
           </header>
 
@@ -201,25 +201,21 @@
             <div class="docs-code-block">
               <div class="docs-code-head">
                 <span>bash <span class="docs-scroll-hint">scroll &rarr;</span></span>
-                <button type="button" class="copy-btn" data-copy="npm install -g @minetallestmc/openmi&#10;&#10;# Option A: Use your own API key locally (no account required)&#10;export OPENAI_API_KEY=&quot;sk-...&quot;&#10;openmi&#10;&#10;# Option B: Sign in to Openmi Cloud for 2M free starter tokens&#10;openmi login&#10;openmi" aria-label="Copy quickstart commands">
+                <button type="button" class="copy-btn" data-copy="npm install -g @minetallestmc/openmi&#10;&#10;# Sign in to Openmi Cloud (2M free starter tokens + synced BYOK)&#10;openmi login&#10;openmi" aria-label="Copy quickstart commands">
                   <span data-copy-label>Copy</span>
                 </button>
               </div>
               <div class="docs-code-scroll-wrap">
                 <pre class="docs-pre">npm install -g @minetallestmc/openmi
 
-# Option A: Use your own API key locally (no account required)
-export OPENAI_API_KEY="sk-..."
-openmi
-
-# Option B: Sign in to Openmi Cloud for 2M free starter tokens
+# Sign in to Openmi Cloud (2M free starter tokens + synced BYOK)
 openmi login
 openmi</pre>
               </div>
             </div>
             <h3>Android App</h3>
             <p>
-              Download the latest signed APK directly from GitHub Releases and install it on Android 10+:
+              Download the latest signed APK directly from GitHub Releases and install it on Android 7.0+ (API 24):
             </p>
             <p>
               <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/openmi-android.apk" class="btn btn-hero" style="margin-right:8px;">Download openmi-android.apk</a>
@@ -265,24 +261,29 @@ openmi</pre>
           <section class="docs-section" id="mcp">
             <h2>5. MCP Server Setup</h2>
             <p>
-              Openmi supports stdio Model Context Protocol (MCP) servers. Add servers under <code>[mcp.servers.&lt;name&gt;]</code> in <code>~/.openmi/config.toml</code> or your project's <code>.openmi/config.toml</code>:
+              Openmi supports stdio Model Context Protocol (MCP) servers. Add servers under <code>"mcpServers"</code> in <code>~/.config/openmi/mcp.json</code> (global) or your project's <code>.openmi/mcp.json</code>:
             </p>
             <div class="docs-code-block">
               <div class="docs-code-head">
-                <span>~/.openmi/config.toml <span class="docs-scroll-hint">scroll &rarr;</span></span>
-                <button type="button" class="copy-btn" data-copy="[mcp.servers.filesystem]&#10;command = &quot;npx&quot;&#10;args = [&quot;-y&quot;, &quot;@modelcontextprotocol/server-filesystem&quot;, &quot;.&quot;]&#10;&#10;[mcp.servers.github]&#10;command = &quot;npx&quot;&#10;args = [&quot;-y&quot;, &quot;@modelcontextprotocol/server-github&quot;]&#10;env = { GITHUB_PERSONAL_ACCESS_TOKEN = &quot;${GITHUB_TOKEN}&quot; }" aria-label="Copy MCP server config">
+                <span>~/.config/openmi/mcp.json <span class="docs-scroll-hint">scroll &rarr;</span></span>
+                <button type="button" class="copy-btn" data-copy="{&#10;  &quot;mcpServers&quot;: {&#10;    &quot;filesystem&quot;: {&#10;      &quot;command&quot;: &quot;npx&quot;,&#10;      &quot;args&quot;: [&quot;-y&quot;, &quot;@modelcontextprotocol/server-filesystem&quot;, &quot;.&quot;]&#10;    },&#10;    &quot;github&quot;: {&#10;      &quot;command&quot;: &quot;npx&quot;,&#10;      &quot;args&quot;: [&quot;-y&quot;, &quot;@modelcontextprotocol/server-github&quot;],&#10;      &quot;env&quot;: { &quot;GITHUB_PERSONAL_ACCESS_TOKEN&quot;: &quot;${GITHUB_TOKEN}&quot; }&#10;    }&#10;  }&#10;}" aria-label="Copy MCP server config">
                   <span data-copy-label>Copy</span>
                 </button>
               </div>
               <div class="docs-code-scroll-wrap">
-                <pre class="docs-pre">[mcp.servers.filesystem]
-command = "npx"
-args = ["-y", "@modelcontextprotocol/server-filesystem", "."]
-
-[mcp.servers.github]
-command = "npx"
-args = ["-y", "@modelcontextprotocol/server-github"]
-env = { GITHUB_PERSONAL_ACCESS_TOKEN = "${GITHUB_TOKEN}" }</pre>
+                <pre class="docs-pre">{
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "."]
+    },
+    "github": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}" }
+    }
+  }
+}</pre>
               </div>
             </div>
           </section>
@@ -290,37 +291,28 @@ env = { GITHUB_PERSONAL_ACCESS_TOKEN = "${GITHUB_TOKEN}" }</pre>
           <section class="docs-section" id="byok">
             <h2>6. BYOK Configuration</h2>
             <p>
-              <strong>Local CLI key (never uploaded):</strong> You never need an Openmi Cloud account to use Openmi CLI. Set a provider environment variable or configure <code>~/.openmi/config.toml</code> locally — your API keys stay on your machine and are never uploaded to Openmi's servers.
+              <strong>Cloud-managed BYOK (0&times; Openmi tokens):</strong> Sign in with <code>openmi login</code> (or sign in on <a href="/login">openmi.space/login</a>), then add your own HTTPS OpenAI-compatible API keys on <a href="/provider">https://www.openmi.space/provider</a>. Keys are encrypted with <strong>AES-256-GCM</strong> at rest and automatically synced across Web, Terminal CLI, Android, and Desktop.
             </p>
             <p>
-              <strong>Saved in Openmi account (encrypted):</strong> If you want your keys synced across Android, CLI, Desktop, and Web Repo Chat, configure them on <a href="/provider">Providers (BYOK)</a> — keys are encrypted with AES-256-GCM at rest.
+              Supported presets include <strong>Google Gemini</strong>, <strong>Groq</strong>, <strong>OpenRouter</strong>, <strong>Mistral</strong>, <strong>Cerebras</strong>, <strong>SambaNova</strong>, <strong>OpenAI</strong>, <strong>DeepSeek</strong>, and any custom HTTPS OpenAI-compatible endpoint. You can also configure a multi-provider <strong>Free API (Auto)</strong> failover chain on <a href="/provider">Providers (BYOK)</a>.
             </p>
             <div class="docs-code-block">
               <div class="docs-code-head">
-                <span>env / config.toml <span class="docs-scroll-hint">scroll &rarr;</span></span>
-                <button type="button" class="copy-btn" data-copy="# Supported environment variables (auto-detected)&#10;export OPENAI_API_KEY=&quot;sk-...&quot;&#10;export ANTHROPIC_API_KEY=&quot;sk-ant-...&quot;&#10;export GEMINI_API_KEY=&quot;AIza...&quot;&#10;export OPENROUTER_API_KEY=&quot;sk-or-...&quot;&#10;export GROQ_API_KEY=&quot;gsk_...&quot;&#10;export DEEPSEEK_API_KEY=&quot;sk-...&quot;&#10;&#10;# Or configure ~/.openmi/config.toml&#10;[provider]&#10;name = &quot;openai&quot;          # openai | anthropic | gemini | openrouter | groq | deepseek | ollama&#10;model = &quot;gpt-4.1&quot;&#10;api_key_env = &quot;OPENAI_API_KEY&quot;" aria-label="Copy BYOK configuration">
+                <span>bash <span class="docs-scroll-hint">scroll &rarr;</span></span>
+                <button type="button" class="copy-btn" data-copy="# 1. Sign in to your Openmi account&#10;openmi login&#10;&#10;# 2. Add your API key at https://www.openmi.space/provider&#10;# 3. Launch Openmi and pick your BYOK model&#10;openmi&#10;/model" aria-label="Copy BYOK setup steps">
                   <span data-copy-label>Copy</span>
                 </button>
               </div>
               <div class="docs-code-scroll-wrap">
-                <pre class="docs-pre"># Supported environment variables (auto-detected)
-export OPENAI_API_KEY="sk-..."
-export ANTHROPIC_API_KEY="sk-ant-..."
-export GEMINI_API_KEY="AIza..."
-export OPENROUTER_API_KEY="sk-or-..."
-export GROQ_API_KEY="gsk_..."
-export DEEPSEEK_API_KEY="sk-..."
+                <pre class="docs-pre"># 1. Sign in to your Openmi account
+openmi login
 
-# Or configure ~/.openmi/config.toml
-[provider]
-name = "openai"          # openai | anthropic | gemini | openrouter | groq | deepseek | ollama
-model = "gpt-4.1"
-api_key_env = "OPENAI_API_KEY"</pre>
+# 2. Add your API key at https://www.openmi.space/provider
+# 3. Launch Openmi and pick your BYOK model
+openmi
+/model</pre>
               </div>
             </div>
-            <p>
-              Want to sync encrypted keys across Android, Desktop, CLI, and Web Repo Chat? You can optionally manage cloud BYOK keys in <a href="/provider">Providers (BYOK)</a>.
-            </p>
           </section>
         </div>
       </div>

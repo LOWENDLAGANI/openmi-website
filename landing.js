@@ -6,7 +6,7 @@
   // and refreshed at runtime from /version.json.
   const OPENMI_CONFIG = {
     cliVersion: "0.3.28",
-    androidVersion: "1.5.2",
+    androidVersion: "1.5.3",
     desktopVersion: "1.3.4",
     starterTokens: "2M",
   };

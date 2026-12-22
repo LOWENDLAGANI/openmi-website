@@ -1,6 +1,6 @@
 (function () {
   const DEFAULT_VERSION = "0.3.28";
-  const DEFAULT_ANDROID_VERSION = "1.5.2";
+  const DEFAULT_ANDROID_VERSION = "1.5.3";
   const DEFAULT_DESKTOP_VERSION = "1.3.4";
   const THEME_STORAGE_KEY = "openmi_landing_theme";
 

@@ -2,7 +2,7 @@
 
 > **Openmi — Making for everyone**
 
-Public website, live browser sandbox (`/try`), device-login approval (`/verify`), user console (`/dashboard`), pricing & checkout (`/pay`, `/receipt`), status page (`/status`), changelog (`/changelog`), and admin panel for **Openmi — your AI coding agent, on your phone.**
+Public website, live browser sandbox (`/try`), device-login approval (`/verify`), user console (`/dashboard`), pricing & checkout (`/pay`, `/receipt`), status page (`/status`), changelog (`/changelog`), and admin panel for **Openmi — your AI coding agent across Android, terminal, desktop, and web.**
 
 ## Open Source & Licensing Policy
 

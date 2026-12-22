@@ -155,7 +155,7 @@
           <div class="section-kicker">Install Openmi</div>
           <h1 class="section-title" style="font-size:clamp(32px,4.5vw,48px);">Pick your platform</h1>
           <p class="section-desc" style="max-width:660px;">
-            Openmi runs on Android (<span data-openmi-android-version>v1.5.2</span>), Terminal CLI (<span data-openmi-version>v0.3.28</span>), Windows Desktop (<span data-openmi-desktop-version>v1.3.4</span>), and read-only Web Repo Chat. Android, CLI, and Desktop clients are MIT open source.
+            Openmi runs on Android (<span data-openmi-android-version>v1.5.3</span>), Terminal CLI (<span data-openmi-version>v0.3.28</span>), Windows Desktop (<span data-openmi-desktop-version>v1.3.4</span>), and read-only Web Repo Chat. Android, CLI, and Desktop clients are MIT open source.
           </p>
         </div>
 
@@ -164,7 +164,7 @@
           <article class="dl-card" id="android">
             <div class="dl-card-head">
               <h2>Android App</h2>
-              <span class="dl-badge is-available">Available &middot; <span data-openmi-android-version>v1.5.2</span></span>
+              <span class="dl-badge is-available">Available &middot; <span data-openmi-android-version>v1.5.3</span></span>
             </div>
             <p class="dl-desc">
               Native Kotlin app with an embedded Alpine or Ubuntu Linux shell. Edit local repos, run git, node, or python, and use BYOK (your own API key) or 2M starter tokens on your phone.
@@ -196,7 +196,7 @@
               <span class="dl-badge is-available">Available &middot; <span data-openmi-version>v0.3.28</span></span>
             </div>
             <p class="dl-desc">
-              Rust <code>ratatui</code> TUI and headless JSONL CI agent for macOS, Linux, Windows, and Termux (<code>aarch64</code>). Works local-first with BYOK or Openmi Cloud.
+              Rust <code>ratatui</code> TUI and headless JSONL CI agent for macOS, Linux, Windows, and Termux (<code>aarch64</code>). Works with Openmi Cloud or cloud-synced BYOK keys.
             </p>
 
             <div class="dl-tabs" role="tablist" aria-label="Terminal CLI install methods">
@@ -227,8 +227,8 @@
             </div>
             <div class="dl-panel" data-dl-panel="termux">
               <div class="cmd-box">
-                <div class="cmd-text"><span>pkg install nodejs-lts &amp;&amp; npm install -g @minetallestmc/openmi</span></div>
-                <button type="button" class="copy-btn" data-copy="pkg install nodejs-lts && npm install -g @minetallestmc/openmi"><span data-copy-label>Copy</span></button>
+                <div class="cmd-text"><span>curl -fsSL https://raw.githubusercontent.com/LOWENDLAGANI/Openmi-cli/main/install.sh | sh</span></div>
+                <button type="button" class="copy-btn" data-copy="curl -fsSL https://raw.githubusercontent.com/LOWENDLAGANI/Openmi-cli/main/install.sh | sh"><span data-copy-label>Copy</span></button>
               </div>
             </div>
             <div class="dl-panel" data-dl-panel="cargo">

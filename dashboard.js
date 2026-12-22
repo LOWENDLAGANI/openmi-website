@@ -238,7 +238,7 @@ function renderCredits(c) {
   } else if (hasPaid && quotaWallet > 0) {
     $("metric-quota-wallet").textContent = "Pay-As-You-Go";
     $("metric-token-pct").textContent = "No expiry";
-    $("metric-reset-countdown").textContent = "All models unlocked · never expires";
+    $("metric-reset-countdown").textContent = "Never-expiring balance for standard models · Pass unlocks paid models";
   } else {
     $("metric-quota-wallet").textContent = "Starter";
     $("metric-token-pct").textContent = quotaWallet > 0 ? "Active" : "Empty";
@@ -246,23 +246,23 @@ function renderCredits(c) {
   }
 
   const cost30 = Number(c.pass_30_coin_cost ?? 29);
-  $("metric-max-steps").textContent = `${wallet} ${wallet === 1 ? "Reward" : "Rewards"}`;
+  $("metric-max-steps").textContent = `${wallet} ${wallet === 1 ? "Coin" : "Coins"}`;
   $("metric-wallet-line").textContent =
     wallet >= cost30
       ? "Ready to convert into a Pro Pass below"
-      : "Earn via promo codes or convert to pass days";
+      : "Earn via promo codes or convert Wallet Coins to pass days";
 
-  // Rewards -> Pass conversion panel
+  // Wallet Coins -> Pass conversion panel
   const cost15 = Number(c.pass_15_coin_cost ?? 15);
   const walletBadge = $("convert-wallet-badge");
-  if (walletBadge) walletBadge.textContent = `${wallet} ${wallet === 1 ? "Reward" : "Rewards"}`;
+  if (walletBadge) walletBadge.textContent = `${wallet} ${wallet === 1 ? "Coin" : "Coins"}`;
 
   const updateConvertCard = (suffix, cost) => {
     const costEl = $(`convert-cost-${suffix}`);
     const barEl = $(`convert-bar-${suffix}`);
     const btnEl = $(`btn-convert-${suffix}`);
     const topupEl = $(`link-topup-${suffix}`);
-    if (costEl) costEl.textContent = `${cost} Rewards`;
+    if (costEl) costEl.textContent = `${cost} Coins`;
     const pct = cost > 0 ? Math.min(100, Math.round((wallet / cost) * 100)) : 100;
     if (barEl) barEl.style.width = `${pct}%`;
     const shortBy = Math.max(0, cost - wallet);
@@ -289,7 +289,7 @@ function renderModels() {
   const tbody = $("models-tbody");
   if (!tbody) return;
   const q = ($("model-search")?.value || "").trim().toLowerCase();
-  const isPaid = Boolean(currentCredits?.is_ultra) || Boolean(currentCredits?.is_paid) || (Boolean(currentCredits?.has_paid) && Number(currentCredits?.quota_wallet ?? 0) > 0);
+  const isPaid = Boolean(currentCredits?.is_ultra) || Boolean(currentCredits?.is_paid);
   const aiOnline = currentCredits ? currentCredits.ai_enabled !== false : true;
   const activeModel = null;
 
@@ -382,10 +382,10 @@ function renderReferrals(r) {
   const stats = r.stats || {};
 
   $("referral-code-text").textContent = currentReferralCode || "—";
-  $("referral-earned-badge").textContent = `${stats.coins_earned ?? 0} Rewards earned`;
+  $("referral-earned-badge").textContent = `${stats.coins_earned ?? 0} Coins earned`;
   $("referral-rule-desc").textContent = r.referral_enabled === false
     ? "The referral program is currently paused."
-    : `Share your link or code. You earn +${inviterCoins} Rewards and your friend earns +${inviteeCoins} Rewards once they upgrade to a Paid pass for the first time.`;
+    : `Share your link or code. You earn +${inviterCoins} Coins and your friend earns +${inviteeCoins} Coins once they upgrade to a Paid pass for the first time.`;
   $("ref-stat-total").textContent = String(stats.total_invited ?? 0);
   $("ref-stat-pending").textContent = String(stats.pending_count ?? 0);
   $("ref-stat-rewarded").textContent = String(stats.rewarded_count ?? 0);
@@ -396,9 +396,9 @@ function renderReferrals(r) {
     applyForm.classList.add("hidden");
     statusEl.classList.remove("hidden");
     if (r.referred_by.status === "rewarded") {
-      statusEl.textContent = `Referred via ${r.referred_by.code} · +${r.referred_by.invitee_coins_granted} Rewards welcome bonus granted!`;
+      statusEl.textContent = `Referred via ${r.referred_by.code} · +${r.referred_by.invitee_coins_granted} Coins welcome bonus granted!`;
     } else {
-      statusEl.textContent = `Referred via ${r.referred_by.code} · Pending: upgrade to a Paid pass once to unlock +${inviteeCoins} Rewards for you and +${inviterCoins} Rewards for your inviter.`;
+      statusEl.textContent = `Referred via ${r.referred_by.code} · Pending: upgrade to a Paid pass once to unlock +${inviteeCoins} Coins for you and +${inviterCoins} Coins for your inviter.`;
     }
   } else if (r.referral_enabled !== false && !currentCredits?.is_paid) {
     statusEl.classList.add("hidden");
@@ -690,7 +690,7 @@ document.querySelectorAll("[data-convert-plan]").forEach((btn) => {
     if (statusEl) {
       statusEl.style.display = "block";
       statusEl.style.color = "var(--ink-secondary)";
-      statusEl.textContent = "Converting Rewards into your pass…";
+      statusEl.textContent = "Converting Wallet Coins into your pass…";
     }
     try {
       const resp = await fetch(CREDITS_ENDPOINT, {
@@ -708,13 +708,13 @@ document.querySelectorAll("[data-convert-plan]").forEach((btn) => {
       }
       if (statusEl) {
         statusEl.style.color = "var(--ok)";
-        statusEl.textContent = `Success! Converted ${data.coins_spent} Rewards into +${data.days_added} pass days.`;
+        statusEl.textContent = `Success! Converted ${data.coins_spent} Coins into +${data.days_added} pass days.`;
       }
       await loadDashboard();
     } catch (err) {
       if (statusEl) {
         statusEl.style.color = "var(--danger)";
-        statusEl.textContent = err.message || "Could not convert Rewards.";
+        statusEl.textContent = err.message || "Could not convert Wallet Coins.";
       }
     } finally {
       btn.textContent = origText;
@@ -762,7 +762,7 @@ $("redeem-form")?.addEventListener("submit", async (e) => {
       throw new Error(data.message || data.error || `HTTP ${resp.status}`);
     }
     const parts = [];
-    if (data.coins_granted > 0) parts.push(`+${data.coins_granted} Rewards`);
+    if (data.coins_granted > 0) parts.push(`+${data.coins_granted} Coins`);
     if (data.bonus_pass_days > 0) parts.push(`+${data.bonus_pass_days}d Paid Pass`);
     statusEl.style.color = "var(--ok)";
     statusEl.textContent = `Redeemed ${data.code}: ${parts.join(" & ")} added to your account!`;

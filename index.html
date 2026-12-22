@@ -298,7 +298,7 @@
           <a href="/features/byok" class="feature-item">
             <span class="feature-tag">Zero markup</span>
             <h3 class="feature-title">BYOK (your own API key)</h3>
-            <p class="feature-desc">Connect Gemini, Groq, OpenRouter, OpenAI, Anthropic, or local Ollama with zero Openmi token fee&mdash;locally or synced encrypted.</p>
+            <p class="feature-desc">Connect Gemini, Groq, OpenRouter, Mistral, Cerebras, SambaNova, OpenAI, or DeepSeek with zero Openmi token fee&mdash;encrypted and synced across every client.</p>
             <span class="text-link">See BYOK guide &rarr;</span>
           </a>
 
@@ -445,6 +445,22 @@
             </div>
           </article>
 
+          <article class="price-col">
+            <div class="price-tier-row">
+              <h3 class="price-tier">15-Day Pass</h3>
+              <span class="price-subtag">25M tokens</span>
+            </div>
+            <div class="price-amount">RM 14.99 <span>/ 15 days</span></div>
+            <ul class="price-list">
+              <li>25M tokens for 15 days (stacks with balance)</li>
+              <li>All Paid frontier models unlocked</li>
+              <li>One-time payment, no auto-renewal</li>
+            </ul>
+            <div class="price-foot">
+              <a href="/pay?plan=pass-15" class="btn btn-secondary btn-sm">Get 15-Day Pass</a>
+            </div>
+          </article>
+
           <article class="price-col is-featured">
             <div class="price-tier-row">
               <h3 class="price-tier">Pro Pass</h3>
@@ -453,11 +469,43 @@
             <div class="price-amount">RM 29 <span>/ 30 days &middot; &approx; &dollar;7 USD</span></div>
             <ul class="price-list">
               <li>50M tokens for 30 days (dedicated capacity, stacks with balance)</li>
-              <li>All frontier models (Claude, GPT, Gemini, DeepSeek)</li>
+              <li>All Paid frontier models (Claude, GPT, Gemini, DeepSeek)</li>
               <li>Pay once, no auto-renewal &middot; spends before starter wallet</li>
             </ul>
             <div class="price-foot">
-              <a href="/pay" class="btn btn-primary btn-sm">Get Pro Pass</a>
+              <a href="/pay?plan=pass-30" class="btn btn-primary btn-sm">Get Pro Pass</a>
+            </div>
+          </article>
+
+          <article class="price-col">
+            <div class="price-tier-row">
+              <h3 class="price-tier">Ultra Pass</h3>
+              <span class="price-subtag">200M tokens</span>
+            </div>
+            <div class="price-amount">RM 89 <span>/ 30 days</span></div>
+            <ul class="price-list">
+              <li>200M tokens for 30 days (highest capacity, stacks with balance)</li>
+              <li>All Paid &amp; Ultra frontier models unlocked</li>
+              <li>One-time payment, no auto-renewal</li>
+            </ul>
+            <div class="price-foot">
+              <a href="/pay?plan=ultra-30" class="btn btn-secondary btn-sm">Get Ultra Pass</a>
+            </div>
+          </article>
+
+          <article class="price-col">
+            <div class="price-tier-row">
+              <h3 class="price-tier">Quota Top-Up</h3>
+              <span class="price-subtag">Never expires</span>
+            </div>
+            <div class="price-amount">RM 1 <span>= 250K tokens</span></div>
+            <ul class="price-list">
+              <li>250,000 never-expiring pay-as-you-go tokens per RM 1</li>
+              <li>Use on standard/free models anytime or stack with a pass</li>
+              <li>No subscription or expiry date</li>
+            </ul>
+            <div class="price-foot">
+              <a href="/pay?plan=wallet-topup" class="btn btn-secondary btn-sm">Top Up Quota</a>
             </div>
           </article>
 
@@ -468,8 +516,8 @@
             <div class="price-amount">RM 0 <span>(&dollar;0)</span></div>
             <ul class="price-list">
               <li>Zero Openmi token fee</li>
-              <li>Gemini, Groq, OpenRouter, Ollama, OpenAI, Anthropic</li>
-              <li>Local-only CLI keys or encrypted sync across Android &amp; Desktop</li>
+              <li>Gemini, Groq, OpenRouter, Mistral, Cerebras, SambaNova, OpenAI, DeepSeek</li>
+              <li>AES-256-GCM encrypted &amp; synced across Android, CLI, Desktop &amp; Web</li>
             </ul>
             <div class="price-foot">
               <a href="/provider" class="btn btn-secondary btn-sm">Configure keys</a>
@@ -489,8 +537,8 @@
 
         <div class="faq-list">
           <details class="faq-item">
-            <summary class="faq-q">Does Pro Pass auto-renew or charge my card monthly?</summary>
-            <p class="faq-a">No. Pro Pass is a one-time payment (RM 29 / 30 days, &approx; &dollar;7 USD) via SociaBuzz with zero recurring billing or auto-renewal. Unused tokens from your 2M starter balance remain untouched while your pass is active because Pro Pass spends first.</p>
+            <summary class="faq-q">Do Openmi Passes auto-renew or charge my card monthly?</summary>
+            <p class="faq-a">No. All passes &mdash; 15-Day Pass (RM 14.99 / 25M tokens), Pro Pass (RM 29 / 30 days / 50M tokens), and Ultra Pass (RM 89 / 30 days / 200M tokens) &mdash; are one-time payments via SociaBuzz with zero recurring billing or auto-renewal. Unused tokens from your 2M starter balance remain untouched while your pass is active because pass tokens spend first.</p>
           </details>
 
           <details class="faq-item">
@@ -499,8 +547,8 @@
           </details>
 
           <details class="faq-item">
-            <summary class="faq-q">Can I use Openmi offline or without creating an account?</summary>
-            <p class="faq-a">Yes. In the Terminal CLI, set any provider key (or point to local Ollama) and run <code>openmi</code> with no account&mdash;your keys stay on your machine. Web Repo Chat also works on public GitHub repos with no signup.</p>
+            <summary class="faq-q">Can I try Openmi without creating an account, or use my own API key?</summary>
+            <p class="faq-a">Web Repo Chat works on any public GitHub repository with no signup. For Terminal CLI, Android, and Desktop, sign in with <code>openmi login</code> (free, no card required) to get 2M starter tokens or configure cloud-synced BYOK keys on <a href="/provider" class="inline-link">Providers (BYOK)</a> at 0&times; Openmi token cost.</p>
           </details>
 
           <details class="faq-item">
@@ -509,7 +557,7 @@
           </details>
 
           <details class="faq-item">
-            <summary class="faq-q">What is the refund policy for Pro Pass?</summary>
+            <summary class="faq-q">What is the refund policy for Passes and Quota Top-Ups?</summary>
             <p class="faq-a">Because digital token quotas are allocated immediately upon activation, completed SociaBuzz payments are non-refundable. We provide 2M free starter tokens so you can test Openmi thoroughly before upgrading. See the full <a href="/refund-policy" class="inline-link">Refund Policy</a>.</p>
           </details>
         </div>
@@ -535,7 +583,7 @@
           <article class="trust-col">
             <h3 class="trust-title">AES-256-GCM key encryption</h3>
             <p class="trust-desc">
-              Local CLI keys never leave your device. If you opt in to cloud-synced BYOK keys on <a href="/provider" class="inline-link">Providers</a>, they are encrypted with AES-256-GCM at rest.
+              BYOK API keys configured on <a href="/provider" class="inline-link">Providers</a> are encrypted with AES-256-GCM at rest and synced securely across Web, Terminal CLI, Android, and Desktop.
             </p>
           </article>
 

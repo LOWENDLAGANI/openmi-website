@@ -18,11 +18,27 @@ const DEFAULT_PAYMENT_LINK = "https://sociabuzz.com/minetallestmc/tribe";
 
 const DEFAULT_PLANS = [
   {
+    id: "pass-15",
+    name: "15-Day Pass",
+    price_myr: 14.99,
+    days: 15,
+    bundle_units: 25_000_000,
+    upfront_credit: 0,
+  },
+  {
     id: "pass-30",
-    name: "Pro",
+    name: "Pro Pass",
     price_myr: 29,
     days: 30,
     bundle_units: 50_000_000,
+    upfront_credit: 0,
+  },
+  {
+    id: "ultra-30",
+    name: "Ultra Pass",
+    price_myr: 89,
+    days: 30,
+    bundle_units: 200_000_000,
     upfront_credit: 0,
   },
 ];
@@ -91,38 +107,50 @@ function renderFeatureList(items) {
     .join("")}</ul>`;
 }
 
+function formatBundleLabel(units) {
+  const n = Number(units) || 0;
+  if (n >= 1_000_000) {
+    return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  }
+  if (n >= 1_000) {
+    return `${Math.round(n / 1_000)}K`;
+  }
+  return String(Math.round(n));
+}
+
 function renderPlans(plans, paymentLink, paused) {
   const source = Array.isArray(plans) && plans.length > 0 ? plans : DEFAULT_PLANS;
-  // Ensure pass-30 (Pro) is always available even if backend hasn't migrated yet
   const byId = new Map(DEFAULT_PLANS.map((p) => [p.id, { ...p }]));
   source.forEach((p) => {
-    if (p && p.id === "pass-30") byId.set(p.id, { ...(byId.get(p.id) || {}), ...p });
+    if (p && p.id) byId.set(p.id, { ...(byId.get(p.id) || {}), ...p });
   });
 
-  const pass30 = byId.get("pass-30");
-  const ordered = [pass30].filter(Boolean);
+  const preferredOrder = ["pass-15", "pass-30", "ultra-30"];
+  const ordered = [];
+  for (const id of preferredOrder) {
+    if (byId.has(id)) ordered.push(byId.get(id));
+  }
+  for (const [id, p] of byId.entries()) {
+    if (!preferredOrder.includes(id)) ordered.push(p);
+  }
 
   loadedPlans = ordered;
   lastPaymentLink = paymentLink;
   lastPaused = paused;
 
-  const activePass = pass30;
   const currState = getCurrencyState();
-  const passPrice = formatFromMyr(activePass.price_myr, currState.currency);
   const freePriceRaw = formatFromMyr(0, currState.currency).text;
   const freePriceText = freePriceRaw.replace(/([.,]00)(?=\s|$)/, "");
+  const topupUnitPrice = formatFromMyr(1, currState.currency).text;
 
   const switchSlot = $("billing-switch-slot");
   if (switchSlot) {
-    switchSlot.innerHTML = `<p class="billing-switch-caption">Simple pricing: Starter free, Pro Pass at ${escapeHtml(passPrice.text)} / 30 days (no auto-renewal), or BYOK at zero Openmi fee.</p>`;
+    switchSlot.innerHTML = `<p class="billing-switch-caption">One-time passes (no auto-renewal), never-expiring Quota Top-Ups, or BYOK at zero Openmi fee.</p>`;
   }
 
   const safePaymentLink = /^https?:\/\//i.test(String(paymentLink || "").trim())
     ? String(paymentLink).trim()
     : "#";
-  const passCta = paused
-    ? `<button type="button" class="btn btn-secondary plan-cta" disabled>Checkout Temporarily Paused</button>`
-    : `<a href="${escapeHtml(safePaymentLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-featured plan-cta" data-select-plan="${escapeHtml(activePass.id)}">Get Pro Pass &mdash; ${escapeHtml(passPrice.text)}</a>`;
 
   const starterLabel = window.OPENMI_CONFIG?.STARTER_TOKENS_LABEL || "2M";
   const freeCard = `
@@ -145,24 +173,76 @@ function renderPlans(plans, paymentLink, paused) {
     </article>
   `;
 
-  const passCard = `
-    <article class="plan-card is-popular">
+  const passCards = ordered
+    .map((plan) => {
+      const price = formatFromMyr(plan.price_myr, currState.currency);
+      const bundleM = formatBundleLabel(plan.bundle_units);
+      const isPopular = plan.id === "pass-30";
+      const isUltra = plan.id === "ultra-30";
+      const title =
+        plan.id === "pass-15"
+          ? "15-Day Pass"
+          : plan.id === "pass-30"
+            ? "Pro Pass"
+            : plan.id === "ultra-30"
+              ? "Ultra Pass"
+              : plan.name || plan.id;
+      const kicker = isPopular
+        ? `<span class="plan-kicker">Recommended</span>`
+        : isUltra
+          ? `<span class="plan-kicker">Max Capacity</span>`
+          : "";
+      const ctaClass = isPopular ? "btn btn-featured plan-cta" : "btn btn-secondary plan-cta";
+      const cta = paused
+        ? `<button type="button" class="btn btn-secondary plan-cta" disabled>Checkout Temporarily Paused</button>`
+        : `<a href="${escapeHtml(safePaymentLink)}" target="_blank" rel="noopener noreferrer" class="${ctaClass}" data-select-plan="${escapeHtml(plan.id)}">Get ${escapeHtml(title)} &mdash; ${escapeHtml(price.text)}</a>`;
+      const modelLine = isUltra
+        ? "All Paid &amp; Ultra frontier models unlocked"
+        : "All Paid frontier models (Claude, GPT, Gemini, DeepSeek)";
+      return `
+        <article class="plan-card${isPopular ? " is-popular" : ""}">
+          <div class="plan-head">
+            <h2 class="plan-title">${escapeHtml(title)}</h2>
+            ${kicker}
+          </div>
+          <div class="plan-price-block">
+            <div class="plan-price-row">
+              <span class="plan-price">${escapeHtml(price.text)}</span>
+              <span class="plan-period">/ ${escapeHtml(String(plan.days || 30))} days</span>
+            </div>
+          </div>
+          ${cta}
+          ${renderFeatureList([
+            `${escapeHtml(bundleM)} tokens for ${escapeHtml(String(plan.days || 30))} days (stacks with balance)`,
+            modelLine,
+            "Pay once, no auto-renewal &middot; spends before starter wallet",
+            "Works on Android, Terminal CLI, Desktop &amp; Web Repo Chat",
+          ])}
+        </article>
+      `;
+    })
+    .join("");
+
+  const topupCta = paused
+    ? `<button type="button" class="btn btn-secondary plan-cta" disabled>Checkout Temporarily Paused</button>`
+    : `<a href="${escapeHtml(safePaymentLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary plan-cta" data-select-plan="wallet-topup">Top Up Quota</a>`;
+
+  const topupCard = `
+    <article class="plan-card">
       <div class="plan-head">
-        <h2 class="plan-title">Pro Pass</h2>
-        <span class="plan-kicker">Recommended</span>
+        <h2 class="plan-title">Quota Top-Up</h2>
       </div>
       <div class="plan-price-block">
         <div class="plan-price-row">
-          <span class="plan-price">${escapeHtml(passPrice.text)}</span>
-          <span class="plan-period">/ 30 days</span>
+          <span class="plan-price">${escapeHtml(topupUnitPrice)}</span>
+          <span class="plan-period">/ 250K tokens</span>
         </div>
       </div>
-      ${passCta}
+      ${topupCta}
       ${renderFeatureList([
-        "50M tokens for 30 days (dedicated capacity, stacks with balance)",
-        "All frontier models (Claude, GPT, Gemini, DeepSeek)",
-        "Pay once, no auto-renewal &middot; spends before starter wallet",
-        "Works on Android, Terminal CLI, Desktop &amp; Web Repo Chat",
+        "250,000 never-expiring pay-as-you-go tokens per RM 1",
+        "Use on standard/free models anytime or stack with an active pass",
+        "No subscription or expiry date",
       ])}
     </article>
   `;
@@ -181,20 +261,21 @@ function renderPlans(plans, paymentLink, paused) {
       <a href="/provider" class="btn btn-secondary plan-cta">Configure keys</a>
       ${renderFeatureList([
         "Zero Openmi token fee",
-        "Gemini, Groq, OpenRouter, Ollama, OpenAI, Anthropic",
-        "Local-only CLI keys or encrypted sync across Android &amp; Desktop",
+        "Gemini, Groq, OpenRouter, Mistral, Cerebras, SambaNova, OpenAI, DeepSeek",
+        "AES-256-GCM encrypted &amp; synced across Android, CLI, Desktop &amp; Web",
       ])}
     </article>
   `;
 
   const grid = $("plans-grid");
   if (grid) {
-    grid.innerHTML = freeCard + passCard + byokCard;
+    grid.innerHTML = freeCard + passCards + topupCard + byokCard;
 
     grid.querySelectorAll("[data-select-plan]").forEach((el) => {
       el.addEventListener("click", (e) => {
         e.preventDefault();
         const planId = el.getAttribute("data-select-plan") || "pass-30";
+        selectedPassId = planId;
         if (window.openmiTrack) {
           window.openmiTrack("checkout_click", { plan: planId, currency: currState.currency });
         }
@@ -203,9 +284,10 @@ function renderPlans(plans, paymentLink, paused) {
           window.location.href = `/login?next=${encodeURIComponent(next)}`;
           return;
         }
+        const selectedPlan = ordered.find((p) => p.id === planId);
         // If backend provides a direct Stripe/Paddle Checkout URL, redirect in one step
-        if (activePass.checkout_url && /^https?:\/\//i.test(activePass.checkout_url)) {
-          window.location.href = activePass.checkout_url;
+        if (selectedPlan?.checkout_url && /^https?:\/\//i.test(selectedPlan.checkout_url)) {
+          window.location.href = selectedPlan.checkout_url;
           return;
         }
         const select = $("plan-select");
@@ -231,8 +313,8 @@ function renderPlans(plans, paymentLink, paused) {
         .map((p) => {
           const info = formatFromMyr(p.price_myr, currState.currency);
           const priceLabel = info.text;
-          const bundleM = ((Number(p.bundle_units) || 0) / 1_000_000).toFixed(1).replace(/\.0$/, "");
-          return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${escapeHtml(priceLabel)} · ${bundleM}M tokens)</option>`;
+          const bundleM = formatBundleLabel(p.bundle_units);
+          return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${escapeHtml(priceLabel)} · ${bundleM} tokens)</option>`;
         })
         .join("") +
       `<option value="wallet-topup">Quota Top-Up (RM 1 = 250,000 never-expiring tokens)</option>`;
@@ -315,7 +397,7 @@ async function fetchPaymentIntentCode(planId) {
   if (!box || !codeEl) return;
 
   const isMyr = (getCurrencyState()?.currency || "MYR").toUpperCase() === "MYR";
-  const supportedIntentPlans = new Set(["pass-30", "wallet-topup"]);
+  const supportedIntentPlans = new Set(["pass-15", "pass-30", "ultra-30", "wallet-topup"]);
 
   if (!isMyr) {
     requiresIntentCode = false;
@@ -574,7 +656,7 @@ function renderRequests(requests) {
         amountLabel = `MYR ${rawMyr.toFixed(2)}`;
       }
       const rewardText = r.credit_granted
-        ? ` · +${r.credit_granted} ${Number(r.credit_granted) === 1 ? "Reward" : "Rewards"}`
+        ? ` · +${r.credit_granted} ${Number(r.credit_granted) === 1 ? "Coin" : "Coins"}`
         : "";
       return `
         <div class="req-row">
@@ -618,7 +700,7 @@ async function loadPayments() {
     const starterQuota = Number(c.free_starter_quota ?? window.OPENMI_CONFIG?.STARTER_TOKENS ?? 2_000_000);
     const tierEl = $("stat-tier");
     if (tierEl) {
-      tierEl.textContent = (isUltra || isPaid) ? "PRO" : (hasPaid && quotaWallet > 0) ? "QUOTA" : "STARTER";
+      tierEl.textContent = isUltra ? "ULTRA" : isPaid ? "PRO" : (hasPaid && quotaWallet > 0) ? "QUOTA" : "STARTER";
       tierEl.className = `tier-badge ${isUltra || isPaid || (hasPaid && quotaWallet > 0) ? "is-paid" : "is-free"}`;
     }
 
@@ -653,9 +735,9 @@ async function loadPayments() {
     if ($("stat-daily-pct")) {
       $("stat-daily-pct").textContent = `(${pct}% left)`;
     }
-    const rewards = Number(c.wallet_credit ?? 0);
+    const coins = Number(c.wallet_credit ?? 0);
     if ($("stat-wallet")) {
-      $("stat-wallet").textContent = `${rewards} ${rewards === 1 ? "Reward" : "Rewards"}`;
+      $("stat-wallet").textContent = `${coins} ${coins === 1 ? "Coin" : "Coins"}`;
     }
 
     const paused = Boolean(data.topup_paused);
@@ -842,15 +924,29 @@ async function hydrateModelWeightsTable() {
   try {
     const resp = await fetch(`${SUPABASE_URL}/functions/v1/models`);
     if (!resp.ok) return;
-    const list = await resp.json();
+    const payload = await resp.json();
+    const list = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.models)
+        ? payload.models
+        : Array.isArray(payload?.data)
+          ? payload.data
+          : null;
     if (!Array.isArray(list) || list.length === 0) return;
     tbody.innerHTML = list
       .map((m) => {
         const name = m.display_name || m.label || m.id;
-        const mult = Number(m.token_multiplier ?? 1);
+        const isFreeUnlimited = m.free_unlimited === true;
+        const mult = isFreeUnlimited ? 0 : Number(m.token_multiplier ?? 1);
         const ctxNum = Number(m.context_window) || 128000;
         const ctxLabel = ctxNum >= 1000 ? `${Math.round(ctxNum / 1000)}k` : String(ctxNum);
-        const tierLabel = (m.ultra_only || m.paid_only) ? "Pro" : "Starter / Pro";
+        const tierLabel = m.ultra_only
+          ? "Ultra"
+          : m.paid_only
+            ? "Pro"
+            : isFreeUnlimited || mult === 0
+              ? "Free / Starter"
+              : "Starter / Pro";
         return `
           <tr>
             <td><strong>${escapeHtml(name)}</strong> <span class="muted mono">${escapeHtml(m.id)}</span></td>

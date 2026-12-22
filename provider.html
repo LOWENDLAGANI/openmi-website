@@ -372,7 +372,7 @@
       <div class="page-header">
         <div>
           <h1>Providers (BYOK)</h1>
-          <p class="page-desc">Connect your own OpenAI-compatible API keys and custom models across Terminal, Android, and Web — 0 Openmi quota used.</p>
+          <p class="page-desc">Connect your own OpenAI-compatible API keys and custom models across Android, Terminal CLI, Desktop, and Web — 0 Openmi quota used.</p>
         </div>
         <div class="header-actions">
           <button type="button" class="btn btn-secondary" id="btn-refresh">Refresh</button>
@@ -384,13 +384,10 @@
       <section class="card" style="background:var(--surface);border:1px solid var(--border-strong);border-radius:14px;padding:18px 20px;">
         <h2 style="margin:0 0 6px;font-size:16px;color:var(--ink);">Supported BYOK Providers</h2>
         <p style="margin:0 0 12px;font-size:13.5px;color:var(--ink-secondary);line-height:1.55;">
-          Openmi supports <strong>OpenAI</strong>, <strong>Anthropic</strong>, <strong>Google Gemini</strong>, <strong>OpenRouter</strong>, <strong>Groq</strong>, <strong>DeepSeek</strong>, and <strong>Ollama / custom OpenAI-compatible</strong> endpoints.
-        </p>
-        <p style="margin:0 0 8px;font-size:13px;color:var(--ink-secondary);background:var(--surface-subtle);border:1px solid var(--border-strong);border-radius:10px;padding:10px 12px;">
-          <strong style="color:var(--ink);">Local CLI key (never uploaded):</strong> You do not need to upload API keys to Openmi's cloud. Set <code>OPENAI_API_KEY</code>, <code>ANTHROPIC_API_KEY</code>, <code>GEMINI_API_KEY</code>, or configure <code>~/.openmi/config.toml</code> locally. <a href="/docs#byok" style="color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:2px;">Read local BYOK docs &rarr;</a>
+          Openmi supports <strong>Google Gemini</strong>, <strong>Groq</strong>, <strong>OpenRouter</strong>, <strong>Mistral</strong>, <strong>Cerebras</strong>, <strong>SambaNova</strong>, <strong>OpenAI</strong>, <strong>DeepSeek</strong>, and <strong>custom HTTPS OpenAI-compatible</strong> endpoints.
         </p>
         <p style="margin:0;font-size:13px;color:var(--ink-secondary);background:var(--surface-subtle);border:1px solid var(--border-strong);border-radius:10px;padding:10px 12px;">
-          <strong style="color:var(--ink);">Saved in Openmi account (encrypted):</strong> Keys added below are stored encrypted with AES-256-GCM in your Openmi account so they sync across Web, Android, and CLI.
+          <strong style="color:var(--ink);">Cloud-synced &amp; encrypted (0&times; Openmi tokens):</strong> Keys added below are encrypted with AES-256-GCM at rest in your Openmi account and synced across Web, Terminal CLI (via <code>openmi login</code>), Android, and Desktop. <a href="/docs#byok" style="color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:2px;">Read BYOK docs &rarr;</a>
         </p>
       </section>
 

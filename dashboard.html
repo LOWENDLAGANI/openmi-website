@@ -167,11 +167,11 @@
 
           <article class="metric-card">
             <div class="metric-head">
-              <span class="metric-label">Rewards</span>
+              <span class="metric-label">Wallet Coins</span>
               <a href="/pay" class="link-btn">Manage Passes</a>
             </div>
             <div class="metric-value mono" id="metric-max-steps">—</div>
-            <div class="metric-sub" id="metric-wallet-line">Convert rewards into pass days below</div>
+            <div class="metric-sub" id="metric-wallet-line">Convert Wallet Coins into pass days below</div>
           </article>
         </div>
 
@@ -202,7 +202,7 @@
             <div class="pass-strip-title">
               <span>Redeem Promo Code</span>
             </div>
-            <div class="pass-strip-sub" id="redeem-status-msg">Have a promo or giveaway code? Enter it to claim Rewards.</div>
+            <div class="pass-strip-sub" id="redeem-status-msg">Have a promo or giveaway code? Enter it to claim Wallet Coins.</div>
           </div>
           <div class="redeem-controls" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <input type="text" id="redeem-code-input" class="search-input mono" style="min-width:190px;text-transform:uppercase;" maxlength="64" placeholder="OPENMI-XXXX-XXXX" aria-label="Promo code" />
@@ -211,19 +211,19 @@
           <div id="turnstile-redeem" style="width:100%;margin-top:8px;"></div>
         </form>
 
-        <!-- Convert Rewards to Pass -->
+        <!-- Convert Wallet Coins to Pass -->
         <section class="panel" id="coin-convert-panel" aria-labelledby="coin-convert-heading">
           <div class="panel-head">
             <div>
-              <h2 id="coin-convert-heading">Convert Rewards to Pass</h2>
+              <h2 id="coin-convert-heading">Convert Wallet Coins to Pass</h2>
             </div>
-            <span class="badge badge-paid" id="convert-wallet-badge">0 Rewards</span>
+            <span class="badge badge-paid" id="convert-wallet-badge">0 Coins</span>
           </div>
           <div style="padding:16px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;">
             <div style="border:1px solid var(--border-strong);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:8px;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                 <strong>30-Day Pro Pass</strong>
-                <span class="badge badge-free mono" id="convert-cost-30">29 Rewards</span>
+                <span class="badge badge-free mono" id="convert-cost-30">29 Coins</span>
               </div>
               <div class="progress-track"><div class="progress-fill" id="convert-bar-30" style="width:0%"></div></div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">

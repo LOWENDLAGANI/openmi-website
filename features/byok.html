@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta name="theme-color" content="#f8f6f1" />
-  <meta name="description" content="Connect your own OpenAI-compatible API keys to Openmi. Use OpenRouter, DeepSeek, Groq, Anthropic gateways, or local Ollama/LM Studio models with zero vendor lock-in." />
-  <title>BYOK Coding Agent — Bring Your Own API Key &amp; Local LLMs | Openmi</title>
+  <meta name="description" content="Connect your own OpenAI-compatible API keys to Openmi via Providers (BYOK). Use OpenRouter, DeepSeek, Groq, Gemini, Mistral, Cerebras, SambaNova, or OpenAI with 0x Openmi token cost." />
+  <title>BYOK Coding Agent — Bring Your Own API Key | Openmi</title>
   <link rel="canonical" href="https://www.openmi.space/features/byok" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Openmi" />
   <meta property="og:title" content="BYOK Coding Agent — Bring Your Own API Key | Openmi" />
-  <meta property="og:description" content="Plug in OpenRouter, DeepSeek, Groq, OpenAI, or local Ollama models in Openmi with zero vendor lock-in." />
+  <meta property="og:description" content="Plug in OpenRouter, DeepSeek, Groq, Gemini, or OpenAI keys in Openmi with AES-256-GCM encryption and 0x Openmi token fee." />
   <meta property="og:url" content="https://www.openmi.space/features/byok" />
   <meta property="og:image" content="https://www.openmi.space/og-image.jpg" />
   <meta property="og:image:width" content="1200" />
@@ -19,7 +19,7 @@
   <meta property="og:image:alt" content="Openmi — BYOK coding agent for any OpenAI-compatible provider" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="BYOK Coding Agent — Bring Your Own API Key | Openmi" />
-  <meta name="twitter:description" content="Plug in OpenRouter, DeepSeek, Groq, OpenAI, or local Ollama models in Openmi with zero vendor lock-in." />
+  <meta name="twitter:description" content="Plug in OpenRouter, DeepSeek, Groq, Gemini, or OpenAI keys in Openmi with AES-256-GCM encryption and 0x Openmi token fee." />
   <meta name="twitter:image" content="https://www.openmi.space/og-image.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -31,9 +31,9 @@
     "@graph": [
       {
         "@type": "WebPage",
-        "name": "BYOK Coding Agent — Bring Your Own API Key & Local LLMs | Openmi",
+        "name": "BYOK Coding Agent — Bring Your Own API Key | Openmi",
         "url": "https://www.openmi.space/features/byok",
-        "description": "Connect your own OpenAI-compatible API keys or local Ollama models to Openmi."
+        "description": "Connect your own OpenAI-compatible API keys to Openmi via cloud-synced encrypted BYOK."
       },
       {
         "@type": "BreadcrumbList",
@@ -47,10 +47,10 @@
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "Can I use OpenRouter, DeepSeek, or local Ollama models with Openmi?",
+            "name": "Can I use OpenRouter, DeepSeek, Gemini, or Groq keys with Openmi?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. Openmi supports any OpenAI-compatible chat completions endpoint via Providers (BYOK), including OpenRouter, DeepSeek, Groq, Together, OpenAI, and local servers like Ollama or vLLM."
+              "text": "Yes. Openmi supports any HTTPS OpenAI-compatible chat completions endpoint via Providers (BYOK), including OpenRouter, DeepSeek, Groq, Google Gemini, Mistral, Cerebras, SambaNova, and OpenAI."
             }
           },
           {
@@ -58,7 +58,7 @@
             "name": "Do I need a paid Openmi pass to use BYOK?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "You can start with Openmi's one-time 2M free starter token grant or configure your own API provider directly from the Openmi Providers page."
+              "text": "No. Sign in with your Openmi account (openmi login) and add your API key on openmi.space/provider. BYOK requests use 0 Openmi tokens and sync encrypted with AES-256-GCM across Web, CLI, Android, and Desktop."
             }
           }
         ]
@@ -77,8 +77,8 @@
         <div class="hero-eyebrow"><a href="/" style="color:inherit;text-decoration:none;">Openmi</a> &middot; BYOK Providers</div>
         <h1 class="hero-title">Bring your own API key, or use managed quota.</h1>
         <p class="hero-subtitle">
-          Start with Openmi's one-time <span data-openmi-starter-tokens>2M</span> free starter tokens, or connect any OpenAI-compatible API like OpenRouter, DeepSeek, Groq, OpenAI, or local Ollama.
-          Free API tiers from Gemini, Groq and OpenRouter can change. You own your key, so you can switch at any time.
+          Start with Openmi's one-time <span data-openmi-starter-tokens>2M</span> free starter tokens, or connect any HTTPS OpenAI-compatible API like OpenRouter, DeepSeek, Groq, Gemini, or OpenAI via <a href="/provider" style="text-decoration:underline;">Providers (BYOK)</a>.
+          Keys are encrypted with AES-256-GCM at rest, use 0&times; Openmi tokens, and sync across Web, CLI, Android, and Desktop.
         </p>
         <div class="hero-actions">
           <a href="/provider" class="btn btn-hero">Configure BYOK Providers</a>
@@ -91,7 +91,7 @@
       <div class="container">
         <div class="section-head">
           <div class="section-kicker">Zero Lock-In</div>
-          <h2 class="section-title">Switch providers from one config.</h2>
+          <h2 class="section-title">Switch providers from one console.</h2>
         </div>
 
         <div class="features-grid">
@@ -99,15 +99,15 @@
             <span class="feature-tag is-lime">OpenAI-Compatible</span>
             <h3>Works with every major gateway</h3>
             <p>
-              Point Openmi at OpenRouter, DeepSeek, Groq, Together, Fireworks, or your company's internal LLM proxy by setting a base URL, model ID, and API key.
+              Point Openmi at OpenRouter, Google Gemini, Groq, DeepSeek, Mistral, Cerebras, SambaNova, OpenAI, or any HTTPS OpenAI-compatible endpoint by setting a base URL, model ID, and API key.
             </p>
           </article>
 
           <article class="feature-card">
-            <span class="feature-tag is-pink">Local Models</span>
-            <h3>Run offline with Ollama or vLLM</h3>
+            <span class="feature-tag is-pink">Encrypted Sync</span>
+            <h3>AES-256-GCM across every device</h3>
             <p>
-              Point Openmi to <code>http://localhost:11434/v1</code> to keep private code and prompts on your machine, even offline.
+              Sign in with <code>openmi login</code> and add your keys once on <code>openmi.space/provider</code>. Keys are encrypted at rest and immediately available via <code>/model</code> on CLI, Android, Desktop, and Web at 0&times; Openmi token cost.
             </p>
           </article>
 
@@ -115,7 +115,7 @@
             <span class="feature-tag">Managed Option</span>
             <h3><span data-openmi-starter-tokens>2M</span> free starter tokens out of the box</h3>
             <p>
-              Sign in with <code>openmi login</code> to use your one-time <span data-openmi-starter-tokens>2M</span> free starter token grant without managing API keys, or upgrade to Pro on <a href="/pay" style="text-decoration:underline;">Pricing</a>.
+              Sign in with <code>openmi login</code> to use your one-time <span data-openmi-starter-tokens>2M</span> free starter token grant without managing API keys, or upgrade to a Paid or Ultra Pass on <a href="/pay" style="text-decoration:underline;">Pricing</a>.
             </p>
           </article>
         </div>
