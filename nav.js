@@ -1,7 +1,7 @@
 (function () {
-  const DEFAULT_VERSION = "0.3.28";
-  const DEFAULT_ANDROID_VERSION = "1.5.3";
-  const DEFAULT_DESKTOP_VERSION = "1.3.4";
+  const DEFAULT_VERSION = "0.3.29";
+  const DEFAULT_ANDROID_VERSION = "1.5.4";
+  const DEFAULT_DESKTOP_VERSION = "1.3.5";
   const THEME_STORAGE_KEY = "openmi_landing_theme";
 
   // Apply persisted dark mode immediately before paint to keep theme synced across all pages

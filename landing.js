@@ -5,9 +5,9 @@
   // Kept in sync with /version.json at build time by scripts/assemble-dist.mjs
   // and refreshed at runtime from /version.json.
   const OPENMI_CONFIG = {
-    cliVersion: "0.3.28",
-    androidVersion: "1.5.3",
-    desktopVersion: "1.3.4",
+    cliVersion: "0.3.29",
+    androidVersion: "1.5.4",
+    desktopVersion: "1.3.5",
     starterTokens: "2M",
   };
 
