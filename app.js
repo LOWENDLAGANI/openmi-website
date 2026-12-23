@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { fetchCaptchaEnabled, mountTurnstile, getTurnstileToken, resetTurnstile } from "/turnstile.js?v=20261205a";
+import { fetchCaptchaEnabled, mountTurnstile, getTurnstileToken, resetTurnstile } from "/turnstile.js?v=20261223a";
 
 const SUPABASE_URL = "https://umjlmqeghfrfpduhkits.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5VfWWlMRio4X-dCfq8IZnw_oYPbh6db";
@@ -129,12 +129,14 @@ function renderView(session) {
     $("approve-view").classList.remove("hidden");
     $("signed-in-email").textContent = session.user.email || session.user.id;
     $("card-subtitle").textContent = "Confirm the code shown in your terminal to approve access.";
+    mountTurnstile("turnstile-verify");
   } else {
     $("approve-view").classList.add("hidden");
     $("auth-view").classList.remove("hidden");
     $("card-subtitle").textContent = isCliFlow
       ? "Sign in to connect your terminal session."
       : "Sign in to access your Openmi dashboard and billing.";
+    mountTurnstile("turnstile-auth");
   }
 }
 
@@ -176,13 +178,7 @@ $("toggle-mode").addEventListener("click", () => {
   $("toggle-mode").textContent = isSignUpMode ? "Sign in" : "Create account";
   $("password-input").autocomplete = isSignUpMode ? "new-password" : "current-password";
   $("btn-forgot-password")?.classList.toggle("hidden", isSignUpMode);
-  const tsBox = $("turnstile-signup");
-  if (tsBox) {
-    tsBox.classList.toggle("hidden", !isSignUpMode);
-    if (isSignUpMode) {
-      mountTurnstile("turnstile-signup");
-    }
-  }
+  mountTurnstile("turnstile-auth");
   showStatus("");
 });
 
@@ -200,6 +196,7 @@ function setResetMode(active) {
     if (resetInput && existingEmail && !resetInput.value) {
       resetInput.value = existingEmail;
     }
+    mountTurnstile("turnstile-reset");
     resetInput?.focus();
   } else {
     if (titleEl) {
@@ -214,6 +211,7 @@ function setResetMode(active) {
         ? "Sign in to connect your terminal session."
         : "Sign in to access your Openmi dashboard and billing.";
     }
+    mountTurnstile("turnstile-auth");
   }
   showStatus("");
 }
@@ -230,18 +228,30 @@ $("reset-form")?.addEventListener("submit", async (e) => {
     showStatus("Enter your email address.", "error");
     return;
   }
+  const captchaRequired = await fetchCaptchaEnabled();
+  const captchaToken = captchaRequired ? getTurnstileToken("turnstile-reset") : "";
+  if (captchaRequired && !captchaToken) {
+    mountTurnstile("turnstile-reset");
+    showStatus("Please complete the verification check above, then try again.", "error");
+    return;
+  }
   btn.disabled = true;
   btn.textContent = "Sending link…";
   showStatus("");
   try {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    const resetOptions = {
       redirectTo: `${window.location.origin}/settings`,
-    });
+    };
+    if (captchaToken) {
+      resetOptions.captchaToken = captchaToken;
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(email, resetOptions);
     if (error) throw error;
     showStatus("Password reset email sent! Check your inbox for a link to set a new password.", "ok");
   } catch (err) {
     showStatus(err.message || "Could not send password reset email.", "error");
   } finally {
+    resetTurnstile("turnstile-reset");
     btn.disabled = false;
     btn.textContent = "Send Password Reset Link";
   }
@@ -266,14 +276,21 @@ $("email-form").addEventListener("submit", async (e) => {
   showStatus("");
 
   try {
+    const captchaRequired = await fetchCaptchaEnabled();
+    const captchaToken = captchaRequired ? getTurnstileToken("turnstile-auth") : "";
+    if (captchaRequired && !captchaToken) {
+      mountTurnstile("turnstile-auth");
+      showStatus(
+        isSignUpMode
+          ? "Please complete the verification check above, then click Create Account again."
+          : "Please complete the verification check above, then click Sign in again.",
+        "error",
+      );
+      return;
+    }
+
     if (isSignUpMode) {
       if (window.openmiTrack) window.openmiTrack("signup_start", { method: "email" });
-      const captchaRequired = await fetchCaptchaEnabled();
-      const captchaToken = captchaRequired ? getTurnstileToken("turnstile-signup") : "";
-      if (captchaRequired && !captchaToken) {
-        showStatus("Please complete the verification check above, then click Create Account again.", "error");
-        return;
-      }
       const signUpOptions = {
         emailRedirectTo: `${window.location.origin}/verify`,
       };
@@ -286,7 +303,7 @@ $("email-form").addEventListener("submit", async (e) => {
         options: signUpOptions,
       });
       if (error) {
-        resetTurnstile("turnstile-signup");
+        resetTurnstile("turnstile-auth");
         throw error;
       }
       if (window.openmiTrack) window.openmiTrack("signup_done", { method: "email" });
@@ -294,15 +311,22 @@ $("email-form").addEventListener("submit", async (e) => {
         await saveBrowserCredential(email, password);
         renderView(data.session);
       } else {
-        resetTurnstile("turnstile-signup");
+        resetTurnstile("turnstile-auth");
         showStatus(
           "Account created! Open your inbox (check spam too) and click the confirmation link to activate your 2M free starter tokens.",
           "ok",
         );
       }
     } else {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw error;
+      const signInPayload = { email, password };
+      if (captchaToken) {
+        signInPayload.options = { captchaToken };
+      }
+      const { data, error } = await supabase.auth.signInWithPassword(signInPayload);
+      if (error) {
+        resetTurnstile("turnstile-auth");
+        throw error;
+      }
       await saveBrowserCredential(email, password);
       renderView(data.session);
     }
@@ -310,9 +334,11 @@ $("email-form").addEventListener("submit", async (e) => {
     const raw = err?.message || "Authentication failed.";
     const hint = /invalid login/i.test(raw)
       ? "Double-check your email and password, or click 'Forgot password?' to reset it."
-      : /network|fetch/i.test(raw)
-        ? "Check your internet connection and try again."
-        : "Please try again, or contact support@openmi.space if this keeps happening.";
+      : /captcha/i.test(raw)
+        ? "Please complete the verification check above and try again."
+        : /network|fetch/i.test(raw)
+          ? "Check your internet connection and try again."
+          : "Please try again, or contact support@openmi.space if this keeps happening.";
     showStatus(`${raw} ${hint}`, "error");
   } finally {
     btn.disabled = false;
@@ -342,6 +368,9 @@ function setAuthTab(mode) {
   showStatus("");
   if (isQuick) {
     $("quick-login-input")?.focus();
+  } else {
+    const resetVisible = !$("reset-form")?.classList.contains("hidden");
+    mountTurnstile(resetVisible ? "turnstile-reset" : "turnstile-auth");
   }
 }
 
@@ -427,6 +456,14 @@ async function submitDecision(action) {
     return;
   }
 
+  const captchaRequired = await fetchCaptchaEnabled();
+  const tsToken = captchaRequired ? getTurnstileToken("turnstile-verify") : "";
+  if (captchaRequired && !tsToken) {
+    mountTurnstile("turnstile-verify");
+    showStatus("Please complete the verification check above, then try again.", "error");
+    return;
+  }
+
   $("btn-approve").disabled = true;
   $("btn-deny").disabled = true;
   showStatus(action === "approve" ? "Approving device…" : "Denying request…");
@@ -441,7 +478,7 @@ async function submitDecision(action) {
       body: JSON.stringify({
         user_code: code,
         action,
-        turnstile_token: getTurnstileToken("turnstile-verify"),
+        turnstile_token: tsToken,
       }),
     });
     const data = await resp.json().catch(() => ({}));
@@ -476,7 +513,6 @@ $("btn-deny").addEventListener("click", () => submitDecision("deny"));
 
 // Boot
 initDeviceCode();
-mountTurnstile("turnstile-verify");
 supabase.auth.onAuthStateChange((_event, session) => {
   renderView(session);
 });

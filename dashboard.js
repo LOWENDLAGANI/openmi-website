@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { mountTurnstile, getTurnstileToken, resetTurnstile } from "/turnstile.js?v=20261205a";
+import { fetchCaptchaEnabled, mountTurnstile, getTurnstileToken, resetTurnstile } from "/turnstile.js?v=20261223a";
 import {
   initCurrency,
   getCurrencyState,
@@ -281,6 +281,7 @@ function renderCredits(c) {
   $("dashboard-skeleton")?.classList.add("hidden");
   $("usage-section")?.classList.remove("hidden");
   $("sidebar-account")?.classList.remove("hidden");
+  mountTurnstile("turnstile-redeem");
 
   renderModels();
 }
@@ -741,6 +742,15 @@ $("redeem-form")?.addEventListener("submit", async (e) => {
     return;
   }
 
+  const captchaRequired = await fetchCaptchaEnabled();
+  const tsToken = captchaRequired ? getTurnstileToken("turnstile-redeem") : "";
+  if (captchaRequired && !tsToken) {
+    mountTurnstile("turnstile-redeem");
+    statusEl.style.color = "var(--danger)";
+    statusEl.textContent = "Please complete the verification check below, then click Redeem again.";
+    return;
+  }
+
   btn.disabled = true;
   btn.textContent = "Redeeming…";
   statusEl.style.color = "var(--ink-muted)";
@@ -753,7 +763,7 @@ $("redeem-form")?.addEventListener("submit", async (e) => {
         "Content-Type": "application/json",
         Authorization: `Bearer ${currentSession.access_token}`,
       },
-      body: JSON.stringify({ code, turnstile_token: getTurnstileToken("turnstile-redeem") }),
+      body: JSON.stringify({ code, turnstile_token: tsToken }),
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
@@ -775,8 +785,6 @@ $("redeem-form")?.addEventListener("submit", async (e) => {
     btn.textContent = "Redeem";
   }
 });
-
-mountTurnstile("turnstile-redeem");
 
 $("btn-copy-ref-code")?.addEventListener("click", async (e) => {
   if (!currentReferralCode) return;

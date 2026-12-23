@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { mountTurnstile, getTurnstileToken, resetTurnstile } from "/turnstile.js?v=20261205a";
+import { fetchCaptchaEnabled, mountTurnstile, getTurnstileToken, resetTurnstile } from "/turnstile.js?v=20261223a";
 import {
   initCurrency,
   getCurrencyState,
@@ -748,6 +748,9 @@ async function loadPayments() {
 
     $("receipt-skeleton")?.classList.add("hidden");
     $("signed-in-view")?.classList.remove("hidden");
+    if (!paused) {
+      mountTurnstile("turnstile-pay");
+    }
   } catch (err) {
     $("receipt-skeleton")?.classList.add("hidden");
     showStatus(err.message || "Network error loading billing data.", "error");
@@ -852,13 +855,21 @@ $("receipt-form")?.addEventListener("submit", async (e) => {
     ? rawNote
     : `[Paid ${formatMoney(localAmount, activeCurr)}]${rawNote ? " " + rawNote : ""}`;
 
+  const captchaRequired = await fetchCaptchaEnabled();
+  const tsToken = captchaRequired ? getTurnstileToken("turnstile-pay") : "";
+  if (captchaRequired && !tsToken) {
+    mountTurnstile("turnstile-pay");
+    showStatus("Please complete the verification check above, then click Submit Receipt again.", "error");
+    return;
+  }
+
   const fd = new FormData();
   fd.append("plan_id", $("plan-select").value);
   fd.append("amount_myr", String(amountMyr));
   fd.append("reference", $("ref-input").value.trim());
   fd.append("note", noteWithCurrency.slice(0, 500));
   fd.append("receipt", file);
-  fd.append("turnstile_token", getTurnstileToken("turnstile-pay"));
+  fd.append("turnstile_token", tsToken);
 
   const btn = $("submit-btn");
   btn.disabled = true;
@@ -904,6 +915,7 @@ function renderAuth(session) {
     // Keep #signed-in-view hidden until loadPayments() finishes if #receipt-skeleton exists
     if (!$("receipt-skeleton")) {
       $("signed-in-view")?.classList.remove("hidden");
+      mountTurnstile("turnstile-pay");
     }
     loadPayments();
   } else {
@@ -976,4 +988,3 @@ supabase.auth.onAuthStateChange((_event, session) => {
 
 const { data } = await supabase.auth.getSession();
 renderAuth(data.session);
-mountTurnstile("turnstile-pay");

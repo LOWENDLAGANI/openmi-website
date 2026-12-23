@@ -98,7 +98,7 @@
               </div>
               <input id="password-input" name="password" type="password" class="input" placeholder="••••••••" required minlength="6" autocomplete="current-password" />
             </div>
-            <div id="turnstile-signup" class="hidden" style="margin:8px 0;"></div>
+            <div id="turnstile-auth" style="margin:8px 0;"></div>
             <button type="submit" class="btn btn-primary" id="email-submit">Sign in with Email</button>
           </form>
 
@@ -107,6 +107,7 @@
               <label for="reset-email-input">Account Email</label>
               <input id="reset-email-input" name="reset_email" type="email" class="input" placeholder="you@example.com" required autocomplete="email" autocapitalize="off" spellcheck="false" inputmode="email" />
             </div>
+            <div id="turnstile-reset" style="margin:8px 0;"></div>
             <button type="submit" class="btn btn-primary" id="reset-submit">Send Password Reset Link</button>
             <p class="mode-switch">
               <button type="button" class="link-btn" id="btn-back-to-signin" style="margin-left:0;">Back to sign in</button>
@@ -172,7 +173,7 @@
     </div>
   </main>
 
-  <script type="module" src="/app.js?v=20261213a"></script>
+  <script type="module" src="/app.js?v=20261223a"></script>
   <script src="/nav.js"></script>
 </body>
 </html>

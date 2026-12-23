@@ -9,7 +9,7 @@ import {
   resetTurnstile,
   isTurnstileEnabled,
   fetchCaptchaEnabled,
-} from "/turnstile.js?v=20261205";
+} from "/turnstile.js?v=20261223a";
 
 const SUPABASE_URL = "https://umjlmqeghfrfpduhkits.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5VfWWlMRio4X-dCfq8IZnw_oYPbh6db";
@@ -410,7 +410,8 @@ function initRepoAnalyzer() {
     }
 
     let tsToken = "";
-    if (isTurnstileEnabled()) {
+    const captchaRequired = await fetchCaptchaEnabled();
+    if (captchaRequired) {
       tsToken = getTurnstileToken(TURNSTILE_CONTAINER_ID);
       if (!tsToken) {
         if (turnstileWrap) turnstileWrap.style.display = "";

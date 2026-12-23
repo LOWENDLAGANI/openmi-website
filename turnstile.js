@@ -7,6 +7,7 @@ const CAPTCHA_CONFIG_ENDPOINT = "https://umjlmqeghfrfpduhkits.supabase.co/functi
 
 const widgetIds = new Map();
 const tokens = new Map();
+const mountingPromises = new Map();
 let scriptPromise = null;
 let remoteCaptchaEnabled = true;
 let configPromise = null;
@@ -37,21 +38,48 @@ function loadTurnstileScript() {
   if (window.turnstile) return Promise.resolve(window.turnstile);
   if (scriptPromise) return scriptPromise;
   scriptPromise = new Promise((resolve, reject) => {
+    const onFail = (msg) => {
+      scriptPromise = null;
+      reject(new Error(msg));
+    };
     const existing = document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]');
     if (existing) {
-      existing.addEventListener("load", () => resolve(window.turnstile));
-      existing.addEventListener("error", () => reject(new Error("Turnstile script failed to load")));
+      if (window.turnstile) {
+        resolve(window.turnstile);
+        return;
+      }
+      existing.addEventListener("load", () => {
+        if (window.turnstile) resolve(window.turnstile);
+        else onFail("Turnstile API unavailable after script load");
+      }, { once: true });
+      existing.addEventListener("error", () => onFail("Turnstile script failed to load"), { once: true });
       return;
     }
     const s = document.createElement("script");
     s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
     s.async = true;
     s.defer = true;
-    s.onload = () => resolve(window.turnstile);
-    s.onerror = () => reject(new Error("Turnstile script failed to load"));
+    s.onload = () => {
+      if (window.turnstile) resolve(window.turnstile);
+      else onFail("Turnstile API unavailable after script load");
+    };
+    s.onerror = () => {
+      s.remove();
+      onFail("Turnstile script failed to load");
+    };
     document.head.appendChild(s);
   });
   return scriptPromise;
+}
+
+function showLoadFallback(el) {
+  if (!el || el.querySelector(".turnstile-fallback-msg")) return;
+  const note = document.createElement("p");
+  note.className = "turnstile-fallback-msg";
+  note.style.cssText = "margin:4px 0;font-size:12.5px;color:#b42318;line-height:1.4;";
+  note.textContent =
+    "Verification widget could not load. Please disable ad blockers for openmi.space or refresh the page.";
+  el.appendChild(note);
 }
 
 export async function mountTurnstile(containerId, opts = {}) {
@@ -68,32 +96,68 @@ export async function mountTurnstile(containerId, opts = {}) {
     return;
   }
   el.style.display = "";
-  try {
-    const ts = await loadTurnstileScript();
-    if (!ts) return;
-    if (widgetIds.has(containerId)) {
-      ts.reset(widgetIds.get(containerId));
-      return;
-    }
-    const id = ts.render(el, {
-      sitekey: TURNSTILE_SITE_KEY,
-      theme: opts.theme || "dark",
-      callback: (token) => tokens.set(containerId, token),
-      "expired-callback": () => tokens.delete(containerId),
-      "error-callback": () => tokens.delete(containerId),
-    });
-    widgetIds.set(containerId, id);
-  } catch (_) {
-    // Non-fatal if script is blocked; server-side check will handle enforcement.
+
+  if (mountingPromises.has(containerId)) {
+    return mountingPromises.get(containerId);
   }
+
+  const task = (async () => {
+    try {
+      const ts = await loadTurnstileScript();
+      if (!ts) {
+        showLoadFallback(el);
+        return;
+      }
+      // If the container was emptied externally, clear stale widget ID before re-rendering.
+      if (widgetIds.has(containerId) && el.childElementCount === 0) {
+        widgetIds.delete(containerId);
+      }
+      if (widgetIds.has(containerId)) {
+        const existingId = widgetIds.get(containerId);
+        const hasLiveToken = Boolean(getTurnstileToken(containerId));
+        if (opts.forceReset || !hasLiveToken) {
+          tokens.delete(containerId);
+          try {
+            ts.reset(existingId);
+          } catch (_) {
+            // Re-render if the existing widget handle is stale.
+            widgetIds.delete(containerId);
+            el.textContent = "";
+          }
+        }
+        if (widgetIds.has(containerId)) return;
+      }
+      el.textContent = "";
+      const id = ts.render(el, {
+        sitekey: TURNSTILE_SITE_KEY,
+        theme: opts.theme || "light",
+        callback: (token) => tokens.set(containerId, token),
+        "expired-callback": () => tokens.delete(containerId),
+        "timeout-callback": () => tokens.delete(containerId),
+        "error-callback": () => tokens.delete(containerId),
+      });
+      widgetIds.set(containerId, id);
+    } catch (_) {
+      showLoadFallback(el);
+    } finally {
+      mountingPromises.delete(containerId);
+    }
+  })();
+
+  mountingPromises.set(containerId, task);
+  return task;
 }
 
 export function getTurnstileToken(containerId) {
   if (!TURNSTILE_SITE_KEY || !remoteCaptchaEnabled) return "";
   const id = widgetIds.get(containerId);
   if (window.turnstile && id !== undefined) {
-    const live = window.turnstile.getResponse(id);
-    if (live) return live;
+    try {
+      const live = window.turnstile.getResponse(id);
+      if (live) return live;
+    } catch (_) {
+      // ignore stale widget id
+    }
   }
   return tokens.get(containerId) || "";
 }
