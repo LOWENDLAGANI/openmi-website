@@ -110,6 +110,7 @@ export async function getUserTierStatus(
         user_id: userId,
         plan: "free",
         quota_wallet: starterQuota,
+        starter_quota_granted: true,
         updated_at: new Date().toISOString(),
       },
       { onConflict: "user_id", ignoreDuplicates: true },
