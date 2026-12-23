@@ -4,7 +4,32 @@
 import { supabaseFetch } from "./_supabase.js";
 
 const DEFAULT_FROM = "Openmi Billing <billing@openmi.space>";
+export const DEFAULT_BROADCAST_FROM = "Openmi <hello@openmi.space>";
 export const COIN_EMAIL_DAILY_LIMIT = 5;
+
+const SIMPLE_EMAIL_RE = /^[^\s<>@,;:"()[\]\\]+@[^\s<>@,;:"()[\]\\]+\.[^\s<>@,;:"()[\]\\]+$/;
+const NAMED_EMAIL_RE = /^[^<>\r\n]+<\s*([^\s<>@,;:"()[\]\\]+@[^\s<>@,;:"()[\]\\]+\.[^\s<>@,;:"()[\]\\]+)\s*>$/;
+
+export function isValidEmailAddress(raw) {
+  const s = String(raw || "").trim();
+  if (!s || s.length > 254 || /[\r\n]/.test(s)) return false;
+  return SIMPLE_EMAIL_RE.test(s);
+}
+
+export function isValidFromAddress(raw) {
+  const s = String(raw || "").trim();
+  if (!s || s.length > 254 || /[\r\n]/.test(s)) return false;
+  return SIMPLE_EMAIL_RE.test(s) || NAMED_EMAIL_RE.test(s);
+}
+
+export function getDefaultBroadcastFrom() {
+  const broadcastEnv = String(process.env.BROADCAST_FROM_EMAIL || "").trim();
+  if (broadcastEnv && isValidFromAddress(broadcastEnv)) return broadcastEnv;
+  if (isValidFromAddress(DEFAULT_BROADCAST_FROM)) return DEFAULT_BROADCAST_FROM;
+  const receiptEnv = String(process.env.RECEIPT_FROM_EMAIL || "").trim();
+  if (receiptEnv && isValidFromAddress(receiptEnv)) return receiptEnv;
+  return DEFAULT_FROM;
+}
 
 function escapeHtml(raw) {
   return String(raw ?? "")
@@ -56,7 +81,7 @@ async function getUserWalletBalance(userId) {
   }
 }
 
-export async function sendUserEmail({ to, subject, text, html }) {
+export async function sendUserEmail({ to, subject, text, html, from, replyTo }) {
   const apiKey = String(process.env.RESEND_API_KEY || "").trim();
   const recipient = String(to || "").trim();
   if (!apiKey) {
@@ -67,9 +92,15 @@ export async function sendUserEmail({ to, subject, text, html }) {
     return { ok: false, skipped: true, error: "User has no email address" };
   }
 
-  const from = String(process.env.RECEIPT_FROM_EMAIL || DEFAULT_FROM).trim() || DEFAULT_FROM;
-  const payload = { from, to: [recipient], subject, text };
+  const sender =
+    (from && isValidFromAddress(from) ? String(from).trim() : "") ||
+    String(process.env.RECEIPT_FROM_EMAIL || DEFAULT_FROM).trim() ||
+    DEFAULT_FROM;
+  const payload = { from: sender, to: [recipient], subject, text };
   if (html) payload.html = html;
+  if (replyTo && isValidEmailAddress(replyTo)) {
+    payload.reply_to = String(replyTo).trim();
+  }
 
   try {
     const resp = await fetch("https://api.resend.com/emails", {
@@ -527,3 +558,209 @@ export async function notifyWalletGranted({ userId, delta, note, newBalance, ref
     newBalance: newBalance !== undefined ? newBalance : null,
   });
 }
+
+function sanitizeHttpUrl(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  try {
+    const u = new URL(s);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return "";
+    return u.toString();
+  } catch {
+    return "";
+  }
+}
+
+export function buildBroadcastEmail({
+  subject,
+  heading,
+  message,
+  ctaLabel,
+  ctaUrl,
+  compensation,
+  recipientEmail,
+}) {
+  const cleanSubject = String(subject || "").replace(/[\r\n]+/g, " ").trim();
+  const cleanHeading = String(heading || "").replace(/[\r\n]+/g, " ").trim() || cleanSubject;
+  const rawMessage = String(message || "").trim();
+  const personalizedMessage = recipientEmail
+    ? rawMessage.replace(/\{\{\s*email\s*\}\}/gi, String(recipientEmail).trim())
+    : rawMessage;
+  const safeCtaUrl = sanitizeHttpUrl(ctaUrl);
+  const safeCtaLabel = String(ctaLabel || "").trim() || (safeCtaUrl ? "Open Openmi" : "");
+
+  const coins = Math.max(0, Math.floor(Number(compensation?.coins) || 0));
+  const passDays = Math.max(0, Math.floor(Number(compensation?.passDays) || 0));
+  const passTier = String(compensation?.passTier || "paid").toLowerCase() === "ultra" ? "ultra" : "paid";
+  const passTierLabel = passTier === "ultra" ? "Ultra Pass" : "Paid Pass";
+  const compNote = String(compensation?.note || "").trim();
+  const hasComp = coins > 0 || passDays > 0;
+
+  const compItems = [];
+  if (coins > 0) compItems.push(`+${coins.toLocaleString("en-US")} ${pluralCoins(coins)}`);
+  if (passDays > 0) compItems.push(`+${passDays} ${passDays === 1 ? "day" : "days"} of ${passTierLabel}`);
+
+  const textParts = [personalizedMessage];
+  if (hasComp) {
+    textParts.push(
+      [
+        "---",
+        "Compensation credited to your Openmi account:",
+        ...compItems.map((item) => `• ${item}`),
+        compNote ? `Note: ${compNote}` : "",
+        "View your balance at https://www.openmi.space/pay",
+        "---",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
+  }
+  if (safeCtaUrl) {
+    textParts.push(`${safeCtaLabel}: ${safeCtaUrl}`);
+  }
+  textParts.push(
+    "Need help? Reply to this email, contact support@openmi.space, or visit https://www.openmi.space/support.\n— The Openmi Team",
+  );
+  const text = textParts.filter(Boolean).join("\n\n");
+
+  const paragraphs = personalizedMessage
+    .split(/\r?\n\s*\r?\n/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map(
+      (p) =>
+        `<p style="margin:0 0 14px;font-size:14.5px;color:#27272a;line-height:1.65;">${escapeHtml(p).replace(/\r?\n/g, "<br />")}</p>`,
+    )
+    .join("");
+
+  const compBoxHtml = hasComp
+    ? `<div style="margin:20px 0;padding:16px 18px;background:#fff0f7;border:1px solid #f59ec7;border-radius:12px;">
+        <div style="font-size:11.5px;text-transform:uppercase;letter-spacing:0.8px;color:#9d174d;font-weight:700;margin-bottom:6px;">Compensation Added to Your Account</div>
+        <div style="font-size:16px;font-weight:700;color:#141417;line-height:1.45;">${compItems.map((item) => escapeHtml(item)).join(" &nbsp;&middot;&nbsp; ")}</div>
+        ${compNote ? `<div style="font-size:13px;color:#52525b;margin-top:6px;">${escapeHtml(compNote)}</div>` : ""}
+        <div style="font-size:12.5px;color:#6e6e77;margin-top:8px;">Already credited to your account — check your balance anytime at <a href="https://www.openmi.space/pay" style="color:#9d174d;font-weight:600;text-decoration:none;">openmi.space/pay</a>.</div>
+      </div>`
+    : "";
+
+  const ctaHtml = safeCtaUrl
+    ? `<div style="margin:22px 0 6px;">
+        <a href="${escapeHtml(safeCtaUrl)}" style="display:inline-block;background:#FFB5D8;color:#141417;text-decoration:none;font-weight:700;font-size:14px;padding:12px 22px;border-radius:10px;">${escapeHtml(safeCtaLabel)} &rarr;</a>
+      </div>`
+    : "";
+
+  const html = `
+  <div style="background:#f5f5f7;padding:28px 14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,sans-serif;color:#141417;line-height:1.6;">
+    <div style="max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e7e7ec;border-radius:16px;overflow:hidden;box-shadow:0 6px 24px rgba(20,20,23,0.06);">
+      <div style="background:#141417;padding:24px 26px;">
+        <div style="display:inline-block;background:#232329;color:#FFB5D8;font-weight:700;padding:5px 11px;border-radius:8px;font-size:13px;letter-spacing:0.2px;margin-bottom:14px;">Openmi</div>
+        <div style="font-size:22px;font-weight:800;color:#ffffff;line-height:1.28;letter-spacing:-0.02em;">${escapeHtml(cleanHeading)}</div>
+      </div>
+
+      <div style="padding:24px 26px;">
+        ${paragraphs}
+        ${compBoxHtml}
+        ${ctaHtml}
+
+        <hr style="border:none;border-top:1px solid #ececf0;margin:24px 0 16px;" />
+        <p style="margin:0;font-size:12px;color:#6e6e77;line-height:1.55;">
+          Sent to registered Openmi users. Need help or have feedback? Contact <a href="mailto:support@openmi.space" style="color:#9d174d;text-decoration:none;font-weight:600;">support@openmi.space</a> or visit <a href="https://www.openmi.space/support" style="color:#9d174d;text-decoration:none;font-weight:600;">openmi.space/support</a>.
+        </p>
+      </div>
+    </div>
+  </div>`.trim();
+
+  return { subject: cleanSubject, text, html };
+}
+
+export async function sendBatchEmails(messages, { pauseMs = 0 } = {}) {
+  const apiKey = String(process.env.RESEND_API_KEY || "").trim();
+  if (!apiKey) {
+    return {
+      ok: false,
+      sent: 0,
+      failed: messages.length,
+      errors: [{ email: "*", error: "RESEND_API_KEY not configured on admin-panel" }],
+    };
+  }
+  if (!Array.isArray(messages) || messages.length === 0) {
+    return { ok: true, sent: 0, failed: 0, errors: [] };
+  }
+
+  const payloads = messages.map((m) => {
+    const sender =
+      (m.from && isValidFromAddress(m.from) ? String(m.from).trim() : "") ||
+      getDefaultBroadcastFrom();
+    const item = {
+      from: sender,
+      to: [String(m.to).trim()],
+      subject: m.subject,
+      text: m.text,
+    };
+    if (m.html) item.html = m.html;
+    if (m.replyTo && isValidEmailAddress(m.replyTo)) {
+      item.reply_to = String(m.replyTo).trim();
+    }
+    return item;
+  });
+
+  // Try Resend Batch API first (1 request for up to 100 emails)
+  try {
+    const resp = await fetch("https://api.resend.com/emails/batch", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payloads),
+    });
+    if (resp.ok) {
+      return { ok: true, sent: payloads.length, failed: 0, errors: [] };
+    }
+    let detail = `HTTP ${resp.status}`;
+    try {
+      const errBody = await resp.json();
+      detail = errBody?.message || errBody?.error || detail;
+    } catch {
+      // ignore JSON parse failure
+    }
+    // Auth / quota errors won't succeed per-email either
+    if (resp.status === 401 || resp.status === 403 || resp.status === 429) {
+      return {
+        ok: false,
+        sent: 0,
+        failed: payloads.length,
+        errors: [{ email: "*", error: detail }],
+      };
+    }
+    console.warn(`Resend batch rejected (${resp.status}), falling back to per-email send:`, detail);
+  } catch (err) {
+    console.warn("Resend batch network error, falling back to per-email send:", err?.message || err);
+  }
+
+  // Fallback: send one-by-one so one bad address doesn't fail the batch
+  let sent = 0;
+  let failed = 0;
+  const errors = [];
+  for (let i = 0; i < messages.length; i++) {
+    const m = messages[i];
+    const r = await sendUserEmail({
+      to: m.to,
+      subject: m.subject,
+      text: m.text,
+      html: m.html,
+      from: m.from,
+      replyTo: m.replyTo,
+    });
+    if (r.ok) {
+      sent++;
+    } else {
+      failed++;
+      errors.push({ email: m.to, error: r.error || "Send failed" });
+    }
+    if (pauseMs > 0 && i < messages.length - 1) {
+      await new Promise((resolve) => setTimeout(resolve, pauseMs));
+    }
+  }
+  return { ok: failed === 0, sent, failed, errors };
+}
+

@@ -1147,7 +1147,7 @@ async function runDiagnostics() {
 async function loadAll() {
   setGlobalError(null);
   try {
-    const [settings, usersRes, devicesRes, paymentsRes, codesRes, waitlistRes, sponsorsRes] = await Promise.all([
+    const [settings, usersRes, devicesRes, paymentsRes, codesRes, waitlistRes, sponsorsRes, broadcastRes] = await Promise.all([
       api("/api/settings"),
       api("/api/users"),
       api("/api/devices").catch(() => ({ devices: [] })),
@@ -1155,6 +1155,7 @@ async function loadAll() {
       api("/api/codes").catch(() => ({ codes: [] })),
       api("/api/waitlist").catch(() => ({ entries: [] })),
       api("/api/sponsors").catch(() => ({ sponsors: [], pending_count: 0 })),
+      api("/api/broadcast").catch(() => null),
     ]);
     renderSettings(settings);
     state.users = usersRes.users || [];
@@ -1184,6 +1185,7 @@ async function loadAll() {
     renderCodes(codesRes.codes || []);
     renderWaitlist(waitlistRes.entries || []);
     renderSponsors(sponsorsRes.sponsors || []);
+    if (broadcastRes) renderBroadcastMeta(broadcastRes);
   } catch (err) {
     setGlobalError(
       `Failed to load Supabase data: ${err.message}. Make sure the latest Supabase migrations are applied and SUPABASE_SERVICE_ROLE_KEY is set in Vercel.`,
@@ -2102,3 +2104,369 @@ $("house-sponsor-form")?.addEventListener("submit", async (e) => {
 });
 
 $("refresh-sponsors-btn")?.addEventListener("click", () => loadAll());
+
+// ── Global Email Broadcast & Compensation ──────────────────────────────────
+const BC_AUDIENCE_LABELS = {
+  all: "All signed-up users",
+  free: "Free users only",
+  paid: "Active Paid Pass users",
+  ultra: "Active Ultra Pass users",
+  unconfirmed: "Unconfirmed email sign-ups",
+  waitlist: "Active Waitlist entries",
+  all_and_waitlist: "All signed-up users + Active Waitlist",
+};
+
+const bcState = {
+  meta: null,
+  pendingSnapshot: null,
+  sending: false,
+  stopRequested: false,
+};
+
+function renderBroadcastMeta(meta) {
+  bcState.meta = meta;
+  const select = $("bc-audience");
+  if (select && meta?.counts) {
+    for (const opt of select.options) {
+      const base = BC_AUDIENCE_LABELS[opt.value] || opt.value;
+      const count = meta.counts[opt.value];
+      opt.textContent = typeof count === "number" ? `${base} (${count.toLocaleString("en-US")})` : base;
+    }
+  }
+  const fromInput = $("bc-from");
+  if (fromInput && !fromInput.value.trim() && meta?.default_from) {
+    fromInput.value = meta.default_from;
+  }
+  const fromHelp = $("bc-from-help");
+  if (fromHelp && meta?.default_from) {
+    fromHelp.innerHTML = `Defaults to <code>${escapeHtml(meta.default_from)}</code> (fallback: <code>${escapeHtml(meta.receipt_from || "")}</code>).`;
+  }
+  const warn = $("bc-env-warning");
+  if (warn) {
+    if (meta && meta.resend_configured === false) {
+      warn.textContent = "RESEND_API_KEY is not configured in Vercel for admin-panel. Set it in your environment variables before sending.";
+      warn.classList.remove("hidden");
+    } else {
+      warn.classList.add("hidden");
+      warn.textContent = "";
+    }
+  }
+  updateBroadcastAudienceSummary();
+}
+
+function updateBroadcastAudienceSummary() {
+  const summaryEl = $("bc-audience-summary");
+  const select = $("bc-audience");
+  if (!summaryEl || !select) return;
+  const aud = select.value;
+  const counts = bcState.meta?.counts;
+  if (!counts) {
+    summaryEl.textContent = "Click Refresh Counts to load live recipient counts.";
+    return;
+  }
+  const n = counts[aud] ?? 0;
+  const label = BC_AUDIENCE_LABELS[aud] || aud;
+  summaryEl.textContent = `${n.toLocaleString("en-US")} recipient${n === 1 ? "" : "s"} in "${label}" (banned users excluded).`;
+}
+
+function readBroadcastFormPayload() {
+  return {
+    audience: $("bc-audience")?.value || "all",
+    from: $("bc-from")?.value.trim() || "",
+    reply_to: $("bc-reply-to")?.value.trim() || "",
+    subject: $("bc-subject")?.value.trim() || "",
+    heading: $("bc-heading")?.value.trim() || "",
+    message: $("bc-message")?.value.trim() || "",
+    cta_label: $("bc-cta-label")?.value.trim() || "",
+    cta_url: $("bc-cta-url")?.value.trim() || "",
+    comp_coins: Math.max(0, Math.floor(Number($("bc-comp-coins")?.value) || 0)),
+    comp_pass_days: Math.max(0, Math.floor(Number($("bc-comp-pass-days")?.value) || 0)),
+    comp_pass_tier: $("bc-comp-pass-tier")?.value === "ultra" ? "ultra" : "paid",
+    comp_note: $("bc-comp-note")?.value.trim() || "",
+  };
+}
+
+function renderBroadcastPreview(data) {
+  const box = $("bc-preview-box");
+  const metaEl = $("bc-preview-meta");
+  const frame = $("bc-preview-frame");
+  if (!box || !metaEl || !frame) return;
+
+  const sampleList = Array.isArray(data.sample_emails) && data.sample_emails.length
+    ? data.sample_emails.map((e) => escapeHtml(e)).join(", ") + (data.total > data.sample_emails.length ? `, … (+${data.total - data.sample_emails.length} more)` : "")
+    : "No matching recipients";
+
+  metaEl.innerHTML = `
+    <div><strong>From:</strong> <code>${escapeHtml(data.from || "")}</code> &nbsp;&middot;&nbsp; <strong>Subject:</strong> ${escapeHtml(data.preview?.subject || "")}</div>
+    <div><strong>Recipients:</strong> ${Number(data.total || 0).toLocaleString("en-US")} total (${Number(data.with_account_count || 0).toLocaleString("en-US")} with Openmi accounts${data.waitlist_only_count ? `, ${Number(data.waitlist_only_count).toLocaleString("en-US")} waitlist-only` : ""})</div>
+    <div style="margin-top:4px;"><strong>Sample:</strong> <span class="mono">${sampleList}</span></div>
+  `;
+  frame.srcdoc = data.preview?.html || "";
+  box.classList.remove("hidden");
+}
+
+function hideBroadcastConfirm() {
+  bcState.pendingSnapshot = null;
+  $("bc-confirm-box")?.classList.add("hidden");
+  const input = $("bc-confirm-input");
+  if (input) input.value = "";
+  const btn = $("bc-confirm-send-btn");
+  if (btn) btn.disabled = true;
+}
+
+$("bc-audience")?.addEventListener("change", () => {
+  updateBroadcastAudienceSummary();
+  hideBroadcastConfirm();
+});
+
+$("bc-refresh-btn")?.addEventListener("click", async () => {
+  try {
+    const meta = await api("/api/broadcast");
+    renderBroadcastMeta(meta);
+    showToast("Broadcast audience counts refreshed");
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+$("bc-load-apology-btn")?.addEventListener("click", () => {
+  if ($("bc-subject")) {
+    $("bc-subject").value = "We're sorry about the sign-up bug — come back to Openmi (+ a gift)";
+  }
+  if ($("bc-heading")) {
+    $("bc-heading").value = "We fixed the sign-up bug — and we owe you an apology";
+  }
+  if ($("bc-message")) {
+    $("bc-message").value = [
+      "Hi,",
+      "",
+      "I'm reaching out personally because we recently discovered a major bug in our sign-up flow that affected people trying to join and use Openmi.",
+      "",
+      "That's completely on us, and I'm genuinely sorry for the frustration it caused. The bug is now fixed, and everything is back up and running smoothly.",
+      "",
+      "To make it up to you and invite you back to give Openmi another try, we've added a compensation gift directly to your account.",
+      "",
+      "Thank you for your patience and for giving Openmi a chance. If you run into anything at all, just reply to this email and I'll help personally.",
+    ].join("\n");
+  }
+  if ($("bc-cta-label")) $("bc-cta-label").value = "Return to Openmi";
+  if ($("bc-cta-url")) $("bc-cta-url").value = "https://www.openmi.space/dashboard";
+  if ($("bc-comp-note") && !$("bc-comp-note").value.trim()) {
+    $("bc-comp-note").value = "Apology gift for the sign-up bug";
+  }
+  hideBroadcastConfirm();
+  showToast("Loaded apology template — customize text & compensation before sending");
+});
+
+$("bc-test-btn")?.addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  const testEmail = $("bc-test-email")?.value.trim() || "";
+  if (!testEmail) {
+    showToast("Enter a test recipient email address first", true);
+    $("bc-test-email")?.focus();
+    return;
+  }
+  btn.disabled = true;
+  try {
+    const payload = readBroadcastFormPayload();
+    const res = await api("/api/broadcast", {
+      method: "POST",
+      body: JSON.stringify({ ...payload, action: "test", test_email: testEmail }),
+    });
+    showToast(`Test email sent to ${res.to} from ${res.from}`);
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("bc-preview-btn")?.addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    const payload = readBroadcastFormPayload();
+    const data = await api("/api/broadcast", {
+      method: "POST",
+      body: JSON.stringify({ ...payload, action: "preview" }),
+    });
+    renderBroadcastPreview(data);
+    showToast(`Preview ready (${data.total} recipient${data.total === 1 ? "" : "s"})`);
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("bc-prepare-send-btn")?.addEventListener("click", async (e) => {
+  if (bcState.sending) return;
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    const payload = readBroadcastFormPayload();
+    const data = await api("/api/broadcast", {
+      method: "POST",
+      body: JSON.stringify({ ...payload, action: "preview" }),
+    });
+    renderBroadcastPreview(data);
+    if (!data.total) {
+      showToast("No matching recipients found for this audience", true);
+      return;
+    }
+
+    bcState.pendingSnapshot = {
+      payload,
+      recipients: data.recipients || [],
+      total: data.total,
+      withAccountCount: data.with_account_count || 0,
+      waitlistOnlyCount: data.waitlist_only_count || 0,
+      from: data.from,
+    };
+
+    const compParts = [];
+    if (payload.comp_coins > 0) compParts.push(`+${payload.comp_coins.toLocaleString("en-US")} Wallet Coins`);
+    if (payload.comp_pass_days > 0) {
+      compParts.push(`+${payload.comp_pass_days}d ${payload.comp_pass_tier === "ultra" ? "Ultra" : "Paid"} Pass`);
+    }
+    const compSummary = compParts.length
+      ? ` and grant <strong>${escapeHtml(compParts.join(" + "))}</strong> to <strong>${Number(data.with_account_count || 0).toLocaleString("en-US")}</strong> account${data.with_account_count === 1 ? "" : "s"}`
+      : "";
+
+    const summaryEl = $("bc-confirm-summary");
+    if (summaryEl) {
+      summaryEl.innerHTML = `You are about to send <strong>"${escapeHtml(payload.subject)}"</strong> from <code>${escapeHtml(data.from)}</code> to <strong>${Number(data.total).toLocaleString("en-US")}</strong> recipient${data.total === 1 ? "" : "s"}${compSummary}. Type <code>SEND</code> below to confirm.`;
+    }
+    const input = $("bc-confirm-input");
+    if (input) input.value = "";
+    const confirmBtn = $("bc-confirm-send-btn");
+    if (confirmBtn) confirmBtn.disabled = true;
+    $("bc-confirm-box")?.classList.remove("hidden");
+    input?.focus();
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("bc-confirm-input")?.addEventListener("input", (e) => {
+  const ok = e.target.value.trim() === "SEND";
+  const confirmBtn = $("bc-confirm-send-btn");
+  if (confirmBtn) confirmBtn.disabled = !ok || bcState.sending;
+});
+
+$("bc-confirm-cancel-btn")?.addEventListener("click", () => hideBroadcastConfirm());
+
+$("bc-stop-btn")?.addEventListener("click", () => {
+  bcState.stopRequested = true;
+  const label = $("bc-progress-label");
+  if (label) label.textContent = "Stopping after current batch…";
+});
+
+$("bc-confirm-send-btn")?.addEventListener("click", async () => {
+  const snap = bcState.pendingSnapshot;
+  if (!snap || bcState.sending) return;
+
+  bcState.sending = true;
+  bcState.stopRequested = false;
+  hideBroadcastConfirm();
+
+  const progressBox = $("bc-progress-box");
+  const progressBar = $("bc-progress-bar");
+  const progressLabel = $("bc-progress-label");
+  const progressStats = $("bc-progress-stats");
+  const progressErrors = $("bc-progress-errors");
+  const stopBtn = $("bc-stop-btn");
+  const prepareBtn = $("bc-prepare-send-btn");
+
+  progressBox?.classList.remove("hidden");
+  stopBtn?.classList.remove("hidden");
+  if (prepareBtn) prepareBtn.disabled = true;
+  if (progressErrors) {
+    progressErrors.classList.add("hidden");
+    progressErrors.textContent = "";
+  }
+
+  const total = snap.recipients.length;
+  const BATCH_SIZE = 25;
+  let processed = 0;
+  let totalSent = 0;
+  let totalFailed = 0;
+  let totalGranted = 0;
+  let totalGrantFailed = 0;
+  const allErrorLines = [];
+
+  const updateProgressUi = (labelText) => {
+    const pct = total > 0 ? Math.min(100, Math.round((processed / total) * 100)) : 100;
+    if (progressBar) progressBar.style.width = `${pct}%`;
+    if (progressLabel) progressLabel.textContent = labelText;
+    if (progressStats) {
+      const compText = snap.payload.comp_coins > 0 || snap.payload.comp_pass_days > 0
+        ? ` · Granted ${totalGranted} (grant failed ${totalGrantFailed})`
+        : "";
+      progressStats.textContent = `Processed ${processed}/${total} (${pct}%) · Sent ${totalSent} · Failed ${totalFailed}${compText}`;
+    }
+    if (progressErrors && allErrorLines.length) {
+      progressErrors.textContent = allErrorLines.join("\n");
+      progressErrors.classList.remove("hidden");
+    }
+  };
+
+  updateProgressUi(`Sending batch 1 of ${Math.ceil(total / BATCH_SIZE)}…`);
+
+  try {
+    for (let i = 0; i < total; i += BATCH_SIZE) {
+      if (bcState.stopRequested) break;
+      const chunk = snap.recipients.slice(i, i + BATCH_SIZE);
+      const batchNum = Math.floor(i / BATCH_SIZE) + 1;
+      const batchTotal = Math.ceil(total / BATCH_SIZE);
+      updateProgressUi(`Sending batch ${batchNum} of ${batchTotal}…`);
+
+      try {
+        const res = await api("/api/broadcast", {
+          method: "POST",
+          body: JSON.stringify({
+            ...snap.payload,
+            action: "send_batch",
+            recipients: chunk,
+          }),
+        });
+        processed += chunk.length;
+        totalSent += Number(res.sent || 0);
+        totalFailed += Number(res.failed || 0);
+        totalGranted += Number(res.granted || 0);
+        totalGrantFailed += Number(res.grant_failed || 0);
+        for (const errItem of res.errors || []) {
+          allErrorLines.push(`[email] ${errItem.email}: ${errItem.error}`);
+        }
+        for (const gErr of res.grant_errors || []) {
+          allErrorLines.push(`[grant] ${gErr.email}: ${gErr.error}`);
+        }
+      } catch (batchErr) {
+        processed += chunk.length;
+        totalFailed += chunk.length;
+        allErrorLines.push(`[batch ${batchNum}] ${batchErr.message}`);
+      }
+      updateProgressUi(`Sending batch ${batchNum} of ${batchTotal}…`);
+    }
+
+    const doneLabel = bcState.stopRequested
+      ? `Stopped (${totalSent} sent, ${totalFailed} failed)`
+      : totalFailed === 0 && totalGrantFailed === 0
+        ? `Broadcast complete! Sent ${totalSent} email${totalSent === 1 ? "" : "s"}.`
+        : `Broadcast finished with errors (${totalSent} sent, ${totalFailed} failed).`;
+    updateProgressUi(doneLabel);
+    showToast(doneLabel, totalFailed > 0 || totalGrantFailed > 0);
+
+    if (totalGranted > 0) {
+      await loadAll();
+    }
+  } finally {
+    bcState.sending = false;
+    bcState.stopRequested = false;
+    stopBtn?.classList.add("hidden");
+    if (prepareBtn) prepareBtn.disabled = false;
+  }
+});
+

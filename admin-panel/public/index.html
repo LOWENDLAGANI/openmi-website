@@ -674,6 +674,7 @@
         </div>
         <div class="panel-head-actions">
           <input id="user-search" type="search" class="input input-search" placeholder="Filter by email or ID…" />
+          <a href="#broadcast-panel" class="btn btn-secondary">Global Email</a>
           <button type="button" class="btn btn-secondary" id="toggle-create-user-btn">+ New User</button>
         </div>
       </div>
@@ -708,6 +709,151 @@
           </tbody>
         </table>
       </div>
+    </section>
+
+    <section class="panel" id="broadcast-panel" aria-labelledby="broadcast-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="broadcast-heading">Global Email Broadcast &amp; Compensation</h2>
+          <p class="panel-desc">
+            Send an announcement, apology, or invite-back email to your signed-up users via Resend, with optional Wallet Coins or Paid/Ultra Pass compensation credited automatically.
+          </p>
+        </div>
+        <div class="panel-head-actions">
+          <button type="button" class="btn btn-secondary" id="bc-load-apology-btn">Load Apology Template</button>
+          <button type="button" class="btn btn-secondary" id="bc-refresh-btn">Refresh Counts</button>
+        </div>
+      </div>
+
+      <div id="bc-env-warning" class="bc-banner bc-banner-warn hidden"></div>
+
+      <form id="broadcast-form" class="bc-form" novalidate>
+        <div class="bc-grid-2">
+          <div class="field">
+            <label for="bc-audience">Target Audience (banned users always excluded)</label>
+            <select id="bc-audience" class="select">
+              <option value="all">All signed-up users</option>
+              <option value="free">Free users only</option>
+              <option value="paid">Active Paid Pass users</option>
+              <option value="ultra">Active Ultra Pass users</option>
+              <option value="unconfirmed">Unconfirmed email sign-ups</option>
+              <option value="waitlist">Active Waitlist entries</option>
+              <option value="all_and_waitlist">All signed-up users + Active Waitlist</option>
+            </select>
+            <span class="field-help" id="bc-audience-summary">Loading recipient counts…</span>
+          </div>
+
+          <div class="field">
+            <label for="bc-from">From Address (verified Resend domain)</label>
+            <input id="bc-from" type="text" class="input mono" placeholder="Openmi <hello@openmi.space>" autocomplete="off" />
+            <span class="field-help" id="bc-from-help">Defaults to <code>Openmi &lt;hello@openmi.space&gt;</code> (editable per broadcast).</span>
+          </div>
+        </div>
+
+        <div class="bc-grid-2">
+          <div class="field">
+            <label for="bc-subject">Email Subject</label>
+            <input id="bc-subject" type="text" class="input" maxlength="200" placeholder="We're sorry about the sign-up bug — here's a gift from Openmi" required />
+          </div>
+
+          <div class="field">
+            <label for="bc-reply-to">Reply-To (optional)</label>
+            <input id="bc-reply-to" type="email" class="input mono" placeholder="support@openmi.space" autocomplete="off" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="bc-heading">Email Header Title (optional — defaults to Subject)</label>
+          <input id="bc-heading" type="text" class="input" maxlength="200" placeholder="We fixed the sign-up issue — come back to Openmi" />
+        </div>
+
+        <div class="field">
+          <label for="bc-message">Message Body</label>
+          <textarea id="bc-message" class="input bc-textarea" rows="7" placeholder="Write your message here. Separate paragraphs with blank lines. You can optionally use {{email}} to insert the recipient's email address." required></textarea>
+          <span class="field-help">Blank lines become paragraphs. HTML is escaped safely and wrapped in the Openmi branded email layout.</span>
+        </div>
+
+        <div class="bc-grid-2">
+          <div class="field">
+            <label for="bc-cta-label">Button Label (optional)</label>
+            <input id="bc-cta-label" type="text" class="input" maxlength="80" placeholder="Open Openmi Dashboard" />
+          </div>
+          <div class="field">
+            <label for="bc-cta-url">Button URL (optional, https://)</label>
+            <input id="bc-cta-url" type="url" class="input mono" maxlength="500" placeholder="https://www.openmi.space/dashboard" />
+          </div>
+        </div>
+
+        <div class="bc-comp-box">
+          <div class="bc-comp-head">
+            <strong>Optional Compensation Grant</strong>
+            <span class="hint">Leave at 0 to send an email without granting credits or pass days.</span>
+          </div>
+          <div class="bc-grid-4">
+            <div class="field">
+              <label for="bc-comp-coins">Wallet Coins (+)</label>
+              <input id="bc-comp-coins" type="number" min="0" max="100000" step="1" value="0" class="input mono" />
+            </div>
+            <div class="field">
+              <label for="bc-comp-pass-days">Bonus Pass Days (+)</label>
+              <input id="bc-comp-pass-days" type="number" min="0" max="365" step="1" value="0" class="input mono" />
+            </div>
+            <div class="field">
+              <label for="bc-comp-pass-tier">Pass Tier</label>
+              <select id="bc-comp-pass-tier" class="select">
+                <option value="paid">Paid Pass</option>
+                <option value="ultra">Ultra Pass</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="bc-comp-note">Compensation Note</label>
+              <input id="bc-comp-note" type="text" class="input" maxlength="240" placeholder="Apology gift for the sign-up bug" />
+            </div>
+          </div>
+          <p class="field-help" style="margin:8px 0 0;">
+            Compensation is credited automatically to each recipient with an Openmi account (skipped for waitlist-only emails) and highlighted inside this email without sending duplicate coin/pass emails.
+          </p>
+        </div>
+
+        <div class="bc-test-row">
+          <div class="field" style="flex:1;min-width:220px;">
+            <label for="bc-test-email">Send a Test Email First (no DB credits granted)</label>
+            <input id="bc-test-email" type="email" class="input mono" placeholder="you@example.com" autocomplete="off" />
+          </div>
+          <button type="button" class="btn btn-secondary" id="bc-test-btn">Send Test Email</button>
+        </div>
+
+        <div class="bc-actions">
+          <button type="button" class="btn btn-secondary" id="bc-preview-btn">Preview Email &amp; Recipients</button>
+          <button type="button" class="btn btn-primary" id="bc-prepare-send-btn">Review &amp; Send Broadcast…</button>
+        </div>
+
+        <div id="bc-confirm-box" class="bc-confirm-box hidden">
+          <div id="bc-confirm-summary" class="bc-confirm-summary"></div>
+          <div class="bc-confirm-controls">
+            <input id="bc-confirm-input" type="text" class="input mono" placeholder="Type SEND to confirm" autocomplete="off" style="max-width:200px;" />
+            <button type="button" class="btn btn-primary" id="bc-confirm-send-btn" disabled>Confirm &amp; Send Now</button>
+            <button type="button" class="btn btn-ghost" id="bc-confirm-cancel-btn">Cancel</button>
+          </div>
+        </div>
+
+        <div id="bc-progress-box" class="bc-progress-box hidden">
+          <div class="bc-progress-head">
+            <strong id="bc-progress-label">Sending broadcast…</strong>
+            <button type="button" class="btn btn-sm btn-danger-ghost hidden" id="bc-stop-btn">Stop</button>
+          </div>
+          <div class="bc-progress-track">
+            <div id="bc-progress-bar" class="bc-progress-bar" style="width:0%;"></div>
+          </div>
+          <div id="bc-progress-stats" class="field-help mono" style="margin-top:6px;"></div>
+          <div id="bc-progress-errors" class="bc-errors hidden"></div>
+        </div>
+
+        <div id="bc-preview-box" class="bc-preview-box hidden">
+          <div class="bc-preview-meta" id="bc-preview-meta"></div>
+          <iframe id="bc-preview-frame" class="bc-preview-frame" sandbox="" title="Broadcast email preview"></iframe>
+        </div>
+      </form>
     </section>
 
     <section class="panel" aria-labelledby="codes-heading">
