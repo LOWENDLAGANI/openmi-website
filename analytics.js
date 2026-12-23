@@ -80,11 +80,7 @@
     if (link) {
       const href = link.getAttribute("href") || "";
       if (/\.(apk|exe|zip)(\?|$)/i.test(href) || /releases\/latest/i.test(href)) {
-        const platform = /\.apk/i.test(href)
-          ? "android"
-          : /Openmi-Desktop|\.exe|\.zip/i.test(href)
-            ? "desktop"
-            : "cli";
+        const platform = /\.apk/i.test(href) ? "android" : "cli";
         track("download_click", { platform, href });
       }
     }

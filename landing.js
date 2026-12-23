@@ -7,7 +7,6 @@
   const OPENMI_CONFIG = {
     cliVersion: "0.4.0",
     androidVersion: "1.7.1",
-    desktopVersion: "1.4.0",
     starterTokens: "2M",
   };
 
@@ -163,7 +162,6 @@
   function applyMetadata(meta) {
     const cliLabel = formatVersion(meta.cli || meta.version, OPENMI_CONFIG.cliVersion);
     const androidLabel = formatVersion(meta.android, OPENMI_CONFIG.androidVersion);
-    const desktopLabel = formatVersion(meta.desktop, OPENMI_CONFIG.desktopVersion);
     const starterTokens = String(meta.starter_tokens || OPENMI_CONFIG.starterTokens).trim();
 
     document.querySelectorAll("[data-openmi-version]").forEach((el) => {
@@ -171,9 +169,6 @@
     });
     document.querySelectorAll("[data-openmi-android-version]").forEach((el) => {
       el.textContent = androidLabel;
-    });
-    document.querySelectorAll("[data-openmi-desktop-version]").forEach((el) => {
-      el.textContent = desktopLabel;
     });
     document.querySelectorAll("[data-openmi-starter-tokens]").forEach((el) => {
       el.textContent = starterTokens;
@@ -184,7 +179,6 @@
     applyMetadata({
       cli: OPENMI_CONFIG.cliVersion,
       android: OPENMI_CONFIG.androidVersion,
-      desktop: OPENMI_CONFIG.desktopVersion,
       starter_tokens: OPENMI_CONFIG.starterTokens,
     });
 
@@ -204,7 +198,6 @@
     const repos = [
       "LOWENDLAGANI/Openmi-cli",
       "LOWENDLAGANI/Openmi-Android",
-      "LOWENDLAGANI/Openmi-Desktop",
     ];
     Promise.all(
       repos.map((r) =>

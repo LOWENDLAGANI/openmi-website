@@ -1,7 +1,6 @@
 (function () {
   const DEFAULT_VERSION = "0.4.0";
   const DEFAULT_ANDROID_VERSION = "1.7.1";
-  const DEFAULT_DESKTOP_VERSION = "1.4.0";
   const THEME_STORAGE_KEY = "openmi_landing_theme";
 
   // Apply persisted dark mode immediately before paint to keep theme synced across all pages
@@ -183,7 +182,7 @@
     return `v${clean || DEFAULT_VERSION}`;
   }
 
-  function applyVersion(versionText, androidVersionText, desktopVersionText, desktopSha256) {
+  function applyVersion(versionText, androidVersionText) {
     const label = formatVersion(versionText);
     document.querySelectorAll("[data-openmi-version]").forEach((el) => {
       el.textContent = label;
@@ -192,30 +191,6 @@
       const androidLabel = formatVersion(androidVersionText);
       document.querySelectorAll("[data-openmi-android-version]").forEach((el) => {
         el.textContent = androidLabel;
-      });
-    }
-    if (desktopVersionText) {
-      const cleanDesktop = String(desktopVersionText).trim().replace(/^v/i, "");
-      const desktopLabel = formatVersion(desktopVersionText);
-      document.querySelectorAll("[data-openmi-desktop-version]").forEach((el) => {
-        el.textContent = desktopLabel;
-      });
-      document.querySelectorAll("[data-openmi-desktop-exe]").forEach((el) => {
-        el.setAttribute(
-          "href",
-          `https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/download/v${cleanDesktop}/Openmi-Desktop_${cleanDesktop}_x64-setup.exe`,
-        );
-      });
-      document.querySelectorAll("[data-openmi-desktop-zip]").forEach((el) => {
-        el.setAttribute(
-          "href",
-          `https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/download/v${cleanDesktop}/Openmi-Desktop_${cleanDesktop}_x64-portable.zip`,
-        );
-      });
-    }
-    if (desktopSha256) {
-      document.querySelectorAll("[data-openmi-desktop-sha256]").forEach((el) => {
-        el.textContent = desktopSha256;
       });
     }
   }
@@ -256,12 +231,10 @@
     fetch("/version.json", { cache: "no-cache" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data && (data.cli || data.version || data.android || data.desktop)) {
+        if (data && (data.cli || data.version || data.android)) {
           applyVersion(
             data.cli || data.version || DEFAULT_VERSION,
             data.android || DEFAULT_ANDROID_VERSION,
-            data.desktop || DEFAULT_DESKTOP_VERSION,
-            data.desktop_sha256 || "",
           );
         }
       })
@@ -276,7 +249,7 @@
     if (!sidebar) return;
     const brandSub = sidebar.querySelector(".brand-sub");
     if (brandSub) {
-      brandSub.textContent = "Android · CLI · Desktop · Web";
+      brandSub.textContent = "Android · CLI · Web";
     }
     const sideNav = sidebar.querySelector(".side-nav");
     if (sideNav) {

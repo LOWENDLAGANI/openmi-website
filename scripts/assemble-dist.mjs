@@ -51,61 +51,32 @@ async function fetchLatestReleaseVersion(repo) {
   }
 }
 
-async function fetchDesktopSha256(tag) {
-  if (!tag) return "";
-  try {
-    const clean = String(tag).replace(/^v/i, "");
-    const resp = await fetch(
-      `https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/download/v${clean}/SHA256SUMS.txt`,
-      { signal: AbortSignal.timeout(5000) },
-    );
-    if (!resp.ok) return "";
-    const text = await resp.text();
-    const exeLine = text
-      .split(/\r?\n/)
-      .find((line) => /\.exe\s*$/i.test(line.trim()));
-    if (!exeLine) return "";
-    const hash = exeLine.trim().split(/\s+/)[0] || "";
-    return /^[a-f0-9]{64}$/i.test(hash) ? hash : "";
-  } catch {
-    return "";
-  }
-}
-
 const versionFile = join(rootDir, "version.json");
 const fallbackVersions = existsSync(versionFile)
   ? JSON.parse(readFileSync(versionFile, "utf8"))
-  : { version: "0.3.27", cli: "0.3.27", android: "1.4.7", desktop: "1.3.3", desktop_sha256: "" };
+  : { version: "0.3.27", cli: "0.3.27", android: "1.4.7" };
 
 const skipGithubFetch = (process.env.SKIP_GITHUB_VERSION_FETCH || "").trim().toLowerCase() === "true";
-const [liveCli, liveAndroid, liveDesktop] = skipGithubFetch
-  ? [null, null, null]
+const [liveCli, liveAndroid] = skipGithubFetch
+  ? [null, null]
   : await Promise.all([
       fetchLatestReleaseVersion("LOWENDLAGANI/Openmi-cli"),
       fetchLatestReleaseVersion("LOWENDLAGANI/Openmi-Android"),
-      fetchLatestReleaseVersion("LOWENDLAGANI/Openmi-Desktop"),
     ]);
 
 const resolvedCli = liveCli || fallbackVersions.cli || fallbackVersions.version;
 const resolvedAndroid = liveAndroid || fallbackVersions.android;
-const resolvedDesktop = liveDesktop || fallbackVersions.desktop || "1.3.3";
-const resolvedDesktopSha = skipGithubFetch
-  ? fallbackVersions.desktop_sha256 || ""
-  : (await fetchDesktopSha256(resolvedDesktop)) || fallbackVersions.desktop_sha256 || "";
-
 const resolvedStarterTokens = fallbackVersions.starter_tokens || "2M";
 
 const generatedVersionPayload = {
   version: resolvedCli,
   cli: resolvedCli,
   android: resolvedAndroid,
-  desktop: resolvedDesktop,
-  desktop_sha256: resolvedDesktopSha,
   starter_tokens: resolvedStarterTokens,
 };
 writeFileSync(join(distDir, "version.json"), `${JSON.stringify(generatedVersionPayload, null, 2)}\n`, "utf8");
 console.log(
-  `Generated dist/version.json (cli=${resolvedCli}${liveCli ? " [github]" : " [fallback]"}, android=${resolvedAndroid}${liveAndroid ? " [github]" : " [fallback]"}, desktop=${resolvedDesktop}${liveDesktop ? " [github]" : " [fallback]"})`,
+  `Generated dist/version.json (cli=${resolvedCli}${liveCli ? " [github]" : " [fallback]"}, android=${resolvedAndroid}${liveAndroid ? " [github]" : " [fallback]"})`,
 );
 
 const distNavPath = join(distDir, "nav.js");
@@ -121,12 +92,6 @@ if (existsSync(distNavPath)) {
     navSrc = navSrc.replace(
       /const DEFAULT_ANDROID_VERSION = "[^"]+";/,
       `const DEFAULT_ANDROID_VERSION = ${JSON.stringify(String(resolvedAndroid))};`,
-    );
-  }
-  if (resolvedDesktop) {
-    navSrc = navSrc.replace(
-      /const DEFAULT_DESKTOP_VERSION = "[^"]+";/,
-      `const DEFAULT_DESKTOP_VERSION = ${JSON.stringify(String(resolvedDesktop))};`,
     );
   }
   writeFileSync(distNavPath, navSrc, "utf8");
@@ -145,12 +110,6 @@ if (existsSync(distLandingPath)) {
     landingSrc = landingSrc.replace(
       /androidVersion:\s*"[^"]+"/,
       `androidVersion: ${JSON.stringify(String(resolvedAndroid))}`,
-    );
-  }
-  if (resolvedDesktop) {
-    landingSrc = landingSrc.replace(
-      /desktopVersion:\s*"[^"]+"/,
-      `desktopVersion: ${JSON.stringify(String(resolvedDesktop))}`,
     );
   }
   if (resolvedStarterTokens) {
