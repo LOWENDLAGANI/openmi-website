@@ -673,11 +673,21 @@
           <p class="panel-desc">Manage quota wallet, non-expiring Rewards, and Paid/Ultra pass windows (<code>paid_until</code>).</p>
         </div>
         <div class="panel-head-actions">
-          <input id="user-search" type="search" class="input input-search" placeholder="Filter by email or ID…" />
+          <input id="user-search" type="search" class="input input-search" placeholder="Filter by email, ID, or platform…" />
+          <select id="user-platform-filter" class="select" style="width:auto;" aria-label="Filter by signup platform">
+            <option value="">All platforms</option>
+            <option value="website">Website</option>
+            <option value="android">Android</option>
+            <option value="cli">CLI</option>
+            <option value="other">Other</option>
+            <option value="unknown">Legacy / Unknown</option>
+          </select>
           <a href="#broadcast-panel" class="btn btn-secondary">Global Email</a>
           <button type="button" class="btn btn-secondary" id="toggle-create-user-btn">+ New User</button>
         </div>
       </div>
+
+      <div id="users-platform-summary" class="platform-summary" aria-label="Signup platform breakdown"></div>
 
       <div id="create-user-form" class="create-box hidden">
         <div class="create-grid">
@@ -698,6 +708,7 @@
           <thead>
             <tr>
               <th>User</th>
+              <th>Platform</th>
               <th>Pass Window</th>
               <th>Quota / Rewards</th>
               <th>Active Model</th>
@@ -705,7 +716,7 @@
             </tr>
           </thead>
           <tbody id="users-tbody">
-            <tr><td colspan="5" class="empty-cell">Loading users…</td></tr>
+            <tr><td colspan="6" class="empty-cell">Loading users…</td></tr>
           </tbody>
         </table>
       </div>

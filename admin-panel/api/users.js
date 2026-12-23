@@ -8,6 +8,20 @@ function isCurrentlyBanned(user) {
   return Number.isFinite(ts) && ts > Date.now();
 }
 
+export function normalizeSignupPlatform(raw) {
+  const val = String(raw || "").trim().toLowerCase();
+  if (val === "cli" || val === "android" || val === "website" || val === "desktop" || val === "admin") {
+    return val;
+  }
+  return null;
+}
+
+export function extractUserSignupPlatform(user) {
+  return normalizeSignupPlatform(
+    user?.user_metadata?.signup_platform ?? user?.raw_user_meta_data?.signup_platform,
+  );
+}
+
 async function fetchAllAuthUsers() {
   const all = [];
   const perPage = 200;
@@ -39,6 +53,7 @@ export default async function handler(req, res) {
       }
 
       const nowMs = Date.now();
+      const platformCounts = { cli: 0, android: 0, website: 0, other: 0, unknown: 0 };
       const users = rawUsers.map((u) => {
         const c = creditMap.get(u.id);
         const paidUntil = c?.paid_until || null;
@@ -46,12 +61,19 @@ export default async function handler(req, res) {
         const isUltra = Boolean(ultraUntil && Date.parse(ultraUntil) > nowMs);
         const isPaid = isUltra || Boolean(paidUntil && Date.parse(paidUntil) > nowMs);
         const passActive = Boolean(c?.active_model && c?.pass_expires_at && Date.parse(c.pass_expires_at) > nowMs);
+        const signupPlatform = extractUserSignupPlatform(u);
+        if (signupPlatform === "cli") platformCounts.cli += 1;
+        else if (signupPlatform === "android") platformCounts.android += 1;
+        else if (signupPlatform === "website") platformCounts.website += 1;
+        else if (signupPlatform) platformCounts.other += 1;
+        else platformCounts.unknown += 1;
         return {
           id: u.id,
           email: u.email || "(no email)",
           created_at: u.created_at || null,
           last_sign_in_at: u.last_sign_in_at || null,
           banned: isCurrentlyBanned(u),
+          signup_platform: signupPlatform,
           plan: isUltra ? "ultra" : isPaid ? "paid" : "free",
           is_ultra: isUltra,
           is_paid: isPaid,
@@ -72,7 +94,7 @@ export default async function handler(req, res) {
         };
       });
 
-      return sendJson(res, 200, { users, total: users.length });
+      return sendJson(res, 200, { users, total: users.length, platform_counts: platformCounts });
     }
 
     if (req.method === "POST") {
@@ -92,6 +114,9 @@ export default async function handler(req, res) {
             email,
             password,
             email_confirm: true,
+            user_metadata: {
+              signup_platform: normalizeSignupPlatform(body.signup_platform) || "admin",
+            },
           }),
         });
         const newId = created?.id;

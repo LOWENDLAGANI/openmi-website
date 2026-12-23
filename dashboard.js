@@ -628,6 +628,44 @@ async function generateQuickLoginCode() {
   }
 }
 
+const SIGNUP_PLATFORM_STORAGE_KEY = "openmi_pending_signup_platform";
+const NEW_USER_WINDOW_MS = 15 * 60 * 1000;
+let stampedSignupUserId = "";
+
+async function stampSignupPlatformIfNew(session) {
+  const user = session?.user;
+  if (!user || stampedSignupUserId === user.id) return;
+  stampedSignupUserId = user.id;
+
+  let pending = "";
+  try {
+    const raw = localStorage.getItem(SIGNUP_PLATFORM_STORAGE_KEY);
+    if (raw) {
+      localStorage.removeItem(SIGNUP_PLATFORM_STORAGE_KEY);
+      const parsed = JSON.parse(raw);
+      if (
+        parsed &&
+        typeof parsed.platform === "string" &&
+        Number.isFinite(parsed.ts) &&
+        Date.now() - parsed.ts <= NEW_USER_WINDOW_MS
+      ) {
+        pending = parsed.platform;
+      }
+    }
+  } catch (_) {}
+
+  const existing = String(user.user_metadata?.signup_platform || "").trim();
+  if (existing) return;
+  const createdMs = Date.parse(user.created_at || "");
+  if (!Number.isFinite(createdMs) || Date.now() - createdMs > NEW_USER_WINDOW_MS) return;
+  const platform = pending || "website";
+  try {
+    await supabase.auth.updateUser({ data: { signup_platform: platform } });
+  } catch (_) {
+    // Best-effort tracking; never block dashboard load.
+  }
+}
+
 function applyAuth(session) {
   currentSession = session;
   const signedIn = Boolean(session?.user);
@@ -636,6 +674,7 @@ function applyAuth(session) {
   $("signed-out-section")?.classList.toggle("hidden", signedIn);
 
   if (signedIn) {
+    stampSignupPlatformIfNew(session);
     if ($("sidebar-email")) $("sidebar-email").textContent = session.user.email || session.user.id;
     if (!currentCredits) {
       $("dashboard-skeleton")?.classList.remove("hidden");

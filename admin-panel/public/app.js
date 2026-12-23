@@ -707,17 +707,76 @@ function renderFreePoolEditor() {
   });
 }
 
+function formatPlatformBadge(platform) {
+  const p = String(platform || "").trim().toLowerCase();
+  if (p === "website") return `<span class="badge badge-platform-website">Website</span>`;
+  if (p === "android") return `<span class="badge badge-platform-android">Android</span>`;
+  if (p === "cli") return `<span class="badge badge-platform-cli">CLI</span>`;
+  if (p === "desktop") return `<span class="badge badge-platform-other">Desktop</span>`;
+  if (p === "admin") return `<span class="badge badge-platform-other">Admin</span>`;
+  return `<span class="badge badge-platform-unknown" title="Signed up before platform tracking was enabled">Legacy</span>`;
+}
+
+function getUserPlatformBucket(user) {
+  const p = String(user?.signup_platform || "").trim().toLowerCase();
+  if (p === "website" || p === "android" || p === "cli") return p;
+  if (p) return "other";
+  return "unknown";
+}
+
+function renderUsersPlatformSummary(selectedPlatform) {
+  const container = $("users-platform-summary");
+  if (!container) return;
+  const counts = { all: state.users.length, website: 0, android: 0, cli: 0, other: 0, unknown: 0 };
+  for (const u of state.users) {
+    counts[getUserPlatformBucket(u)] += 1;
+  }
+  const pills = [
+    { key: "", label: "All", count: counts.all },
+    { key: "website", label: "Website", count: counts.website },
+    { key: "android", label: "Android", count: counts.android },
+    { key: "cli", label: "CLI", count: counts.cli },
+  ];
+  if (counts.other > 0) pills.push({ key: "other", label: "Other", count: counts.other });
+  if (counts.unknown > 0) pills.push({ key: "unknown", label: "Legacy", count: counts.unknown });
+
+  container.innerHTML = "";
+  for (const pill of pills) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `platform-pill${selectedPlatform === pill.key ? " is-active" : ""}`;
+    btn.innerHTML = `<span>${escapeHtml(pill.label)}</span><span class="mono">${pill.count}</span>`;
+    btn.addEventListener("click", () => {
+      const sel = $("user-platform-filter");
+      if (sel) sel.value = pill.key;
+      renderUsers();
+    });
+    container.appendChild(btn);
+  }
+}
+
 function renderUsers() {
   const tbody = $("users-tbody");
   const q = ($("user-search").value || "").trim().toLowerCase();
-  const list = state.users.filter(
-    (u) => !q || u.email.toLowerCase().includes(q) || u.id.toLowerCase().includes(q),
-  );
+  const platformFilter = ($("user-platform-filter")?.value || "").trim().toLowerCase();
+  renderUsersPlatformSummary(platformFilter);
+
+  const list = state.users.filter((u) => {
+    const bucket = getUserPlatformBucket(u);
+    if (platformFilter && bucket !== platformFilter) return false;
+    if (!q) return true;
+    const platText = (u.signup_platform || "legacy").toLowerCase();
+    return (
+      u.email.toLowerCase().includes(q) ||
+      u.id.toLowerCase().includes(q) ||
+      platText.includes(q)
+    );
+  });
 
   $("metric-users").textContent = String(state.users.length);
 
   if (list.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" class="empty-cell">${
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-cell">${
       state.users.length === 0 ? "No registered users yet." : "No matching users."
     }</td></tr>`;
     return;
@@ -749,12 +808,17 @@ function renderUsers() {
     const bundleInfo = u.is_paid && passTot > 0 ? `Pass: ${fmtTok(passRem)}/${fmtTok(passTot)} · ` : "";
     const walletInfo = `${bundleInfo}Wallet: ${fmtTok(quotaWallet)} u`;
     const totalTokenInfo = `${fmtTok(totalTokens)} lifetime`;
+    const joinedInfo = u.created_at ? `<div class="hint" style="margin-top:4px;">${escapeHtml(fmtShortDate(u.created_at))}</div>` : "";
 
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>
         <div class="user-email">${escapeHtml(u.email)}</div>
         <div class="user-id">${escapeHtml(u.id)}</div>
+      </td>
+      <td>
+        <div>${formatPlatformBadge(u.signup_platform)}</div>
+        ${joinedInfo}
       </td>
       <td>
         <div>${tierBadge}</div>
@@ -1656,6 +1720,7 @@ $("fp-remaining-input")?.addEventListener("input", updateFreePoolBudgetPreview);
 $("fp-total-input")?.addEventListener("input", updateFreePoolBudgetPreview);
 
 $("user-search").addEventListener("input", renderUsers);
+$("user-platform-filter")?.addEventListener("change", renderUsers);
 
 $("toggle-create-user-btn").addEventListener("click", () => {
   $("create-user-form").classList.toggle("hidden");

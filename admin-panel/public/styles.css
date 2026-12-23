@@ -837,6 +837,74 @@ code, .mono {
   border: 1px solid var(--pink-border);
 }
 
+.badge-platform-website {
+  background: rgba(59, 130, 246, 0.14);
+  color: #1d4ed8;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+}
+
+.badge-platform-android {
+  background: rgba(34, 197, 94, 0.15);
+  color: #15803d;
+  border: 1px solid rgba(34, 197, 94, 0.38);
+}
+
+.badge-platform-cli {
+  background: rgba(139, 92, 246, 0.14);
+  color: #6d28d9;
+  border: 1px solid rgba(139, 92, 246, 0.35);
+}
+
+.badge-platform-other {
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.badge-platform-unknown {
+  background: var(--chrome-soft);
+  color: var(--ink-muted);
+  border: 1px solid var(--border);
+}
+
+.platform-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.platform-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.platform-pill:hover {
+  border-color: var(--border-strong);
+  background: var(--chrome-soft);
+}
+
+.platform-pill.is-active {
+  border-color: var(--pink-border);
+  background: var(--pink-soft);
+  color: var(--pink-ink);
+}
+
+.platform-pill .mono {
+  font-weight: 700;
+}
+
 .row-actions {
   display: flex;
   align-items: center;

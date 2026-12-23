@@ -7,6 +7,8 @@ const APPROVE_ENDPOINT = `${SUPABASE_URL}/functions/v1/cli-auth/approve`;
 const QUICK_LOGIN_EXCHANGE_ENDPOINT = `${SUPABASE_URL}/functions/v1/quick-login/exchange`;
 const CODE_STORAGE_KEY = "openmi_pending_device_code";
 const REF_STORAGE_KEY = "openmi_pending_ref_code";
+const SIGNUP_PLATFORM_STORAGE_KEY = "openmi_pending_signup_platform";
+const NEW_USER_WINDOW_MS = 15 * 60 * 1000;
 
 const initialRef = (new URLSearchParams(window.location.search).get("ref") || "").trim().toUpperCase();
 if (initialRef) {
@@ -27,6 +29,56 @@ const $ = (id) => document.getElementById(id);
 
 let isSignUpMode = false;
 let currentSession = null;
+let isDesktopClient = false;
+
+function getCurrentSignupPlatform() {
+  if (isCliFlow) return isDesktopClient ? "desktop" : "cli";
+  return "website";
+}
+
+function savePendingSignupPlatform(platform) {
+  try {
+    localStorage.setItem(
+      SIGNUP_PLATFORM_STORAGE_KEY,
+      JSON.stringify({ platform, ts: Date.now() }),
+    );
+  } catch (_) {}
+}
+
+function consumePendingSignupPlatform() {
+  try {
+    const raw = localStorage.getItem(SIGNUP_PLATFORM_STORAGE_KEY);
+    if (!raw) return "";
+    localStorage.removeItem(SIGNUP_PLATFORM_STORAGE_KEY);
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed.platform === "string" &&
+      Number.isFinite(parsed.ts) &&
+      Date.now() - parsed.ts <= NEW_USER_WINDOW_MS
+    ) {
+      return parsed.platform;
+    }
+  } catch (_) {}
+  return "";
+}
+
+async function stampSignupPlatformIfNew(session, fallbackPlatform = "") {
+  const user = session?.user;
+  if (!user) return;
+  const existing = String(user.user_metadata?.signup_platform || "").trim();
+  const pending = consumePendingSignupPlatform();
+  if (existing) return;
+  const createdMs = Date.parse(user.created_at || "");
+  if (!Number.isFinite(createdMs) || Date.now() - createdMs > NEW_USER_WINDOW_MS) return;
+  const platform = pending || fallbackPlatform || getCurrentSignupPlatform();
+  if (!platform) return;
+  try {
+    await supabase.auth.updateUser({ data: { signup_platform: platform } });
+  } catch (_) {
+    // Best-effort tracking; never block auth flow.
+  }
+}
 
 function showStatus(msg, kind = "") {
   const el = $("status-msg");
@@ -80,7 +132,7 @@ function initDeviceCode() {
     isCliFlow = false;
   }
 
-  const isDesktopClient =
+  isDesktopClient =
     new URLSearchParams(window.location.search).get("client")?.trim().toLowerCase() === "desktop";
   const codeBox = $("code-box");
   if (codeBox) codeBox.classList.toggle("hidden", !isCliFlow);
@@ -115,10 +167,11 @@ function getSafeNextPath() {
   return "";
 }
 
-function renderView(session) {
+async function renderView(session) {
   currentSession = session;
   $("done-view").classList.add("hidden");
   if (session?.user) {
+    await stampSignupPlatformIfNew(session);
     if (!isCliFlow) {
       const nextPath = getSafeNextPath() || "/dashboard";
       sessionStorage.removeItem(NEXT_STORAGE_KEY);
@@ -144,6 +197,7 @@ async function startOAuth(provider) {
   showStatus("");
   const code = isCliFlow ? $("device-code").value.trim().toUpperCase() : "";
   if (isCliDeviceCode(code)) sessionStorage.setItem(CODE_STORAGE_KEY, code);
+  savePendingSignupPlatform(getCurrentSignupPlatform());
 
   const nextPath = getSafeNextPath();
   const redirectUrl = isCliDeviceCode(code)
@@ -290,9 +344,13 @@ $("email-form").addEventListener("submit", async (e) => {
     }
 
     if (isSignUpMode) {
-      if (window.openmiTrack) window.openmiTrack("signup_start", { method: "email" });
+      const signupPlatform = getCurrentSignupPlatform();
+      if (window.openmiTrack) window.openmiTrack("signup_start", { method: "email", platform: signupPlatform });
       const signUpOptions = {
         emailRedirectTo: `${window.location.origin}/verify`,
+        data: {
+          signup_platform: signupPlatform,
+        },
       };
       if (captchaToken) {
         signUpOptions.captchaToken = captchaToken;
@@ -306,7 +364,7 @@ $("email-form").addEventListener("submit", async (e) => {
         resetTurnstile("turnstile-auth");
         throw error;
       }
-      if (window.openmiTrack) window.openmiTrack("signup_done", { method: "email" });
+      if (window.openmiTrack) window.openmiTrack("signup_done", { method: "email", platform: signupPlatform });
       if (data.session && data.user?.email_confirmed_at) {
         await saveBrowserCredential(email, password);
         renderView(data.session);
