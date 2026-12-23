@@ -5,6 +5,7 @@ let state = {
   models: [],
   users: [],
   payments: [],
+  errorReports: [],
 };
 
 let toastTimer = null;
@@ -1211,7 +1212,7 @@ async function runDiagnostics() {
 async function loadAll() {
   setGlobalError(null);
   try {
-    const [settings, usersRes, devicesRes, paymentsRes, codesRes, waitlistRes, sponsorsRes, broadcastRes] = await Promise.all([
+    const [settings, usersRes, devicesRes, paymentsRes, codesRes, waitlistRes, sponsorsRes, broadcastRes, errorReportsRes] = await Promise.all([
       api("/api/settings"),
       api("/api/users"),
       api("/api/devices").catch(() => ({ devices: [] })),
@@ -1220,6 +1221,7 @@ async function loadAll() {
       api("/api/waitlist").catch(() => ({ entries: [] })),
       api("/api/sponsors").catch(() => ({ sponsors: [], pending_count: 0 })),
       api("/api/broadcast").catch(() => null),
+      api("/api/error-reports"),
     ]);
     renderSettings(settings);
     state.users = usersRes.users || [];
@@ -1249,11 +1251,94 @@ async function loadAll() {
     renderCodes(codesRes.codes || []);
     renderWaitlist(waitlistRes.entries || []);
     renderSponsors(sponsorsRes.sponsors || []);
+    renderErrorReports(errorReportsRes.reports || []);
     if (broadcastRes) renderBroadcastMeta(broadcastRes);
   } catch (err) {
     setGlobalError(
       `Failed to load Supabase data: ${err.message}. Make sure the latest Supabase migrations are applied and SUPABASE_SERVICE_ROLE_KEY is set in Vercel.`,
     );
+  }
+}
+
+function renderErrorReports(reports) {
+  const tbody = $("error-reports-tbody");
+  if (!tbody) return;
+  state.errorReports = reports;
+  const newCount = reports.filter((report) => report.status === "new").length;
+  const badge = $("error-report-count-badge");
+  if (badge) badge.textContent = `${newCount} new`;
+
+  tbody.replaceChildren();
+  if (reports.length === 0) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 6;
+    cell.className = "empty-cell";
+    cell.textContent = "No user error reports yet.";
+    row.appendChild(cell);
+    tbody.appendChild(row);
+    return;
+  }
+
+  for (const report of reports) {
+    const row = document.createElement("tr");
+    const received = document.createElement("td");
+    received.textContent = report.created_at ? new Date(report.created_at).toLocaleString() : "—";
+
+    const platform = document.createElement("td");
+    platform.textContent = String(report.platform || "—").toUpperCase();
+
+    const context = document.createElement("td");
+    context.textContent = [report.path, report.context, report.app_version]
+      .filter(Boolean)
+      .join(" · ") || "—";
+
+    const message = document.createElement("td");
+    message.className = "error-report-message";
+    message.textContent = report.message || "—";
+
+    const status = document.createElement("td");
+    const statusBadge = document.createElement("span");
+    statusBadge.className = report.status === "new" ? "badge badge-warn" : "badge";
+    statusBadge.textContent = report.status === "new" ? "NEW" : "REVIEWED";
+    status.appendChild(statusBadge);
+    const notificationBadge = document.createElement("span");
+    notificationBadge.className = report.notification_sent ? "badge badge-ok" : "badge badge-danger";
+    notificationBadge.textContent = report.notification_sent ? "EMAIL SENT" : "INBOX ONLY";
+    status.appendChild(notificationBadge);
+
+    const action = document.createElement("td");
+    action.className = "col-actions";
+    if (report.status === "new") {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn btn-sm btn-secondary";
+      button.textContent = "Mark reviewed";
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          await api("/api/error-reports", {
+            method: "PATCH",
+            body: JSON.stringify({ id: report.id, status: "reviewed" }),
+          });
+          renderErrorReports(
+            state.errorReports.map((item) =>
+              item.id === report.id ? { ...item, status: "reviewed" } : item,
+            ),
+          );
+          showToast("Error report marked reviewed");
+        } catch (err) {
+          showToast(err.message, true);
+          button.disabled = false;
+        }
+      });
+      action.appendChild(button);
+    } else {
+      action.textContent = "—";
+    }
+
+    row.append(received, platform, context, message, status, action);
+    tbody.appendChild(row);
   }
 }
 
@@ -1768,6 +1853,19 @@ $("purge-devices-btn").addEventListener("click", async () => {
 $("run-diagnostics-btn")?.addEventListener("click", runDiagnostics);
 
 $("refresh-btn").addEventListener("click", loadAll);
+
+$("refresh-error-reports-btn")?.addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    const result = await api("/api/error-reports");
+    renderErrorReports(result.reports || []);
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
 
 $("lock-btn").addEventListener("click", async () => {
   try {

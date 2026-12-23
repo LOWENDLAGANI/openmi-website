@@ -13,6 +13,7 @@ This directory contains the SQL migrations, Row-Level Security (RLS) policies, S
 | Storage Buckets | `receipts` (private, user-scoped upload/read) | `20261126000004_subscription_passes_and_payments.sql` |
 | Security Hardening | RLS lockdown across user/admin tables, service-role-only RPC grants | `20261130000002_audit_fixes.sql` |
 | App Settings & Feature Flags | `app_settings` (`captcha_enabled`, `adblock_guard_enabled`, etc.) | `20261126000003_create_app_settings.sql`, `20261204000001_add_captcha_enabled.sql`, `20261212000002_add_adblock_guard_enabled.sql` |
+| User Error Reports | `error_reports` (service-role only) | `20261223000003_error_reports.sql` |
 
 ## Edge Functions (`supabase/functions/`)
 
@@ -20,6 +21,7 @@ This directory contains the SQL migrations, Row-Level Security (RLS) policies, S
 - `claim-compensation` — Authenticated click-to-claim endpoint for per-recipient email compensation links (`verify_jwt = true`).
 - `quick-login` — One-time expiring cross-device login codes (`verify_jwt = false` solely for `POST /exchange`; `/issue` requires `verifyAuthenticatedUser()`).
 - `track` — Lightweight privacy-friendly funnel analytics ingestion.
+- `track` also accepts private, rate-limited error reports from the website, CLI, and Android app. To email each report to the operator, set the Supabase secrets `ERROR_REPORT_EMAIL` and `RESEND_API_KEY`; `ERROR_REPORT_FROM_EMAIL` optionally overrides the sender. Reports are still stored if email delivery is not configured.
 
 ## Security Invariants
 

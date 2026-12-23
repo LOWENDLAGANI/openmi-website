@@ -611,6 +611,12 @@ code, .mono {
   padding: 28px 12px !important;
 }
 
+.error-report-message {
+  max-width: 520px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* Per-model fallbacks drawer */
 .fallbacks-row td {
   background: var(--surface-subtle);

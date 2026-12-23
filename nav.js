@@ -44,6 +44,13 @@
     document.head.appendChild(s);
   }
 
+  if (!document.querySelector('script[src^="/error-reporter.js"]')) {
+    const reporter = document.createElement("script");
+    reporter.src = "/error-reporter.js";
+    reporter.defer = true;
+    document.head.appendChild(reporter);
+  }
+
   // Auto-load unified Openmi Motion system (View Transitions, Spring, Morph, Stagger)
   if (!document.querySelector('link[href^="/motion.css"]')) {
     const link = document.createElement("link");

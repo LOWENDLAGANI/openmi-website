@@ -186,6 +186,36 @@
       </div>
     </section>
 
+    <section class="panel" aria-labelledby="error-reports-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="error-reports-heading">User Error Reports</h2>
+          <p class="panel-desc">One-tap reports from the website, CLI, and Android app. Reports are private to this admin console.</p>
+        </div>
+        <div class="panel-head-actions">
+          <span class="badge" id="error-report-count-badge">0 new</span>
+          <button type="button" class="btn btn-secondary" id="refresh-error-reports-btn">Refresh Reports</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="error-reports-table">
+          <thead>
+            <tr>
+              <th>Received</th>
+              <th>App</th>
+              <th>Page / Context</th>
+              <th>Error</th>
+              <th>Status</th>
+              <th class="col-actions">Action</th>
+            </tr>
+          </thead>
+          <tbody id="error-reports-tbody">
+            <tr><td colspan="6" class="empty-cell">Loading error reports…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="panel" aria-labelledby="payments-heading">
       <div class="panel-head">
         <div>

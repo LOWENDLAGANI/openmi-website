@@ -1,0 +1,50 @@
+.om-error-report {
+  display: inline-flex;
+  align-items: center;
+  margin: 4px 0 0 8px;
+  padding: 3px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.78em;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+  opacity: 0.85;
+}
+
+.om-error-report:hover,
+.om-error-report:focus-visible {
+  opacity: 1;
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.om-error-report:disabled {
+  cursor: default;
+}
+
+.om-error-report.is-sent {
+  color: #15803d;
+}
+
+.om-runtime-error {
+  position: fixed;
+  z-index: 9999;
+  inset: auto 16px 16px 16px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 12px 14px;
+  border: 1px solid #fca5a5;
+  border-radius: 12px;
+  background: #fff7f7;
+  color: #7f1d1d;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 16%);
+  font: 14px/1.5 system-ui, sans-serif;
+}
+
+.om-runtime-error .om-error-report {
+  color: #7f1d1d;
+}
