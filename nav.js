@@ -1,7 +1,7 @@
 (function () {
-  const DEFAULT_VERSION = "0.3.29";
-  const DEFAULT_ANDROID_VERSION = "1.5.4";
-  const DEFAULT_DESKTOP_VERSION = "1.3.5";
+  const DEFAULT_VERSION = "0.4.0";
+  const DEFAULT_ANDROID_VERSION = "1.7.1";
+  const DEFAULT_DESKTOP_VERSION = "1.4.0";
   const THEME_STORAGE_KEY = "openmi_landing_theme";
 
   // Apply persisted dark mode immediately before paint to keep theme synced across all pages
@@ -220,6 +220,37 @@
     }
   }
 
+  function syncLatestAndroidRelease() {
+    if (typeof fetch !== "function") return;
+    const cacheKey = "openmi_latest_android_release_v1";
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
+      if (cached && cached.tag && Date.now() - cached.ts < 5 * 60 * 1000) {
+        const label = formatVersion(cached.tag);
+        document.querySelectorAll("[data-openmi-android-version]").forEach((el) => {
+          el.textContent = label;
+        });
+        return;
+      }
+    } catch (_) {}
+    fetch("https://api.github.com/repos/LOWENDLAGANI/Openmi-Android/releases/latest", {
+      headers: { Accept: "application/vnd.github+json" },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((rel) => {
+        const tag = rel && typeof rel.tag_name === "string" ? rel.tag_name.trim() : "";
+        if (!tag) return;
+        try {
+          sessionStorage.setItem(cacheKey, JSON.stringify({ tag, ts: Date.now() }));
+        } catch (_) {}
+        const label = formatVersion(tag);
+        document.querySelectorAll("[data-openmi-android-version]").forEach((el) => {
+          el.textContent = label;
+        });
+      })
+      .catch(() => {});
+  }
+
   function syncVersionFromConfig() {
     if (typeof fetch !== "function") return;
     fetch("/version.json", { cache: "no-cache" })
@@ -234,7 +265,10 @@
           );
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        syncLatestAndroidRelease();
+      });
   }
 
   function renderConsoleSidebarNav(current) {

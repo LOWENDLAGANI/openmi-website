@@ -3,7 +3,9 @@
   "outputDirectory": "dist",
   "redirects": [
     { "source": "/waitlist", "destination": "/download", "permanent": true },
-    { "source": "/waitlist.html", "destination": "/download", "permanent": true }
+    { "source": "/waitlist.html", "destination": "/download", "permanent": true },
+    { "source": "/apk", "destination": "https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/openmi-android.apk", "permanent": false },
+    { "source": "/download/android", "destination": "https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/openmi-android.apk", "permanent": false }
   ],
   "rewrites": [
     { "source": "/try", "destination": "/try.html" },
