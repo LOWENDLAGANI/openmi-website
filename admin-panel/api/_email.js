@@ -571,6 +571,14 @@ function sanitizeHttpUrl(raw) {
   }
 }
 
+function formatTokenCount(n) {
+  const num = Math.max(0, Math.floor(Number(n) || 0));
+  if (num >= 1_000_000 && num % 1_000_000 === 0) return `${num / 1_000_000}M`;
+  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}M`;
+  if (num >= 1_000 && num % 1_000 === 0) return `${num / 1_000}K`;
+  return num.toLocaleString("en-US");
+}
+
 export function buildBroadcastEmail({
   subject,
   heading,
@@ -590,14 +598,19 @@ export function buildBroadcastEmail({
   const safeCtaLabel = String(ctaLabel || "").trim() || (safeCtaUrl ? "Open Openmi" : "");
 
   const coins = Math.max(0, Math.floor(Number(compensation?.coins) || 0));
+  const tokens = Math.max(0, Math.floor(Number(compensation?.tokens) || 0));
   const passDays = Math.max(0, Math.floor(Number(compensation?.passDays) || 0));
   const passTier = String(compensation?.passTier || "paid").toLowerCase() === "ultra" ? "ultra" : "paid";
   const passTierLabel = passTier === "ultra" ? "Ultra Pass" : "Paid Pass";
   const compNote = String(compensation?.note || "").trim();
-  const hasComp = coins > 0 || passDays > 0;
+  const safeClaimUrl = sanitizeHttpUrl(compensation?.claimUrl);
+  const expiresAtIso = String(compensation?.expiresAt || "").trim();
+  const expiresLabel = expiresAtIso ? fmtDateUtc(expiresAtIso) : "";
+  const hasComp = coins > 0 || tokens > 0 || passDays > 0;
 
   const compItems = [];
   if (coins > 0) compItems.push(`+${coins.toLocaleString("en-US")} ${pluralCoins(coins)}`);
+  if (tokens > 0) compItems.push(`+${formatTokenCount(tokens)} Permanent Tokens`);
   if (passDays > 0) compItems.push(`+${passDays} ${passDays === 1 ? "day" : "days"} of ${passTierLabel}`);
 
   const textParts = [personalizedMessage];
@@ -605,10 +618,12 @@ export function buildBroadcastEmail({
     textParts.push(
       [
         "---",
-        "Compensation credited to your Openmi account:",
+        safeClaimUrl ? "Compensation waiting for your Openmi account:" : "Compensation for your Openmi account:",
         ...compItems.map((item) => `• ${item}`),
         compNote ? `Note: ${compNote}` : "",
-        "View your balance at https://www.openmi.space/pay",
+        safeClaimUrl ? `Claim your compensation: ${safeClaimUrl}` : "View your balance at https://www.openmi.space/pay",
+        expiresLabel ? `Claim before: ${expiresLabel}` : "",
+        recipientEmail && safeClaimUrl ? `Locked to ${String(recipientEmail).trim()} (sign in with this email to claim).` : "",
         "---",
       ]
         .filter(Boolean)
@@ -634,11 +649,20 @@ export function buildBroadcastEmail({
     .join("");
 
   const compBoxHtml = hasComp
-    ? `<div style="margin:20px 0;padding:16px 18px;background:#fff0f7;border:1px solid #f59ec7;border-radius:12px;">
-        <div style="font-size:11.5px;text-transform:uppercase;letter-spacing:0.8px;color:#9d174d;font-weight:700;margin-bottom:6px;">Compensation Added to Your Account</div>
+    ? `<div style="margin:20px 0;padding:18px 20px;background:#fff0f7;border:1px solid #f59ec7;border-radius:12px;">
+        <div style="font-size:11.5px;text-transform:uppercase;letter-spacing:0.8px;color:#9d174d;font-weight:700;margin-bottom:6px;">${safeClaimUrl ? "Claim Your Compensation" : "Compensation Gift"}</div>
         <div style="font-size:16px;font-weight:700;color:#141417;line-height:1.45;">${compItems.map((item) => escapeHtml(item)).join(" &nbsp;&middot;&nbsp; ")}</div>
         ${compNote ? `<div style="font-size:13px;color:#52525b;margin-top:6px;">${escapeHtml(compNote)}</div>` : ""}
-        <div style="font-size:12.5px;color:#6e6e77;margin-top:8px;">Already credited to your account — check your balance anytime at <a href="https://www.openmi.space/pay" style="color:#9d174d;font-weight:600;text-decoration:none;">openmi.space/pay</a>.</div>
+        ${
+          safeClaimUrl
+            ? `<div style="margin:14px 0 8px;">
+                <a href="${escapeHtml(safeClaimUrl)}" style="display:inline-block;background:#141417;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:11px 20px;border-radius:10px;">Claim Compensation &rarr;</a>
+              </div>
+              <div style="font-size:12px;color:#6e6e77;line-height:1.5;">
+                Click the button above and sign in${recipientEmail ? ` with <strong>${escapeHtml(String(recipientEmail).trim())}</strong>` : ""} to add this gift to your account.${expiresLabel ? ` Expires ${escapeHtml(expiresLabel)}.` : ""}
+              </div>`
+            : `<div style="font-size:12.5px;color:#6e6e77;margin-top:8px;">Check your balance anytime at <a href="https://www.openmi.space/pay" style="color:#9d174d;font-weight:600;text-decoration:none;">openmi.space/pay</a>.</div>`
+        }
       </div>`
     : "";
 

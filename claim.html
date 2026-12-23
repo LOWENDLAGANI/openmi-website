@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="theme-color" content="#f8f6f1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="description" content="Claim your Openmi compensation gift — Wallet Coins, Permanent Tokens, or Pass days." />
+  <title>Claim Compensation — Openmi</title>
+  <link rel="canonical" href="https://www.openmi.space/claim" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/nav.css" />
+  <style>
+    body { display: block; padding: 0; }
+    .page { margin: 32px auto; padding: 0 16px; max-width: 520px; }
+    .claim-card { padding: 28px; }
+    .claim-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .claim-pill.is-loading { background: #f3f0ea; color: #52525b; }
+    .claim-pill.is-ok { background: #dcfce7; color: #166534; }
+    .claim-pill.is-warn { background: #fef3c7; color: #92400e; }
+    .claim-pill.is-err { background: #fee2e2; color: #991b1b; }
+    .claim-pill.is-info { background: #fce7f3; color: #9d174d; }
+    .claim-rewards {
+      margin: 18px 0;
+      padding: 16px 18px;
+      border-radius: 12px;
+      background: #fff0f7;
+      border: 1px solid #f59ec7;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .claim-reward-item {
+      font-size: 16px;
+      font-weight: 700;
+      color: #141417;
+      line-height: 1.4;
+    }
+    .claim-note {
+      font-size: 13px;
+      color: #52525b;
+      margin-top: 2px;
+    }
+    .claim-balances {
+      margin: 14px 0 0;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #f8f6f1;
+      border: 1px solid #e7e4dc;
+      font-size: 13px;
+      color: #3f3f46;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .claim-actions {
+      margin-top: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .claim-actions .btn {
+      flex: 1;
+      min-width: 150px;
+      text-align: center;
+      text-decoration: none;
+    }
+    .claim-account-hint {
+      margin-top: 12px;
+      font-size: 12.5px;
+      color: #6e6e77;
+    }
+    .claim-spinner {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2.5px solid #e5e2db;
+      border-top-color: #141417;
+      animation: claimSpin 0.8s linear infinite;
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    @keyframes claimSpin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div id="openmi-nav"></div>
+  <main class="page">
+    <div class="card claim-card">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M54.3 11.2A37.5 38.8 0 1 0 54.3 88.8A37.5 38.8 0 1 0 54.3 11.2ZM54.3 23.4A21.7 26.6 0 1 1 54.3 76.6A21.7 26.6 0 1 1 54.3 23.4Z"/><rect x="8" y="36.2" width="78" height="13.8"/></svg></span>
+        <div>
+          <h1 id="claim-title">Claim Compensation</h1>
+          <p class="subtitle" id="claim-subtitle">Applying your Openmi email gift to your account.</p>
+        </div>
+      </div>
+
+      <!-- Loading state -->
+      <section id="view-loading" class="section">
+        <span class="claim-pill is-loading">Checking link…</span>
+        <p style="margin:0;font-size:14px;color:#3f3f46;display:flex;align-items:center;">
+          <span class="claim-spinner" aria-hidden="true"></span>
+          <span id="loading-text">Verifying your session and claiming your compensation…</span>
+        </p>
+      </section>
+
+      <!-- Signed-out state -->
+      <section id="view-signed-out" class="section hidden">
+        <span class="claim-pill is-info">Sign in required</span>
+        <p style="margin:0 0 8px;font-size:14.5px;color:#27272a;line-height:1.6;">
+          Sign in with the Openmi account that received this email, and your compensation will be credited to your account right away.
+        </p>
+        <p style="margin:0;font-size:13px;color:#6e6e77;line-height:1.5;">
+          Don't have an Openmi account yet? You can create one using the same email address and come right back to claim.
+        </p>
+        <div class="claim-actions">
+          <a id="btn-signin-claim" href="/login" class="btn btn-primary">Sign in to Claim &rarr;</a>
+        </div>
+      </section>
+
+      <!-- Success state -->
+      <section id="view-success" class="section hidden">
+        <span class="claim-pill is-ok">Compensation Claimed</span>
+        <p style="margin:0;font-size:14.5px;color:#27272a;line-height:1.6;">
+          Your compensation has been added to <strong id="success-email">your account</strong>.
+        </p>
+        <div class="claim-rewards" id="success-rewards"></div>
+        <div class="claim-balances hidden" id="success-balances"></div>
+        <div class="claim-actions">
+          <a href="/dashboard" class="btn btn-primary">Go to Dashboard &rarr;</a>
+          <a href="/pay" class="btn btn-secondary">View Balance</a>
+        </div>
+      </section>
+
+      <!-- Already claimed state -->
+      <section id="view-already" class="section hidden">
+        <span class="claim-pill is-warn">Already Claimed</span>
+        <p id="already-message" style="margin:0;font-size:14.5px;color:#27272a;line-height:1.6;">
+          You have already claimed this compensation.
+        </p>
+        <div class="claim-rewards hidden" id="already-rewards"></div>
+        <div class="claim-actions">
+          <a href="/dashboard" class="btn btn-primary">Go to Dashboard &rarr;</a>
+          <a href="/pay" class="btn btn-secondary">View Balance</a>
+        </div>
+      </section>
+
+      <!-- Wrong account state -->
+      <section id="view-wrong-account" class="section hidden">
+        <span class="claim-pill is-err">Different Account</span>
+        <p id="wrong-account-message" style="margin:0;font-size:14.5px;color:#27272a;line-height:1.6;">
+          This compensation link was issued for a different email address.
+        </p>
+        <p class="claim-account-hint">
+          Currently signed in as <strong id="wrong-account-email">—</strong>. Sign out and sign in with the email address that received this email.
+        </p>
+        <div class="claim-actions">
+          <button type="button" id="btn-switch-account" class="btn btn-primary">Switch Account &rarr;</button>
+          <a href="/dashboard" class="btn btn-secondary">Go to Dashboard</a>
+        </div>
+      </section>
+
+      <!-- Error / Expired / Missing token state -->
+      <section id="view-error" class="section hidden">
+        <span class="claim-pill is-err" id="error-pill">Unable to Claim</span>
+        <p id="error-message" style="margin:0;font-size:14.5px;color:#27272a;line-height:1.6;">
+          This compensation link is invalid or has expired.
+        </p>
+        <div class="claim-actions">
+          <button type="button" id="btn-retry-claim" class="btn btn-primary hidden">Try Again</button>
+          <a href="/dashboard" class="btn btn-secondary">Go to Dashboard</a>
+          <a href="/support" class="btn btn-secondary">Contact Support</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/nav.js" defer></script>
+  <script type="module" src="/claim.js"></script>
+</body>
+</html>

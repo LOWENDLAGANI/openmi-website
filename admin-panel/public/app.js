@@ -2234,7 +2234,17 @@ function updateBroadcastAudienceSummary() {
   summaryEl.textContent = `${n.toLocaleString("en-US")} recipient${n === 1 ? "" : "s"} in "${label}" (banned users excluded).`;
 }
 
+function formatCompTokens(n) {
+  const num = Math.max(0, Math.floor(Number(n) || 0));
+  if (num >= 1_000_000 && num % 1_000_000 === 0) return `${num / 1_000_000}M`;
+  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}M`;
+  if (num >= 1_000 && num % 1_000 === 0) return `${num / 1_000}K`;
+  return num.toLocaleString("en-US");
+}
+
 function readBroadcastFormPayload() {
+  const rawExpires = String($("bc-comp-expires-days")?.value ?? "").trim();
+  const parsedExpires = rawExpires === "" ? 0 : Math.max(0, Math.min(365, Math.floor(Number(rawExpires) || 0)));
   return {
     audience: $("bc-audience")?.value || "all",
     from: $("bc-from")?.value.trim() || "",
@@ -2244,12 +2254,25 @@ function readBroadcastFormPayload() {
     message: $("bc-message")?.value.trim() || "",
     cta_label: $("bc-cta-label")?.value.trim() || "",
     cta_url: $("bc-cta-url")?.value.trim() || "",
+    comp_tokens: Math.max(0, Math.min(1_000_000_000, Math.floor(Number($("bc-comp-tokens")?.value) || 0))),
     comp_coins: Math.max(0, Math.floor(Number($("bc-comp-coins")?.value) || 0)),
     comp_pass_days: Math.max(0, Math.floor(Number($("bc-comp-pass-days")?.value) || 0)),
     comp_pass_tier: $("bc-comp-pass-tier")?.value === "ultra" ? "ultra" : "paid",
+    comp_expires_days: parsedExpires > 0 ? parsedExpires : "",
     comp_note: $("bc-comp-note")?.value.trim() || "",
   };
 }
+
+document.querySelectorAll(".bc-token-preset").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const val = Math.max(0, Math.floor(Number(btn.dataset.tokens) || 0));
+    const input = $("bc-comp-tokens");
+    if (input) {
+      input.value = String(val);
+      hideBroadcastConfirm();
+    }
+  });
+});
 
 function renderBroadcastPreview(data) {
   const box = $("bc-preview-box");
@@ -2309,12 +2332,12 @@ $("bc-load-apology-btn")?.addEventListener("click", () => {
       "",
       "That's completely on us, and I'm genuinely sorry for the frustration it caused. The bug is now fixed, and everything is back up and running smoothly.",
       "",
-      "To make it up to you and invite you back to give Openmi another try, we've added a compensation gift directly to your account.",
+      "To make it up to you and invite you back to give Openmi another try, we've prepared a compensation gift for your account — just click the Claim Compensation button below to add it.",
       "",
       "Thank you for your patience and for giving Openmi a chance. If you run into anything at all, just reply to this email and I'll help personally.",
     ].join("\n");
   }
-  if ($("bc-cta-label")) $("bc-cta-label").value = "Return to Openmi";
+  if ($("bc-cta-label")) $("bc-cta-label").value = "Open Openmi Dashboard";
   if ($("bc-cta-url")) $("bc-cta-url").value = "https://www.openmi.space/dashboard";
   if ($("bc-comp-note") && !$("bc-comp-note").value.trim()) {
     $("bc-comp-note").value = "Apology gift for the sign-up bug";
@@ -2338,7 +2361,8 @@ $("bc-test-btn")?.addEventListener("click", async (e) => {
       method: "POST",
       body: JSON.stringify({ ...payload, action: "test", test_email: testEmail }),
     });
-    showToast(`Test email sent to ${res.to} from ${res.from}`);
+    const claimNote = res.claim_created ? " (with live claim link)" : "";
+    showToast(`Test email sent to ${res.to} from ${res.from}${claimNote}`);
   } catch (err) {
     showToast(err.message, true);
   } finally {
@@ -2382,6 +2406,7 @@ $("bc-prepare-send-btn")?.addEventListener("click", async (e) => {
 
     bcState.pendingSnapshot = {
       payload,
+      campaignId: data.campaign_id || "",
       recipients: data.recipients || [],
       total: data.total,
       withAccountCount: data.with_account_count || 0,
@@ -2390,12 +2415,14 @@ $("bc-prepare-send-btn")?.addEventListener("click", async (e) => {
     };
 
     const compParts = [];
+    if (payload.comp_tokens > 0) compParts.push(`+${formatCompTokens(payload.comp_tokens)} Permanent Tokens`);
     if (payload.comp_coins > 0) compParts.push(`+${payload.comp_coins.toLocaleString("en-US")} Wallet Coins`);
     if (payload.comp_pass_days > 0) {
       compParts.push(`+${payload.comp_pass_days}d ${payload.comp_pass_tier === "ultra" ? "Ultra" : "Paid"} Pass`);
     }
+    const expiryNote = payload.comp_expires_days ? ` (expires in ${payload.comp_expires_days}d)` : " (no expiry)";
     const compSummary = compParts.length
-      ? ` and grant <strong>${escapeHtml(compParts.join(" + "))}</strong> to <strong>${Number(data.with_account_count || 0).toLocaleString("en-US")}</strong> account${data.with_account_count === 1 ? "" : "s"}`
+      ? ` with click-to-claim links for <strong>${escapeHtml(compParts.join(" + "))}</strong>${escapeHtml(expiryNote)}`
       : "";
 
     const summaryEl = $("bc-confirm-summary");
@@ -2455,11 +2482,13 @@ $("bc-confirm-send-btn")?.addEventListener("click", async () => {
 
   const total = snap.recipients.length;
   const BATCH_SIZE = 25;
+  const hasComp =
+    snap.payload.comp_tokens > 0 || snap.payload.comp_coins > 0 || snap.payload.comp_pass_days > 0;
   let processed = 0;
   let totalSent = 0;
   let totalFailed = 0;
-  let totalGranted = 0;
-  let totalGrantFailed = 0;
+  let totalClaimsCreated = 0;
+  let totalClaimFailed = 0;
   const allErrorLines = [];
 
   const updateProgressUi = (labelText) => {
@@ -2467,8 +2496,8 @@ $("bc-confirm-send-btn")?.addEventListener("click", async () => {
     if (progressBar) progressBar.style.width = `${pct}%`;
     if (progressLabel) progressLabel.textContent = labelText;
     if (progressStats) {
-      const compText = snap.payload.comp_coins > 0 || snap.payload.comp_pass_days > 0
-        ? ` · Granted ${totalGranted} (grant failed ${totalGrantFailed})`
+      const compText = hasComp
+        ? ` · Claim links ${totalClaimsCreated} (failed ${totalClaimFailed})`
         : "";
       progressStats.textContent = `Processed ${processed}/${total} (${pct}%) · Sent ${totalSent} · Failed ${totalFailed}${compText}`;
     }
@@ -2493,6 +2522,7 @@ $("bc-confirm-send-btn")?.addEventListener("click", async () => {
           method: "POST",
           body: JSON.stringify({
             ...snap.payload,
+            campaign_id: snap.campaignId || undefined,
             action: "send_batch",
             recipients: chunk,
           }),
@@ -2500,13 +2530,13 @@ $("bc-confirm-send-btn")?.addEventListener("click", async () => {
         processed += chunk.length;
         totalSent += Number(res.sent || 0);
         totalFailed += Number(res.failed || 0);
-        totalGranted += Number(res.granted || 0);
-        totalGrantFailed += Number(res.grant_failed || 0);
+        totalClaimsCreated += Number(res.claims_created || 0);
+        totalClaimFailed += Number(res.claim_failed || 0);
         for (const errItem of res.errors || []) {
           allErrorLines.push(`[email] ${errItem.email}: ${errItem.error}`);
         }
-        for (const gErr of res.grant_errors || []) {
-          allErrorLines.push(`[grant] ${gErr.email}: ${gErr.error}`);
+        for (const cErr of res.claim_errors || []) {
+          allErrorLines.push(`[claim] ${cErr.email}: ${cErr.error}`);
         }
       } catch (batchErr) {
         processed += chunk.length;
@@ -2518,15 +2548,11 @@ $("bc-confirm-send-btn")?.addEventListener("click", async () => {
 
     const doneLabel = bcState.stopRequested
       ? `Stopped (${totalSent} sent, ${totalFailed} failed)`
-      : totalFailed === 0 && totalGrantFailed === 0
+      : totalFailed === 0 && totalClaimFailed === 0
         ? `Broadcast complete! Sent ${totalSent} email${totalSent === 1 ? "" : "s"}.`
         : `Broadcast finished with errors (${totalSent} sent, ${totalFailed} failed).`;
     updateProgressUi(doneLabel);
-    showToast(doneLabel, totalFailed > 0 || totalGrantFailed > 0);
-
-    if (totalGranted > 0) {
-      await loadAll();
-    }
+    showToast(doneLabel, totalFailed > 0 || totalClaimFailed > 0);
   } finally {
     bcState.sending = false;
     bcState.stopRequested = false;

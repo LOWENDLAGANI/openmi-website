@@ -11,6 +11,7 @@
     { "source": "/try", "destination": "/try.html" },
     { "source": "/analyze", "destination": "/try.html" },
     { "source": "/dashboard", "destination": "/dashboard.html" },
+    { "source": "/claim", "destination": "/claim.html" },
     { "source": "/download", "destination": "/download.html" },
     { "source": "/verify", "destination": "/verify.html" },
     { "source": "/login", "destination": "/verify.html" },

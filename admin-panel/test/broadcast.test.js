@@ -121,7 +121,7 @@ test("broadcast GET computes audience counts and excludes banned users", async (
   });
 });
 
-test("broadcast preview, test email, and batched send with compensation and fallback", async (t) => {
+test("broadcast preview, test email, and batched send with click-to-claim compensation and fallback", async (t) => {
   const passphrase = "secret-pass";
   withEnv(t, {
     ADMIN_PASSPHRASE: passphrase,
@@ -132,6 +132,7 @@ test("broadcast preview, test email, and batched send with compensation and fall
   });
 
   const rpcCalls = [];
+  const claimInsertBatches = [];
   const resendBatchCalls = [];
   const resendSingleCalls = [];
   let failBatchOnce = false;
@@ -157,6 +158,10 @@ test("broadcast preview, test email, and batched send with compensation and fall
     if (u.includes("/rest/v1/user_credits")) return Response.json([]);
     if (u.includes("/rest/v1/windows_waitlist")) {
       return Response.json([{ email: "wait@example.com", created_at: "2026-01-02T00:00:00Z" }]);
+    }
+    if (u.includes("/rest/v1/compensation_claims")) {
+      claimInsertBatches.push(JSON.parse(options.body));
+      return new Response("", { status: 201 });
     }
     if (u.includes("/rest/v1/rpc/")) {
       rpcCalls.push({ url: u, body: JSON.parse(options.body) });
@@ -191,7 +196,7 @@ test("broadcast preview, test email, and batched send with compensation and fall
   });
   assert.equal(badCta.statusCode, 400);
 
-  // 2. Preview all_and_waitlist
+  // 2. Preview all_and_waitlist with tokens + coins + pass days + expiry
   const prev = await request("POST", authHeaders, {
     action: "preview",
     audience: "all_and_waitlist",
@@ -199,41 +204,62 @@ test("broadcast preview, test email, and batched send with compensation and fall
     message: "Hi {{email}},\n\nWe fixed the bug <script>alert(1)</script>.",
     cta_label: "Return",
     cta_url: "https://www.openmi.space/dashboard",
+    comp_tokens: 2000000,
     comp_coins: 50,
     comp_pass_days: 7,
     comp_pass_tier: "paid",
+    comp_expires_days: 14,
   });
   assert.equal(prev.statusCode, 200);
   assert.equal(prev.body.total, 2);
   assert.equal(prev.body.with_account_count, 1);
   assert.equal(prev.body.waitlist_only_count, 1);
+  assert.ok(prev.body.campaign_id);
   assert.ok(prev.body.preview.html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
   assert.ok(!prev.body.preview.html.includes("<script>"));
   assert.ok(prev.body.preview.html.includes("+50 Wallet Coins"));
+  assert.ok(prev.body.preview.html.includes("+2M Permanent Tokens"));
   assert.ok(prev.body.preview.html.includes("+7 days of Paid Pass"));
+  assert.ok(prev.body.preview.html.includes("Claim Compensation &rarr;"));
+  assert.ok(prev.body.preview.html.includes("https://www.openmi.space/claim?token=PREVIEW_CLAIM_LINK"));
+  assert.equal(claimInsertBatches.length, 0);
 
-  // 3. Test send does NOT grant compensation RPCs
+  // 3. Test send creates a real claim row for test_email and does NOT auto-grant RPCs
   const testRes = await request("POST", authHeaders, {
     action: "test",
     test_email: "owner@example.com",
     subject: "Sorry about sign-up",
     message: "Body text",
+    comp_tokens: 1000000,
     comp_coins: 50,
+    comp_expires_days: 14,
   });
   assert.equal(testRes.statusCode, 200);
+  assert.equal(testRes.body.claim_created, true);
   assert.equal(rpcCalls.length, 0);
+  assert.equal(claimInsertBatches.length, 1);
+  assert.equal(claimInsertBatches[0].length, 1);
+  assert.equal(claimInsertBatches[0][0].recipient_email, "owner@example.com");
+  assert.equal(claimInsertBatches[0][0].tokens, 1000000);
+  assert.equal(claimInsertBatches[0][0].coins, 50);
+  assert.equal(claimInsertBatches[0][0].token_hash.length, 64);
+  assert.ok(claimInsertBatches[0][0].expires_at);
   assert.equal(resendSingleCalls.length, 1);
   assert.equal(resendSingleCalls[0].subject, "[TEST] Sorry about sign-up");
   assert.equal(resendSingleCalls[0].from, "Openmi <hello@openmi.space>");
+  assert.ok(resendSingleCalls[0].html.includes("https://www.openmi.space/claim?token="));
 
-  // 4. Send batch grants compensation only to account holder, omits comp box for waitlist-only
+  // 4. Send batch creates unique claim links for ALL recipients (never auto-grants RPCs)
   const sendRes = await request("POST", authHeaders, {
     action: "send_batch",
+    campaign_id: prev.body.campaign_id,
     subject: "Sorry about sign-up",
     message: "We fixed it!",
+    comp_tokens: 2000000,
     comp_coins: 50,
     comp_pass_days: 7,
     comp_pass_tier: "paid",
+    comp_expires_days: 14,
     comp_note: "Apology gift",
     recipients: [
       { user_id: "u-1", email: "alice@example.com" },
@@ -243,20 +269,35 @@ test("broadcast preview, test email, and batched send with compensation and fall
   assert.equal(sendRes.statusCode, 200);
   assert.equal(sendRes.body.sent, 2);
   assert.equal(sendRes.body.failed, 0);
-  assert.equal(sendRes.body.granted, 1);
-  assert.equal(sendRes.body.skipped_comp_no_account, 1);
-  assert.equal(rpcCalls.length, 2);
-  assert.ok(rpcCalls[0].url.endsWith("/rpc/admin_grant_credit"));
-  assert.equal(rpcCalls[0].body.p_wallet_delta, 50);
-  assert.ok(rpcCalls[1].url.endsWith("/rpc/admin_set_pass"));
-  assert.equal(rpcCalls[1].body.p_days, 7);
+  assert.equal(sendRes.body.claims_created, 2);
+  assert.equal(sendRes.body.claim_failed, 0);
+  assert.equal(rpcCalls.length, 0);
+
+  assert.equal(claimInsertBatches.length, 2);
+  const batchRows = claimInsertBatches[1];
+  assert.equal(batchRows.length, 2);
+  assert.equal(batchRows[0].recipient_email, "alice@example.com");
+  assert.equal(batchRows[0].recipient_user_id, "u-1");
+  assert.equal(batchRows[0].tokens, 2000000);
+  assert.equal(batchRows[0].coins, 50);
+  assert.equal(batchRows[0].pass_days, 7);
+  assert.equal(batchRows[1].recipient_email, "wait@example.com");
+  assert.equal(batchRows[1].recipient_user_id, null);
+  assert.notEqual(batchRows[0].token_hash, batchRows[1].token_hash);
 
   assert.equal(resendBatchCalls.length, 1);
   const [aliceMsg, waitMsg] = resendBatchCalls[0];
   assert.equal(aliceMsg.to[0], "alice@example.com");
-  assert.ok(aliceMsg.html.includes("Compensation Added to Your Account"));
+  assert.ok(aliceMsg.html.includes("Claim Your Compensation"));
+  assert.ok(aliceMsg.html.includes("https://www.openmi.space/claim?token="));
   assert.equal(waitMsg.to[0], "wait@example.com");
-  assert.ok(!waitMsg.html.includes("Compensation Added to Your Account"));
+  assert.ok(waitMsg.html.includes("Claim Your Compensation"));
+  assert.ok(waitMsg.html.includes("https://www.openmi.space/claim?token="));
+  // Ensure each recipient received a distinct claim URL
+  const aliceUrl = aliceMsg.text.match(/https:\/\/www\.openmi\.space\/claim\?token=[A-Za-z0-9_-]+/)?.[0];
+  const waitUrl = waitMsg.text.match(/https:\/\/www\.openmi\.space\/claim\?token=[A-Za-z0-9_-]+/)?.[0];
+  assert.ok(aliceUrl && waitUrl);
+  assert.notEqual(aliceUrl, waitUrl);
 
   // 5. Batch 422 automatically falls back to individual sends
   failBatchOnce = true;
@@ -271,16 +312,30 @@ test("broadcast preview, test email, and batched send with compensation and fall
   assert.equal(resendSingleCalls.length, 2);
 });
 
-test("buildBroadcastEmail renders safe plain text and HTML", () => {
+test("buildBroadcastEmail renders safe plain text and HTML with tokens and claim link", () => {
   const out = buildBroadcastEmail({
     subject: "Update",
     message: "Line 1\nLine 2\n\nSecond paragraph for {{email}}",
     recipientEmail: "dev@example.com",
     ctaLabel: "Open",
     ctaUrl: "https://www.openmi.space",
+    compensation: {
+      tokens: 1500000,
+      coins: 25,
+      passDays: 3,
+      passTier: "ultra",
+      note: "Sorry for the downtime",
+      claimUrl: "https://www.openmi.space/claim?token=abc1234567890123456",
+      expiresAt: "2027-01-06T00:00:00.000Z",
+    },
   });
   assert.equal(out.subject, "Update");
   assert.ok(out.text.includes("Second paragraph for dev@example.com"));
+  assert.ok(out.text.includes("+1.5M Permanent Tokens"));
+  assert.ok(out.text.includes("Claim your compensation: https://www.openmi.space/claim?token=abc1234567890123456"));
   assert.ok(out.html.includes("Line 1<br />Line 2"));
   assert.ok(out.html.includes('href="https://www.openmi.space/"'));
+  assert.ok(out.html.includes('href="https://www.openmi.space/claim?token=abc1234567890123456"'));
+  assert.ok(out.html.includes("+1.5M Permanent Tokens"));
+  assert.ok(out.html.includes("+3 days of Ultra Pass"));
 });

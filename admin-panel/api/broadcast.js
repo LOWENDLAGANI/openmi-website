@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { readBody, requireAdminAuth, sendJson, supabaseFetch } from "./_supabase.js";
 import {
   buildBroadcastEmail,
@@ -19,6 +20,7 @@ const VALID_AUDIENCES = new Set([
 ]);
 
 const MAX_BATCH_SIZE = 50;
+const CLAIM_BASE_URL = "https://www.openmi.space/claim";
 
 function isCurrentlyBanned(user) {
   if (!user?.banned_until) return false;
@@ -144,16 +146,45 @@ export function selectRecipientsForAudience(dataset, audience) {
 
 function parseCompensation(body) {
   const coins = Math.max(0, Math.min(100000, Math.floor(Number(body.comp_coins) || 0)));
+  const tokens = Math.max(0, Math.min(1_000_000_000, Math.floor(Number(body.comp_tokens) || 0)));
   const passDays = Math.max(0, Math.min(365, Math.floor(Number(body.comp_pass_days) || 0)));
   const passTier = String(body.comp_pass_tier || "paid").trim().toLowerCase() === "ultra" ? "ultra" : "paid";
+  const rawExpires = body.comp_expires_days;
+  let expiresDays = null;
+  if (rawExpires !== undefined && rawExpires !== null && String(rawExpires).trim() !== "") {
+    const parsedDays = Math.floor(Number(rawExpires));
+    if (Number.isFinite(parsedDays) && parsedDays > 0) {
+      expiresDays = Math.min(365, parsedDays);
+    }
+  }
   const note = String(body.comp_note || "").trim().slice(0, 240);
+  const enabled = coins > 0 || tokens > 0 || passDays > 0;
   return {
     coins,
+    tokens,
     passDays,
     passTier,
-    note: note || (coins > 0 || passDays > 0 ? "Apology & compensation from Openmi" : ""),
-    enabled: coins > 0 || passDays > 0,
+    expiresDays,
+    note: note || (enabled ? "Apology & compensation from Openmi" : ""),
+    enabled,
   };
+}
+
+function computeExpiresAtIso(expiresDays) {
+  if (!expiresDays || expiresDays <= 0) return null;
+  return new Date(Date.now() + expiresDays * 86400_000).toISOString();
+}
+
+function buildClaimUrl(rawToken) {
+  return `${CLAIM_BASE_URL}?token=${encodeURIComponent(rawToken)}`;
+}
+
+function sha256Hex(raw) {
+  return crypto.createHash("sha256").update(String(raw), "utf8").digest("hex");
+}
+
+function generateClaimToken() {
+  return crypto.randomBytes(24).toString("base64url");
 }
 
 function validateBroadcastInput(body) {
@@ -203,36 +234,41 @@ function validateBroadcastInput(body) {
   };
 }
 
-async function grantCompensationToUser(userId, compensation) {
-  if (!userId || !compensation.enabled) return { ok: true, granted: false };
-  try {
-    if (compensation.coins > 0) {
-      await supabaseFetch("/rest/v1/rpc/admin_grant_credit", {
-        method: "POST",
-        body: JSON.stringify({
-          p_user_id: userId,
-          p_wallet_delta: compensation.coins,
-          p_note: compensation.note,
-          p_actor: "admin-panel-broadcast",
-        }),
-      });
-    }
-    if (compensation.passDays > 0) {
-      await supabaseFetch("/rest/v1/rpc/admin_set_pass", {
-        method: "POST",
-        body: JSON.stringify({
-          p_user_id: userId,
-          p_days: compensation.passDays,
-          p_note: compensation.note,
-          p_actor: "admin-panel-broadcast",
-          p_tier: compensation.passTier,
-        }),
-      });
-    }
-    return { ok: true, granted: true };
-  } catch (err) {
-    return { ok: false, granted: false, error: err?.message || "Compensation grant failed" };
+async function createCompensationClaimsBatch(recipients, compensation, campaignId) {
+  const expiresAt = computeExpiresAtIso(compensation.expiresDays);
+  const prepared = recipients.map((r) => {
+    const rawToken = generateClaimToken();
+    return {
+      email: r.email,
+      rawToken,
+      claimUrl: buildClaimUrl(rawToken),
+      expiresAt,
+      row: {
+        token_hash: sha256Hex(rawToken),
+        campaign_id: campaignId,
+        recipient_email: r.email.toLowerCase(),
+        recipient_user_id: r.user_id || null,
+        coins: compensation.coins,
+        tokens: compensation.tokens,
+        pass_days: compensation.passDays,
+        pass_tier: compensation.passTier,
+        note: compensation.note,
+        expires_at: expiresAt,
+      },
+    };
+  });
+
+  await supabaseFetch("/rest/v1/compensation_claims", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify(prepared.map((p) => p.row)),
+  });
+
+  const byEmail = new Map();
+  for (const p of prepared) {
+    byEmail.set(p.email.toLowerCase(), { claimUrl: p.claimUrl, expiresAt: p.expiresAt });
   }
+  return { byEmail, expiresAt, createdCount: prepared.length };
 }
 
 export default async function handler(req, res) {
@@ -270,13 +306,30 @@ export default async function handler(req, res) {
       if (!isValidEmailAddress(testEmail)) {
         return sendJson(res, 400, { error: "Enter a valid test recipient email address." });
       }
+      let compForEmail = null;
+      let claimCreated = false;
+      if (parsed.compensation.enabled) {
+        const campaignId = `test-${Date.now()}`;
+        const created = await createCompensationClaimsBatch(
+          [{ email: testEmail, user_id: null }],
+          parsed.compensation,
+          campaignId,
+        );
+        const entry = created.byEmail.get(testEmail.toLowerCase());
+        compForEmail = {
+          ...parsed.compensation,
+          claimUrl: entry.claimUrl,
+          expiresAt: entry.expiresAt,
+        };
+        claimCreated = true;
+      }
       const rendered = buildBroadcastEmail({
         subject: `[TEST] ${parsed.subject}`,
         heading: parsed.heading,
         message: parsed.message,
         ctaLabel: parsed.ctaLabel,
         ctaUrl: parsed.ctaUrl,
-        compensation: parsed.compensation.enabled ? parsed.compensation : null,
+        compensation: compForEmail,
         recipientEmail: testEmail,
       });
       const sendRes = await sendUserEmail({
@@ -299,6 +352,7 @@ export default async function handler(req, res) {
         ok: true,
         to: testEmail,
         from: parsed.from,
+        claim_created: claimCreated,
       });
     }
 
@@ -312,19 +366,27 @@ export default async function handler(req, res) {
       const recipients = matched.map((r) => ({ user_id: r.user_id || null, email: r.email }));
       const withAccountCount = recipients.filter((r) => Boolean(r.user_id)).length;
       const sampleRecipient = recipients[0]?.email || "user@example.com";
+      const previewComp = parsed.compensation.enabled
+        ? {
+            ...parsed.compensation,
+            claimUrl: buildClaimUrl("PREVIEW_CLAIM_LINK"),
+            expiresAt: computeExpiresAtIso(parsed.compensation.expiresDays),
+          }
+        : null;
       const preview = buildBroadcastEmail({
         subject: parsed.subject,
         heading: parsed.heading,
         message: parsed.message,
         ctaLabel: parsed.ctaLabel,
         ctaUrl: parsed.ctaUrl,
-        compensation: parsed.compensation.enabled ? parsed.compensation : null,
+        compensation: previewComp,
         recipientEmail: sampleRecipient,
       });
 
       return sendJson(res, 200, {
         ok: true,
         audience,
+        campaign_id: `bc-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`,
         from: parsed.from,
         total: recipients.length,
         with_account_count: withAccountCount,
@@ -381,36 +443,62 @@ export default async function handler(req, res) {
           attempted: 0,
           sent: 0,
           failed: 0,
-          granted: 0,
-          grant_failed: 0,
-          skipped_comp_no_account: 0,
+          claims_created: 0,
+          claim_failed: 0,
           errors: [],
-          grant_errors: [],
+          claim_errors: [],
         });
       }
 
-      let granted = 0;
-      let grantFailed = 0;
-      let skippedCompNoAccount = 0;
-      const grantErrors = [];
-      const emailMessages = [];
+      const campaignId =
+        String(body.campaign_id || "")
+          .trim()
+          .replace(/[^A-Za-z0-9_-]/g, "")
+          .slice(0, 64) || `bc-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
 
-      for (const r of batchRecipients) {
-        let includeCompBox = false;
-        if (parsed.compensation.enabled) {
-          if (r.user_id) {
-            const grantRes = await grantCompensationToUser(r.user_id, parsed.compensation);
-            if (grantRes.ok && grantRes.granted) {
-              granted++;
-              includeCompBox = true;
-            } else {
-              grantFailed++;
-              grantErrors.push({ email: r.email, user_id: r.user_id, error: grantRes.error });
-            }
-          } else {
-            skippedCompNoAccount++;
-          }
+      let claimsByEmail = new Map();
+      let claimsCreated = 0;
+      let claimFailed = 0;
+      const claimErrors = [];
+
+      if (parsed.compensation.enabled) {
+        try {
+          const created = await createCompensationClaimsBatch(
+            batchRecipients,
+            parsed.compensation,
+            campaignId,
+          );
+          claimsByEmail = created.byEmail;
+          claimsCreated = created.createdCount;
+        } catch (err) {
+          claimFailed = batchRecipients.length;
+          const errMsg = err?.message || "Failed to create compensation claim links";
+          claimErrors.push({ email: "*", error: errMsg });
+          return sendJson(res, 502, {
+            ok: false,
+            error: `Could not create compensation claim links: ${errMsg}`,
+            attempted: batchRecipients.length,
+            sent: 0,
+            failed: batchRecipients.length,
+            claims_created: 0,
+            claim_failed: claimFailed,
+            errors: [],
+            claim_errors: claimErrors,
+          });
         }
+      }
+
+      const emailMessages = [];
+      for (const r of batchRecipients) {
+        const claimEntry = claimsByEmail.get(r.email.toLowerCase());
+        const compForEmail =
+          parsed.compensation.enabled && claimEntry
+            ? {
+                ...parsed.compensation,
+                claimUrl: claimEntry.claimUrl,
+                expiresAt: claimEntry.expiresAt,
+              }
+            : null;
 
         const rendered = buildBroadcastEmail({
           subject: parsed.subject,
@@ -418,7 +506,7 @@ export default async function handler(req, res) {
           message: parsed.message,
           ctaLabel: parsed.ctaLabel,
           ctaUrl: parsed.ctaUrl,
-          compensation: includeCompBox ? parsed.compensation : null,
+          compensation: compForEmail,
           recipientEmail: r.email,
         });
 
@@ -435,15 +523,15 @@ export default async function handler(req, res) {
       const sendRes = await sendBatchEmails(emailMessages, { pauseMs: 550 });
 
       return sendJson(res, 200, {
-        ok: sendRes.ok && grantFailed === 0,
+        ok: sendRes.ok && claimFailed === 0,
+        campaign_id: campaignId,
         attempted: batchRecipients.length,
         sent: sendRes.sent,
         failed: sendRes.failed,
-        granted,
-        grant_failed: grantFailed,
-        skipped_comp_no_account: skippedCompNoAccount,
+        claims_created: claimsCreated,
+        claim_failed: claimFailed,
         errors: sendRes.errors,
-        grant_errors: grantErrors,
+        claim_errors: claimErrors,
       });
     }
 

@@ -727,7 +727,7 @@
         <div>
           <h2 id="broadcast-heading">Global Email Broadcast &amp; Compensation</h2>
           <p class="panel-desc">
-            Send an announcement, apology, or invite-back email to your signed-up users via Resend, with optional Wallet Coins or Paid/Ultra Pass compensation credited automatically.
+            Send an announcement, apology, or invite-back email to your signed-up users via Resend, with optional click-to-claim compensation (Wallet Coins, Permanent Tokens, or Paid/Ultra Pass days) delivered as a unique claim button inside each email.
           </p>
         </div>
         <div class="panel-head-actions">
@@ -797,10 +797,21 @@
 
         <div class="bc-comp-box">
           <div class="bc-comp-head">
-            <strong>Optional Compensation Grant</strong>
-            <span class="hint">Leave at 0 to send an email without granting credits or pass days.</span>
+            <strong>Optional Click-to-Claim Compensation</strong>
+            <span class="hint">Leave all at 0 to send an email without a compensation claim button.</span>
           </div>
-          <div class="bc-grid-4">
+          <div class="bc-grid-3" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
+            <div class="field">
+              <label for="bc-comp-tokens">Permanent Tokens (+)</label>
+              <input id="bc-comp-tokens" type="number" min="0" max="1000000000" step="1000" value="0" class="input mono" placeholder="e.g. 2000000" />
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+                <button type="button" class="btn btn-sm btn-ghost bc-token-preset" data-tokens="500000">+500K</button>
+                <button type="button" class="btn btn-sm btn-ghost bc-token-preset" data-tokens="1000000">+1M</button>
+                <button type="button" class="btn btn-sm btn-ghost bc-token-preset" data-tokens="2000000">+2M</button>
+                <button type="button" class="btn btn-sm btn-ghost bc-token-preset" data-tokens="5000000">+5M</button>
+              </div>
+              <span class="field-help">Added to permanent token wallet (<code>quota_wallet</code>) on claim.</span>
+            </div>
             <div class="field">
               <label for="bc-comp-coins">Wallet Coins (+)</label>
               <input id="bc-comp-coins" type="number" min="0" max="100000" step="1" value="0" class="input mono" />
@@ -809,6 +820,8 @@
               <label for="bc-comp-pass-days">Bonus Pass Days (+)</label>
               <input id="bc-comp-pass-days" type="number" min="0" max="365" step="1" value="0" class="input mono" />
             </div>
+          </div>
+          <div class="bc-grid-3" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:12px;">
             <div class="field">
               <label for="bc-comp-pass-tier">Pass Tier</label>
               <select id="bc-comp-pass-tier" class="select">
@@ -817,18 +830,23 @@
               </select>
             </div>
             <div class="field">
+              <label for="bc-comp-expires-days">Claim Link Expiry (days)</label>
+              <input id="bc-comp-expires-days" type="number" min="0" max="365" step="1" value="14" class="input mono" placeholder="14 (blank or 0 = never)" />
+              <span class="field-help">Leave blank or <code>0</code> for no expiry.</span>
+            </div>
+            <div class="field">
               <label for="bc-comp-note">Compensation Note</label>
               <input id="bc-comp-note" type="text" class="input" maxlength="240" placeholder="Apology gift for the sign-up bug" />
             </div>
           </div>
           <p class="field-help" style="margin:8px 0 0;">
-            Compensation is credited automatically to each recipient with an Openmi account (skipped for waitlist-only emails) and highlighted inside this email without sending duplicate coin/pass emails.
+            Nothing is credited automatically. Each recipient receives a unique <strong>Claim Compensation &rarr;</strong> button locked to their email address — clicking it takes them to <code>openmi.space/claim</code> to add the reward to their account.
           </p>
         </div>
 
         <div class="bc-test-row">
           <div class="field" style="flex:1;min-width:220px;">
-            <label for="bc-test-email">Send a Test Email First (no DB credits granted)</label>
+            <label for="bc-test-email">Send a Test Email First (creates a real test claim link if compensation is set)</label>
             <input id="bc-test-email" type="email" class="input mono" placeholder="you@example.com" autocomplete="off" />
           </div>
           <button type="button" class="btn btn-secondary" id="bc-test-btn">Send Test Email</button>

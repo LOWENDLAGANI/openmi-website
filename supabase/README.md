@@ -17,6 +17,7 @@ This directory contains the SQL migrations, Row-Level Security (RLS) policies, S
 ## Edge Functions (`supabase/functions/`)
 
 - `account-delete` — Authenticated self-service account & storage purge (`verify_jwt = true`).
+- `claim-compensation` — Authenticated click-to-claim endpoint for per-recipient email compensation links (`verify_jwt = true`).
 - `quick-login` — One-time expiring cross-device login codes (`verify_jwt = false` solely for `POST /exchange`; `/issue` requires `verifyAuthenticatedUser()`).
 - `track` — Lightweight privacy-friendly funnel analytics ingestion.
 
