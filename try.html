@@ -194,6 +194,41 @@
     .try-send:hover {
       background: #27272e;
     }
+    .try-banner {
+      margin-top: 18px;
+      padding: 18px 20px;
+      border-radius: 12px;
+      background: rgba(180, 115, 22, 0.08);
+      border: 1px solid rgba(180, 115, 22, 0.3);
+      border-left: 3px solid #b47316;
+    }
+    :root[data-theme="dark"] .try-banner {
+      background: rgba(224, 164, 67, 0.1);
+      border-color: rgba(224, 164, 67, 0.3);
+      border-left-color: #e0a443;
+    }
+    .try-banner-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 600;
+      line-height: 1.3;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+    .try-banner-text {
+      margin: 8px 0 0;
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--ink-secondary);
+    }
+    .try-banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
   </style>
 </head>
 <body class="try-page">
@@ -211,6 +246,17 @@
         <span class="try-pill" id="analyzer-repo-label">Read-only</span>
       </div>
     </header>
+
+    <aside class="try-banner" aria-label="Demo status">
+      <h2 class="try-banner-title">This demo is read-only, and it is still being fixed.</h2>
+      <p class="try-banner-text">
+        Right now the web demo can only read public GitHub repos and answer questions. It cannot edit files, run commands, or build an app, and some answers fail. We are rebuilding it into a browser workspace where you describe an app and see it live. For the full experience now, download the app.
+      </p>
+      <div class="try-banner-actions">
+        <a class="btn btn-primary btn-sm" href="/download">Download Openmi</a>
+        <a class="btn btn-secondary btn-sm" href="/docs">Open the docs</a>
+      </div>
+    </aside>
 
     <main class="try-transcript" id="analyzer-transcript" aria-live="polite">
       <div class="try-empty analyzer-empty">
