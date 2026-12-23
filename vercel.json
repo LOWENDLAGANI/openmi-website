@@ -29,7 +29,9 @@
     { "source": "/features/undo-checkpoints", "destination": "/features/undo-checkpoints.html" },
     { "source": "/features/headless-ci", "destination": "/features/headless-ci.html" },
     { "source": "/features/byok", "destination": "/features/byok.html" },
-    { "source": "/features/termux", "destination": "/features/termux.html" }
+    { "source": "/features/termux", "destination": "/features/termux.html" },
+    { "source": "/features/skills", "destination": "/features/skills.html" },
+    { "source": "/features/claude-code", "destination": "/features/claude-code.html" }
   ],
   "headers": [
     {

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="theme-color" content="#f8f6f1" />
+  <meta name="description" content="Moving from Claude Code to Openmi: what loads automatically, how to import with openmi import-claude, and what still differs." />
+  <title>Coming from Claude Code | Openmi</title>
+  <link rel="canonical" href="https://www.openmi.space/features/claude-code" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/site.css" />
+  <link rel="stylesheet" href="/nav.css" />
+</head>
+<body>
+  <div id="openmi-nav"></div>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <h1 class="hero-title">Coming from Claude Code.</h1>
+        <p class="hero-subtitle">Open your existing Claude Code project in Openmi with zero manual edits.</p>
+        <div class="hero-actions">
+          <a href="/docs#claude-code" class="btn btn-hero">Open Docs</a>
+          <a href="/features/skills" class="btn btn-secondary" style="padding:14px 22px;">Skills Guide &rarr;</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container" style="max-width:860px;">
+        <h2>1. What Loads Automatically</h2>
+        <p>In any folder you trust on the CLI (and directly inside your project on Android), Openmi reads your existing Claude Code files automatically:</p>
+        <ul>
+          <li><strong>Project rules:</strong> <code>CLAUDE.md</code> (checked right after <code>OPENMI.md</code>, before <code>AGENTS.md</code>), including subfolder rule files and <code>@path</code> includes on CLI.</li>
+          <li><strong>Commands:</strong> <code>.claude/commands/*.md</code> (nested subfolders become <code>dir:name</code>) and <code>~/.claude/commands/</code>.</li>
+          <li><strong>Skills:</strong> <code>.claude/skills/*.md</code>, <code>.claude/skills/&lt;name&gt;/SKILL.md</code>, and <code>~/.claude/skills/</code>.</li>
+          <li><strong>Helper agents:</strong> <code>.claude/agents/*.md</code> and <code>~/.claude/agents/*.md</code> (callable via <code>spawn_agent</code> and listed in <code>/agents</code>).</li>
+          <li><strong>MCP tool servers:</strong> project root <code>.mcp.json</code> (and <code>~/.claude/.mcp.json</code> on CLI).</li>
+        </ul>
+        <p><strong>Name-clash order (highest wins):</strong> <code>project .openmi</code> &gt; <code>project .claude</code> &gt; <code>global Openmi</code> &gt; <code>global Claude</code>.</p>
+
+        <h2 style="margin-top:36px;">2. What to Import with <code>openmi import-claude</code></h2>
+        <p>If you want to migrate your Claude Code configuration into <code>.openmi/</code> (including permissions and hooks from <code>.claude/settings.json</code> / <code>settings.local.json</code>), run:</p>
+        <pre style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;overflow-x:auto;"><code># Preview everything that will be copied or merged
+openmi import-claude --dry-run
+
+# Back up .openmi/ and copy into .openmi/ (skips existing files)
+openmi import-claude
+
+# Overwrite existing targets in .openmi/
+openmi import-claude --force</code></pre>
+        <ul>
+          <li>Copies commands &amp; skills into <code>.openmi/skills/</code> and helper agents into <code>.openmi/agents/</code>.</li>
+          <li>Translates Claude tool names in permissions (<code>Bash</code> &rarr; <code>run_command</code>, <code>Read</code> &rarr; <code>read_file</code>, <code>Edit</code> &rarr; <code>edit_file</code>, etc.) and nested <code>hooks</code> entries into <code>.openmi/settings.json</code>.</li>
+          <li>Copies <code>mcpServers</code> from <code>.mcp.json</code> into <code>.openmi/mcp.json</code>.</li>
+          <li>Always backs up your existing <code>.openmi/</code> folder to <code>.openmi/backups/import-claude-&lt;timestamp&gt;/</code> first.</li>
+        </ul>
+
+        <h2 style="margin-top:36px;">3. What Still Differs</h2>
+        <ul>
+          <li><strong>Folder trust check (CLI):</strong> Until you trust a workspace folder, Openmi CLI will not load project rules, project skills/commands, project agents, project hooks, project allow-rules, or project MCP servers. Global rules and global skills still work as before.</li>
+          <li><strong>Tool names:</strong> Openmi uses <code>read_file</code>, <code>write_file</code>, <code>edit_file</code>, <code>delete_file</code>, <code>move_file</code>, <code>list_dir</code>, <code>grep</code>, <code>glob</code>, and <code>run_command</code>. Frontmatter in <code>.claude/agents/*.md</code> and imported permissions automatically map common Claude tool names.</li>
+          <li><strong>Android skill import:</strong> On Android, project skills from <code>.openmi/skills</code>, <code>.claude/skills</code>, and <code>.claude/commands</code> are surfaced in a visible one-tap import card on the Skills screen so nothing is imported without you seeing it.</li>
+          <li><strong>Safety modes:</strong> Openmi offers four explicit modes — <code>read-only</code>, <code>ask</code>, <code>trusted</code>, and <code>full-access</code> (requiring typed confirmation phrase <code>I UNDERSTAND FULL ACCESS</code>).</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><div class="container footer-inner"></div></footer>
+  <script src="/nav.js?v=20261221e"></script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="theme-color" content="#f8f6f1" />
+  <meta name="description" content="Create, install, and share reusable slash-command skills in Openmi CLI and Openmi Android using plain Markdown files." />
+  <title>Skills — Reusable Slash Commands | Openmi</title>
+  <link rel="canonical" href="https://www.openmi.space/features/skills" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/site.css" />
+  <link rel="stylesheet" href="/nav.css" />
+</head>
+<body>
+  <div id="openmi-nav"></div>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <h1 class="hero-title">Reusable <code>/skills</code>.</h1>
+        <p class="hero-subtitle">Turn repeatable prompts and workflows into <code>/name</code> commands on CLI and Android.</p>
+        <div class="hero-actions">
+          <a href="/docs#skills" class="btn btn-hero">Read Docs</a>
+          <a href="/features/claude-code" class="btn btn-secondary" style="padding:14px 22px;">Coming from Claude Code &rarr;</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container" style="max-width:860px;">
+        <h2>1. Skill File Format (Copy-Ready Example)</h2>
+        <p>A skill is a plain Markdown file (max 64&nbsp;KiB) with YAML frontmatter. Use <code>$ARGUMENTS</code> where extra words typed after <code>/name</code> should appear (or omit it to append extra words at the end).</p>
+        <pre style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;overflow-x:auto;"><code>---
+name: review
+description: Review recent git changes for bugs and security issues
+allowed-tools: [read_file, grep, glob]
+---
+Inspect the current diff for $ARGUMENTS and report:
+1. Correctness bugs or edge cases
+2. Security or injection risks
+3. Missing tests</code></pre>
+        <ul>
+          <li><code>name</code>: lowercase letters, digits, <code>-</code>, or <code>_</code> (1–48 chars). Defaults to the filename stem.</li>
+          <li><code>description</code>: required for installed skills (up to 200 chars), shown in the <code>/</code> palette.</li>
+          <li><code>allowed-tools</code> (optional): restricts which tools the agent may use during that skill turn.</li>
+        </ul>
+
+        <h2 style="margin-top:36px;">2. Add a Skill by Hand</h2>
+        <ul>
+          <li><strong>Global CLI skill:</strong> save to <code>~/.config/openmi/skills/&lt;name&gt;.md</code></li>
+          <li><strong>Project CLI skill:</strong> save to <code>.openmi/skills/&lt;name&gt;.md</code> inside your repo</li>
+          <li>In the TUI, run <code>/skills reload</code> to pick up hand-edited files without restarting.</li>
+        </ul>
+
+        <h2 style="margin-top:36px;">3. CLI Install Commands</h2>
+        <p>Install from a local <code>.md</code> file or an <code>https://</code> URL only. Openmi checks the name, description, and file size (max 64&nbsp;KiB), never executes anything during install, and refuses to overwrite an existing skill unless you pass <code>--force</code>.</p>
+        <pre style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;overflow-x:auto;"><code># List all loaded skills and where each came from
+openmi skills list
+
+# Install globally (~/.config/openmi/skills/)
+openmi skills install ./review.md
+openmi skills install https://example.com/skills/review.md
+
+# Install into the current project (.openmi/skills/)
+openmi skills install ./review.md --project
+
+# Overwrite an existing skill
+openmi skills install ./review.md --project --force
+
+# Remove a skill
+openmi skills remove review
+openmi skills remove review --project</code></pre>
+        <p>Inside the TUI, run <code>/skills</code>, <code>/skills install &lt;file-or-url&gt; [--project] [--force]</code>, <code>/skills remove &lt;name&gt; [--project]</code>, or <code>/skills reload</code>. Newly installed skills appear under <code>/</code> immediately without restarting.</p>
+
+        <h2 style="margin-top:36px;">4. Add &amp; Import Skills on Android</h2>
+        <ul>
+          <li>Open <strong>Settings &rarr; Skills</strong> or type <code>/skills</code> in Chat.</li>
+          <li>Tap <strong>Add</strong> to create a skill from a local <code>.md</code> file, an <code>https://</code> link, or pasted Markdown text.</li>
+          <li>Toggle any skill on/off, edit its instructions, or delete it directly from app storage.</li>
+          <li><strong>Project skill import:</strong> Openmi scans your project's <code>.openmi/skills/*.md</code>, <code>.claude/skills/*.md</code>, and <code>.claude/commands/*.md</code> and shows them in a visible card with one-tap <strong>Import</strong> / <strong>Import All</strong> (nothing is imported silently).</li>
+          <li>Type <code>/name</code> in the chat box to see matching skills and add extra words after <code>/name</code>.</li>
+        </ul>
+
+        <h2 style="margin-top:36px;">5. Precedence When Names Clash</h2>
+        <p>When two skills share the same name on CLI, the highest-priority source wins:</p>
+        <p><code>project .openmi</code> &gt; <code>project .claude</code> &gt; <code>global Openmi</code> &gt; <code>global Claude</code></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><div class="container footer-inner"></div></footer>
+  <script src="/nav.js?v=20261221e"></script>
+</body>
+</html>

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta name="theme-color" content="#F7F5F0" />
-  <meta name="description" content="Openmi documentation for CLI, Android, Desktop, and Web: quickstart, core commands, OPENMI.md guides, PathGuard permissions, MCP servers, and BYOK." />
+  <meta name="description" content="Openmi documentation for CLI, Android, Desktop, and Web: quickstart, commands, skills, project rules, folder trust, hooks, MCP servers, Claude Code import, and BYOK." />
   <title>Documentation | Openmi</title>
   <link rel="canonical" href="https://www.openmi.space/docs" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -179,10 +179,17 @@
         <aside class="docs-toc" aria-label="Documentation sections">
           <div class="docs-toc-title">On this page</div>
           <a href="#quickstart">Quickstart (CLI &amp; Android)</a>
-          <a href="#commands">Core CLI Commands</a>
-          <a href="#project-guides">OPENMI.md &amp; AGENTS.md</a>
+          <a href="#commands">Commands &amp; slash commands</a>
+          <a href="#project-guides">Project rules &amp; includes</a>
           <a href="#permissions">PathGuard &amp; Permissions</a>
+          <a href="#trust">Folder trust</a>
+          <a href="#skills">Skills</a>
+          <a href="#agents">Custom helper agents</a>
+          <a href="#hooks">Hooks</a>
           <a href="#mcp">MCP Server Setup</a>
+          <a href="#rewind">Rewind, context &amp; export</a>
+          <a href="#claude-code">Coming from Claude Code</a>
+          <a href="#android">Android features</a>
           <a href="#byok">Cloud-Synced BYOK</a>
           <a href="#web-research">Web Search &amp; Researcher</a>
         </aside>
@@ -191,7 +198,7 @@
           <header>
             <div class="section-kicker">Docs</div>
             <h1 class="section-title" style="font-size:clamp(30px,4.2vw,42px);margin-bottom:8px;">Openmi Docs</h1>
-            <p class="section-desc" style="margin:0;">Setup, commands, permissions, MCP, and BYOK.</p>
+            <p class="section-desc" style="margin:0;">Setup, commands, skills, permissions, MCP, and BYOK.</p>
           </header>
 
           <section class="docs-section" id="quickstart">
@@ -215,10 +222,15 @@ openmi</pre>
               <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/openmi-android.apk" class="btn btn-hero" style="margin-right:8px;">Download APK</a>
               <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">SHA256SUMS</a>
             </p>
+            <h3>Coming from Claude Code?</h3>
+            <p>
+              Nothing to convert first. Openmi reads <code>CLAUDE.md</code>, <code>.claude/skills</code>, <code>.claude/commands</code>, <code>.claude/agents</code>, and <code>.mcp.json</code> in a folder you trust. Run <code>openmi import-claude --dry-run</code> to preview a copy into <code>.openmi/</code>. See <a href="/features/claude-code">Coming from Claude Code</a>.
+            </p>
           </section>
 
           <section class="docs-section" id="commands">
             <h2>2. Commands</h2>
+            <h3>Slash commands (CLI)</h3>
             <table class="docs-table">
               <thead>
                 <tr><th>Command</th><th>Action</th></tr>
@@ -228,34 +240,188 @@ openmi</pre>
                 <tr><td><code>/diff</code></td><td>View session diffs.</td></tr>
                 <tr><td><code>/undo [file|run_id]</code></td><td>Exact-byte rollback.</td></tr>
                 <tr><td><code>/model [name]</code></td><td>Switch model or provider.</td></tr>
+                <tr><td><code>/skills</code></td><td>List, install, remove, and reload skills. See <a href="#skills">Skills</a>.</td></tr>
+                <tr><td><code>/agents</code></td><td>List and inspect helper agents. See <a href="#agents">Custom helper agents</a>.</td></tr>
+                <tr><td><code>/rewind</code></td><td>Go back to an earlier turn: chat only, files only, or both.</td></tr>
+                <tr><td><code>/context</code></td><td>Show what is using the context window.</td></tr>
+                <tr><td><code>/status</code></td><td>Show session, model, mode, and folder trust status.</td></tr>
+                <tr><td><code>/doctor</code></td><td>Check your setup for problems.</td></tr>
+                <tr><td><code>/export [md|json]</code></td><td>Save the conversation as Markdown or JSON.</td></tr>
+                <tr><td><code>/add-dir &lt;path&gt;</code></td><td>Allow the agent to work in an extra folder.</td></tr>
+                <tr><td><code>/permissions</code></td><td>Show and change the permission mode and allow/ask/block rules.</td></tr>
+                <tr><td><code>/mcp</code></td><td>MCP server status and restart.</td></tr>
+                <tr><td><code>/mcp add</code></td><td>Add an MCP server (stdio or remote HTTP).</td></tr>
+                <tr><td><code>/name args</code></td><td>Run a skill or command named <code>name</code>.</td></tr>
+              </tbody>
+            </table>
+            <h3>Terminal commands</h3>
+            <table class="docs-table">
+              <thead>
+                <tr><th>Command</th><th>Action</th></tr>
+              </thead>
+              <tbody>
                 <tr><td><code>openmi run "..." --json</code></td><td>Headless JSONL run for CI.</td></tr>
+                <tr><td><code>openmi skills list</code></td><td>List installed skills and where each one came from.</td></tr>
+                <tr><td><code>openmi skills install &lt;file-or-url&gt; [--project] [--force]</code></td><td>Install a skill from a local <code>.md</code> file or an HTTPS URL.</td></tr>
+                <tr><td><code>openmi skills remove &lt;name&gt; [--project]</code></td><td>Remove an installed skill.</td></tr>
+                <tr><td><code>openmi import-claude [--dry-run] [--force]</code></td><td>Copy Claude Code project files into <code>.openmi/</code>.</td></tr>
+                <tr><td><code>openmi mcp add</code></td><td>Add an MCP server from the command line.</td></tr>
               </tbody>
             </table>
           </section>
 
           <section class="docs-section" id="project-guides">
-            <h2>3. Project Guides</h2>
+            <h2>3. Project Rules</h2>
             <p>
-              Add <code>OPENMI.md</code> or <code>AGENTS.md</code> at your repo root for project rules. Loaded automatically.
+              Add <code>OPENMI.md</code>, <code>CLAUDE.md</code>, or <code>AGENTS.md</code> at your repo root for project rules. They load automatically once the folder is <a href="#trust">trusted</a>. The CLI reads <code>OPENMI.md</code> first, then <code>CLAUDE.md</code>, then <code>AGENTS.md</code>; the first one found is used.
+            </p>
+            <h3>Rules in subfolders</h3>
+            <p>
+              When a tool reads or edits files in a subfolder, Openmi also loads that folder's rule file (<code>OPENMI.md</code>, <code>CLAUDE.md</code>, or <code>AGENTS.md</code>). Use it for rules that only apply to one package or directory.
+            </p>
+            <h3>Include other files with <code>@path</code></h3>
+            <p>
+              Inside a rule file, write <code>@path/to/file.md</code> to include another file. Paths are relative to the file that includes them. Includes can nest up to 5 levels deep, loops are skipped, and very large files are cut off.
+            </p>
+            <div class="docs-code-block">
+              <div class="docs-code-head">
+                <span>OPENMI.md <span class="docs-scroll-hint">scroll &rarr;</span></span>
+                <button type="button" class="copy-btn" data-copy="# Project rules&#10;@docs/style.md&#10;@docs/testing.md&#10;" aria-label="Copy rule file example">
+                  <span data-copy-label>Copy</span>
+                </button>
+              </div>
+              <div class="docs-code-scroll-wrap">
+                <pre class="docs-pre"># Project rules
+@docs/style.md
+@docs/testing.md
+</pre>
+              </div>
+            </div>
+            <p>
+              Android adds <code>OPENMI.md</code>, <code>CLAUDE.md</code>, and <code>AGENTS.md</code> from your project folder to each chat, and Settings &rarr; About shows which file was loaded.
             </p>
           </section>
 
           <section class="docs-section" id="permissions">
             <h2>4. Permissions</h2>
             <p>
-              <code>PathGuard</code> locks file access to your workspace. Press <code>Shift+Tab</code> or pass <code>--permission</code>:
+              <code>PathGuard</code> locks file access to your workspace. In the CLI, press <code>Shift+Tab</code> or pass <code>--permission</code>:
             </p>
             <ul>
-              <li><code>read-only</code> — Inspect only.</li>
-              <li><code>ask</code> — Confirm writes and commands (default).</li>
-              <li><code>trusted</code> — Auto-approve (<code>--yes</code>).</li>
+              <li><code>read-only</code> &mdash; Inspect only.</li>
+              <li><code>ask</code> &mdash; Confirm writes and commands (default).</li>
+              <li><code>trusted</code> &mdash; Auto-approve (<code>--yes</code>).</li>
+            </ul>
+            <p>
+              Allow, ask, and block rules live in <code>.openmi/settings.json</code>. Use <code>/permissions</code> to review them. Android has the same read-only, ask, and trusted modes plus a <code>full access</code> mode that needs a typed confirmation phrase, and it reads the same rules from <code>.openmi/settings.json</code>.
+            </p>
+          </section>
+
+          <section class="docs-section" id="trust">
+            <h2>5. Folder trust</h2>
+            <p>
+              Project files can contain instructions, commands, and hooks. Until you trust a folder, the CLI loads <strong>none</strong> of these from it:
+            </p>
+            <ul>
+              <li>Rule files (<code>OPENMI.md</code>, <code>CLAUDE.md</code>, <code>AGENTS.md</code>), including those in subfolders.</li>
+              <li>Skills, commands, and agents from <code>.openmi/</code> and <code>.claude/</code>.</li>
+              <li>Hooks and allow rules from <code>.openmi/settings.json</code>.</li>
+              <li>MCP servers from <code>.openmi/mcp.json</code> and <code>.mcp.json</code>.</li>
+            </ul>
+            <p>
+              Your global rules, skills, agents, and settings (under <code>~/.config/openmi/</code>) still load. Trust a folder only if you trust who wrote its files.
+            </p>
+          </section>
+
+          <section class="docs-section" id="skills">
+            <h2>6. Skills</h2>
+            <p>
+              A skill is a Markdown file with a short header and instructions. Type <code>/name</code> to run it. Full format, a copy-ready example, and install steps are on the <a href="/features/skills">Skills page</a>.
+            </p>
+            <div class="docs-code-block">
+              <div class="docs-code-head">
+                <span>bash <span class="docs-scroll-hint">scroll &rarr;</span></span>
+                <button type="button" class="copy-btn" data-copy="openmi skills list&#10;openmi skills install ./review.md&#10;openmi skills install https://example.com/review.md --project&#10;openmi skills remove review" aria-label="Copy skills commands">
+                  <span data-copy-label>Copy</span>
+                </button>
+              </div>
+              <div class="docs-code-scroll-wrap">
+                <pre class="docs-pre">openmi skills list
+openmi skills install ./review.md
+openmi skills install https://example.com/review.md --project
+openmi skills remove review</pre>
+              </div>
+            </div>
+            <ul>
+              <li><code>--project</code> installs into this project's <code>.openmi/skills</code> instead of your global skills.</li>
+              <li><code>--force</code> replaces a skill that already exists. Without it, Openmi never overwrites.</li>
+              <li>Installing only saves the file. Nothing in it is run.</li>
+              <li>Inside the TUI, <code>/skills</code> lists, installs, removes, and reloads. New skills show up under <code>/</code> without a restart.</li>
             </ul>
           </section>
 
-          <section class="docs-section" id="mcp">
-            <h2>5. MCP Servers</h2>
+          <section class="docs-section" id="agents">
+            <h2>7. Custom helper agents</h2>
             <p>
-              Configure stdio servers in <code>~/.config/openmi/mcp.json</code> or <code>.openmi/mcp.json</code>:
+              Besides the built-in <code>explore</code>, <code>researcher</code>, and <code>worker</code> helpers, you can define your own. Put a Markdown file in <code>.openmi/agents/</code>, <code>~/.config/openmi/agents/</code>, or <code>.claude/agents/</code>. The header sets the name, description, allowed tools, and an optional model. The body is the helper's system prompt.
+            </p>
+            <div class="docs-code-block">
+              <div class="docs-code-head">
+                <span>.openmi/agents/reviewer.md <span class="docs-scroll-hint">scroll &rarr;</span></span>
+                <button type="button" class="copy-btn" data-copy="---&#10;name: reviewer&#10;description: Reviews a diff for bugs and missing tests&#10;tools: read_file, grep&#10;---&#10;You review code changes. Report bugs and missing tests. Do not edit files.&#10;" aria-label="Copy custom agent example">
+                  <span data-copy-label>Copy</span>
+                </button>
+              </div>
+              <div class="docs-code-scroll-wrap">
+                <pre class="docs-pre">---
+name: reviewer
+description: Reviews a diff for bugs and missing tests
+tools: read_file, grep
+---
+You review code changes. Report bugs and missing tests. Do not edit files.
+</pre>
+              </div>
+            </div>
+            <p>
+              Run <code>/agents</code> to see what is loaded. The main agent can start any loaded helper through <code>spawn_agent</code>. The built-in helpers keep their names; a custom file cannot replace them by accident. On Android, custom agents come from <code>.openmi/agents</code> and <code>.claude/agents</code>.
+            </p>
+          </section>
+
+          <section class="docs-section" id="hooks">
+            <h2>8. Hooks</h2>
+            <p>
+              Hooks run a shell command at set points. They live in <code>.openmi/settings.json</code> (project) or <code>~/.config/openmi/settings.json</code> (global). A non-zero exit from a <code>PreToolUse</code> hook blocks that tool call.
+            </p>
+            <ul>
+              <li><code>PreToolUse</code>, <code>PostToolUse</code>, <code>Stop</code></li>
+              <li><code>SessionStart</code>, <code>SessionEnd</code>, <code>UserPromptSubmit</code></li>
+              <li><code>PermissionRequest</code>, <code>PreCompact</code>, <code>Notification</code>, <code>SubagentStop</code></li>
+            </ul>
+            <div class="docs-code-block">
+              <div class="docs-code-head">
+                <span>.openmi/settings.json <span class="docs-scroll-hint">scroll &rarr;</span></span>
+                <button type="button" class="copy-btn" data-copy="{&#10;  &quot;PreToolUse&quot;: [&#10;    { &quot;matcher&quot;: &quot;edit_file|write_file&quot;, &quot;command&quot;: &quot;./scripts/check.sh&quot;, &quot;timeout_ms&quot;: 10000 }&#10;  ]&#10;}&#10;" aria-label="Copy hook example">
+                  <span data-copy-label>Copy</span>
+                </button>
+              </div>
+              <div class="docs-code-scroll-wrap">
+                <pre class="docs-pre">{
+  "PreToolUse": [
+    { "matcher": "edit_file|write_file", "command": "./scripts/check.sh", "timeout_ms": 10000 }
+  ]
+}
+</pre>
+              </div>
+            </div>
+            <p>
+              Pre and post hooks also run inside helper agents. Android supports before-tool, after-tool, and turn-end hooks; they run in the project folder and receive the tool name and input. A failed before-tool hook blocks the tool and shows the reason.
+            </p>
+          </section>
+
+          <section class="docs-section" id="mcp">
+            <h2>9. MCP Servers</h2>
+            <p>
+              Configure servers in <code>~/.config/openmi/mcp.json</code>, <code>.openmi/mcp.json</code>, or a Claude-style <code>.mcp.json</code> in your project. Project files only load in a <a href="#trust">trusted folder</a>.
             </p>
             <div class="docs-code-block">
               <div class="docs-code-head">
@@ -280,10 +446,60 @@ openmi</pre>
 }</pre>
               </div>
             </div>
+            <h3>Add a server from the command line</h3>
+            <p>
+              Run <code>openmi mcp add</code> or, inside the TUI, <code>/mcp add</code>. Servers can be local (stdio) or remote over HTTP, and remote servers can ask you to sign in. <code>/mcp</code> shows each server's status and sign-in state. On Android, the MCP screen shows status and tools and can restart a server, and Openmi asks before calling an MCP tool unless you have allowed it.
+            </p>
+          </section>
+
+          <section class="docs-section" id="rewind">
+            <h2>10. Rewind, context &amp; export</h2>
+            <ul>
+              <li><code>/rewind</code> saves a snapshot every turn. Pick a turn, then restore the chat only, the files only, or both. File restores are byte-exact (CRLF and BOM kept).</li>
+              <li><code>/context</code> shows what is filling the context window. <code>/status</code> and <code>/doctor</code> show session state and check your setup.</li>
+              <li><code>/export md</code> or <code>/export json</code> saves the conversation.</li>
+              <li><code>/add-dir &lt;path&gt;</code> lets the agent work in another folder for this session.</li>
+              <li>Android: chat rewind, <code>/compact</code> (summarizes older messages and shows the space saved), and chat export as Markdown or text from the share sheet.</li>
+            </ul>
+          </section>
+
+          <section class="docs-section" id="claude-code">
+            <h2>11. Coming from Claude Code</h2>
+            <p>
+              Openmi loads Claude Code project files directly and can copy them into <code>.openmi/</code>:
+            </p>
+            <div class="docs-code-block">
+              <div class="docs-code-head">
+                <span>bash <span class="docs-scroll-hint">scroll &rarr;</span></span>
+                <button type="button" class="copy-btn" data-copy="openmi import-claude --dry-run&#10;openmi import-claude" aria-label="Copy import commands">
+                  <span data-copy-label>Copy</span>
+                </button>
+              </div>
+              <div class="docs-code-scroll-wrap">
+                <pre class="docs-pre">openmi import-claude --dry-run
+openmi import-claude</pre>
+              </div>
+            </div>
+            <p>
+              <code>--dry-run</code> prints the plan and changes nothing. A real run first backs up <code>.openmi/</code> to <code>.openmi/backups/&lt;timestamp&gt;/</code>, and never overwrites existing files unless you add <code>--force</code>. Details and differences: <a href="/features/claude-code">Coming from Claude Code</a>.
+            </p>
+          </section>
+
+          <section class="docs-section" id="android">
+            <h2>12. Android features</h2>
+            <ul>
+              <li><strong><code>/</code> command box:</strong> type <code>/</code> in the chat for <code>/plan</code>, <code>/undo</code>, <code>/diff</code>, <code>/compact</code>, <code>/new</code>, <code>/resume</code>, <code>/skills</code>, <code>/model</code>, <code>/help</code>, and your skills.</li>
+              <li><strong>Skills screen:</strong> add from a file, an HTTPS link, or pasted text; edit, delete, enable or disable. You can also import project skills from <code>.openmi/skills</code>, <code>.claude/skills</code>, and <code>.claude/commands</code>.</li>
+              <li><strong>Project rules:</strong> <code>OPENMI.md</code>, <code>CLAUDE.md</code>, and <code>AGENTS.md</code> are added to each chat.</li>
+              <li><strong>Undo and diff:</strong> a snapshot before every write, edit, delete, or move, with a changed-file list per turn. Undo the last change, one file, or a whole turn.</li>
+              <li><strong>Plan mode:</strong> a read-only switch shown on the chat screen. Openmi writes a plan and waits for your approval.</li>
+              <li><strong>Safety modes and rules:</strong> read-only, ask, trusted, and full access, plus allow/ask/block rules.</li>
+              <li><strong>Hooks, MCP screen, custom agents, rewind, <code>/compact</code>, chat export:</strong> see the sections above.</li>
+            </ul>
           </section>
 
           <section class="docs-section" id="byok">
-            <h2>6. BYOK</h2>
+            <h2>13. BYOK</h2>
             <p>
               Add OpenAI-compatible API keys on <a href="/provider">Providers</a>. AES-256-GCM encrypted, synced everywhere, <strong>0&times; Openmi tokens</strong>.
             </p>
@@ -304,7 +520,7 @@ openmi
           </section>
 
           <section class="docs-section" id="web-research">
-            <h2>7. Web Search &amp; Researcher Sub-agent</h2>
+            <h2>14. Web Search &amp; Researcher Sub-agent</h2>
             <p>
               Openmi CLI and Android include built-in, read-only web research tools backed by the shared Openmi Cloud search proxy (authenticated with your session token and rate-limited per user):
             </p>
