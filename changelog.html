@@ -35,10 +35,11 @@
           <article class="cl-entry">
             <div class="cl-meta">
               <span class="cl-tag">2026-12-23</span>
-              <span>CLI <span data-openmi-version>v0.4.0</span> &middot; Android <span data-openmi-android-version>v1.7.1</span></span>
+              <span>CLI <span data-openmi-version>v0.4.0</span> &middot; Android <span data-openmi-android-version>v1.7.2</span></span>
             </div>
             <h2>Skills, Claude Code compatibility, and Android parity</h2>
             <ul>
+              <li><strong>Android v1.7.2 &amp; Signup Platform Tracking:</strong> Every new signup now records its source platform (<code>cli</code>, <code>android</code>, or <code>website</code>) across email and OAuth flows, with a Platform column, summary counts, and filter right beside the user list in the Admin Panel.</li>
               <li><strong>Android v1.7.1:</strong> Fixed Google and GitHub OAuth sign-in callbacks rejecting Supabase PKCE redirects without an echoed <code>state</code> parameter.</li>
               <li><strong>Skills &amp; Claude Code imports:</strong> Added <code>openmi skills list|install|remove</code>, live TUI <code>/skills</code>, automatic loading of <code>.claude/commands</code>, <code>.claude/skills</code>, <code>.claude/agents</code>, <code>~/.claude/</code>, and <code>.mcp.json</code>, plus <code>openmi import-claude</code> with dry-run and automatic backups.</li>
               <li><strong>CLI v0.4.0:</strong> Added <code>/rewind</code> (chat, files, or both byte-for-byte), all 10 lifecycle hook events (including inside helper agents), custom helper agents with <code>/agents</code>, web-hosted HTTP MCP servers with token sign-in (<code>/mcp add</code>, <code>/mcp auth</code>), subfolder rule files &amp; <code>@path</code> includes, folder trust gating, and <code>/context</code>, <code>/status</code>, <code>/doctor</code>, <code>/export</code>, <code>/add-dir</code>, and <code>/permissions</code>.</li>
