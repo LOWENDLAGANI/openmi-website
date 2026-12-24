@@ -696,6 +696,45 @@
       </div>
     </section>
 
+    <section class="panel" aria-labelledby="power-users-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="power-users-heading">Top 10 Power Users</h2>
+          <p class="panel-desc">Ranked by metered token units used; model multipliers are included. All-time totals reflect retained ledger history.</p>
+        </div>
+        <div class="panel-head-actions">
+          <select id="power-users-range" class="select" aria-label="Power user time range">
+            <option value="24h">Last 24 hours</option>
+            <option value="48h">Last 48 hours</option>
+            <option value="all">All time (available history)</option>
+            <option value="custom">Custom dates</option>
+          </select>
+          <button type="button" class="btn btn-secondary" id="power-users-refresh">Refresh</button>
+        </div>
+      </div>
+      <div id="power-users-custom-range" class="panel-head-actions hidden" style="justify-content:flex-end;margin-bottom:12px;">
+        <label class="field" style="min-width:150px;">
+          <span>From</span>
+          <input id="power-users-from" type="date" class="input" />
+        </label>
+        <label class="field" style="min-width:150px;">
+          <span>Through</span>
+          <input id="power-users-to" type="date" class="input" />
+        </label>
+        <button type="button" class="btn btn-primary" id="power-users-apply">Apply</button>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>#</th><th>User</th><th>Platform</th><th>Token units</th><th>Turns</th></tr>
+          </thead>
+          <tbody id="power-users-tbody">
+            <tr><td colspan="5" class="empty-cell">Loading power users…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="panel" aria-labelledby="users-heading">
       <div class="panel-head">
         <div>

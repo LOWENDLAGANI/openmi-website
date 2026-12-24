@@ -1212,7 +1212,7 @@ async function runDiagnostics() {
 async function loadAll() {
   setGlobalError(null);
   try {
-    const [settings, usersRes, devicesRes, paymentsRes, codesRes, waitlistRes, sponsorsRes, broadcastRes, errorReportsRes] = await Promise.all([
+    const [settings, usersRes, devicesRes, paymentsRes, codesRes, waitlistRes, sponsorsRes, broadcastRes, errorReportsRes, powerUsersRes] = await Promise.all([
       api("/api/settings"),
       api("/api/users"),
       api("/api/devices").catch(() => ({ devices: [] })),
@@ -1222,10 +1222,12 @@ async function loadAll() {
       api("/api/sponsors").catch(() => ({ sponsors: [], pending_count: 0 })),
       api("/api/broadcast").catch(() => null),
       api("/api/error-reports"),
+      loadPowerUsers().catch((err) => ({ error: err.message })),
     ]);
     renderSettings(settings);
     state.users = usersRes.users || [];
     renderUsers();
+    renderPowerUsers(powerUsersRes);
     renderDevices(devicesRes.devices || []);
     renderPayments(paymentsRes.requests || [], paymentsRes.pending_count || 0);
     const kpi = paymentsRes.financial_kpis;
@@ -1258,6 +1260,45 @@ async function loadAll() {
       `Failed to load Supabase data: ${err.message}. Make sure the latest Supabase migrations are applied and SUPABASE_SERVICE_ROLE_KEY is set in Vercel.`,
     );
   }
+}
+
+function renderPowerUsers(result) {
+  const tbody = $("power-users-tbody");
+  if (!tbody) return;
+  if (result?.error) {
+    tbody.innerHTML = `<tr><td colspan="5" class="empty-cell">Could not load power users: ${escapeHtml(result.error)}</td></tr>`;
+    return;
+  }
+  const usersById = new Map(state.users.map((user) => [user.id, user]));
+  const rows = result?.users || [];
+  if (rows.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" class="empty-cell">No token usage in this time range.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.map((row, index) => {
+    const user = usersById.get(row.user_id);
+    const email = user?.email || "Unavailable user";
+    const platform = user ? formatPlatformBadge(user.signup_platform) : `<span class="hint">—</span>`;
+    return `<tr>
+      <td class="mono">${index + 1}</td>
+      <td><div class="user-email">${escapeHtml(email)}</div><div class="user-id">${escapeHtml(row.user_id)}</div></td>
+      <td>${platform}</td>
+      <td class="mono">${Number(row.token_units || 0).toLocaleString("en-US")}</td>
+      <td class="mono">${Number(row.turns || 0).toLocaleString("en-US")}</td>
+    </tr>`;
+  }).join("");
+}
+
+async function loadPowerUsers() {
+  const range = $("power-users-range")?.value || "24h";
+  const params = new URLSearchParams({ range });
+  if (range === "custom") {
+    params.set("from", $("power-users-from").value);
+    params.set("to", $("power-users-to").value);
+  }
+  const result = await api(`/api/power-users?${params}`);
+  renderPowerUsers(result);
+  return result;
 }
 
 function renderErrorReports(reports) {
@@ -1806,6 +1847,26 @@ $("fp-total-input")?.addEventListener("input", updateFreePoolBudgetPreview);
 
 $("user-search").addEventListener("input", renderUsers);
 $("user-platform-filter")?.addEventListener("change", renderUsers);
+$("power-users-range")?.addEventListener("change", () => {
+  const custom = $("power-users-range").value === "custom";
+  $("power-users-custom-range").classList.toggle("hidden", !custom);
+  if (!custom) {
+    loadPowerUsers().catch((err) => renderPowerUsers({ error: err.message }));
+  } else {
+    const formatDate = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const today = new Date();
+    const to = formatDate(today);
+    today.setDate(today.getDate() - 6);
+    $("power-users-from").value = formatDate(today);
+    $("power-users-to").value = to;
+  }
+});
+$("power-users-refresh")?.addEventListener("click", () => {
+  loadPowerUsers().catch((err) => renderPowerUsers({ error: err.message }));
+});
+$("power-users-apply")?.addEventListener("click", () => {
+  loadPowerUsers().catch((err) => renderPowerUsers({ error: err.message }));
+});
 
 $("toggle-create-user-btn").addEventListener("click", () => {
   $("create-user-form").classList.toggle("hidden");
