@@ -523,6 +523,11 @@
             <input id="topup-paused" type="checkbox" />
             Pause checkout &amp; receipt uploads on <code>/pay</code>
           </label>
+          <label style="display:inline-flex;align-items:center;gap:8px;margin-top:8px;font-weight:500;">
+            <input id="card2crypto-enabled" type="checkbox" />
+            Enable Card2Crypto card checkout on <code>/pay</code>
+          </label>
+          <span class="field-help">Requires the <code>CARD2CRYPTO_WALLET</code> secret (0x payout address) and the <code>card2crypto</code> Edge Function deployed. Charges in USD and activates automatically once the transfer settles.</span>
         </div>
 
         <div class="field">

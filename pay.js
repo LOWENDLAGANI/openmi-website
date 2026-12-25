@@ -14,7 +14,10 @@ import {
 const SUPABASE_URL = "https://umjlmqeghfrfpduhkits.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5VfWWlMRio4X-dCfq8IZnw_oYPbh6db";
 const PAYMENTS_ENDPOINT = `${SUPABASE_URL}/functions/v1/payments`;
+const CARD2CRYPTO_ENDPOINT = `${SUPABASE_URL}/functions/v1/card2crypto`;
 const DEFAULT_PAYMENT_LINK = "https://sociabuzz.com/minetallestmc/tribe";
+// Passes that the card2crypto Edge Function can quote (wallet top-ups are MYR-only).
+const CARD_PAY_PLANS = new Set(["pass-15", "pass-30", "ultra-30"]);
 
 const DEFAULT_PLANS = [
   {
@@ -333,6 +336,14 @@ let intentLoading = false;
 let intentFailed = false;
 let awaitingCheckoutReturn = false;
 
+// --- Card payment (Card2Crypto) ---
+let cardCheckoutEnabled = false;
+let pendingCardOrderId = "";
+let cardPollTimer = null;
+let cardPollAttempts = 0;
+const CARD_POLL_INTERVAL_MS = 5000;
+const CARD_POLL_MAX_ATTEMPTS = 90; // ~7.5 minutes
+
 function syncPayModalControls() {
   const continueBtn = $("pay-modal-continue");
   const copyBtn = $("pay-intent-copy");
@@ -386,6 +397,199 @@ function closePayConfirmModal() {
   $("pay-confirm-modal")?.classList.add("hidden");
 }
 
+async function fetchCardAvailability() {
+  if (!currentSession?.access_token) {
+    cardCheckoutEnabled = false;
+    return;
+  }
+  try {
+    const res = await fetch(CARD2CRYPTO_ENDPOINT, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${currentSession.access_token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ action: "availability" }),
+    });
+    if (!res.ok) {
+      cardCheckoutEnabled = false;
+      return;
+    }
+    const data = await res.json();
+    cardCheckoutEnabled = Boolean(data?.enabled);
+  } catch {
+    cardCheckoutEnabled = false;
+  }
+  // If the modal was already opened while this request was in flight, reveal the option now.
+  if (pendingPlanId) syncCardOptionVisibility(pendingPlanId);
+}
+
+function isCardPrimary(planId) {
+  return cardCheckoutEnabled && CARD_PAY_PLANS.has(planId);
+}
+
+function syncCardOptionVisibility(planId) {
+  const box = $("pay-card-box");
+  if (!box) return;
+  const eligible = isCardPrimary(planId);
+  box.classList.toggle("hidden", !eligible);
+
+  // When card checkout is available it becomes the primary path: the CSS `order`
+  // rules in .modal-dialog.card-primary move it above the SociaBuzz block, which
+  // stays directly underneath as the fallback.
+  const dialog = box.closest(".modal-dialog");
+  dialog?.classList.toggle("card-primary", eligible);
+
+  const titleEl = $("pay-modal-title");
+  if (titleEl) {
+    titleEl.textContent = eligible ? "Pay by card" : "Paste Code in SociaBuzz";
+  }
+
+  // SociaBuzz's Continue button is only a secondary action once card leads.
+  const continueBtn = $("pay-modal-continue");
+  if (continueBtn) {
+    continueBtn.classList.toggle("btn-primary", !eligible);
+    continueBtn.classList.toggle("btn-secondary", eligible);
+  }
+
+  const noteEl = $("pay-card-note");
+  if (noteEl && eligible) {
+    noteEl.innerHTML =
+      "Visa / Mastercard, Apple&nbsp;Pay or Google&nbsp;Pay in USD. " +
+      "Your pass activates automatically once the payment settles.";
+  }
+
+  syncPayModalBodyCopy(planId);
+}
+
+function syncPayModalBodyCopy(planId) {
+  const bodyEl = $("pay-modal-body");
+  if (!bodyEl) return;
+  const isMyr = (getCurrencyState()?.currency || "MYR").toUpperCase() === "MYR";
+  const card = isCardPrimary(planId);
+  const receiptLink =
+    '<a href="/receipt" style="color:var(--accent);text-decoration:underline;">Receipts</a>';
+
+  if (!isMyr) {
+    bodyEl.innerHTML = card
+      ? "Pay by card in USD — your pass activates <strong>automatically</strong> once the payment settles. " +
+        `Prefer another method? Upload your receipt on ${receiptLink} for manual verification.`
+      : "Please enter the exact amount in your local currency. Once the transaction is complete, submit your receipt or proof of payment on this page for manual verification. This process typically takes between 10 minutes and 24 hours.";
+    return;
+  }
+
+  if (card) {
+    bodyEl.innerHTML =
+      "Prefer SociaBuzz? Paste your unique payment code in the <strong>Sociabuzz Message</strong> box " +
+      `so your MYR purchase activates <strong>automatically</strong>, or upload a receipt on ${receiptLink}.`;
+  } else {
+    bodyEl.innerHTML =
+      "Paste your unique payment code below into the <strong>Sociabuzz Message</strong> box so your MYR purchase activates <strong>automatically</strong> after payment. If you forget the code or it doesn't activate within a minute, you can still upload your receipt below for manual review.";
+  }
+}
+
+function stopCardPolling() {
+  if (cardPollTimer) {
+    clearInterval(cardPollTimer);
+    cardPollTimer = null;
+  }
+  cardPollAttempts = 0;
+}
+
+function startCardPolling() {
+  const orderId = pendingCardOrderId;
+  if (!orderId) return;
+  stopCardPolling();
+  cardPollTimer = setInterval(async () => {
+    cardPollAttempts += 1;
+    if (cardPollAttempts > CARD_POLL_MAX_ATTEMPTS) {
+      stopCardPolling();
+      return;
+    }
+    try {
+      const res = await fetch(CARD2CRYPTO_ENDPOINT, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${currentSession?.access_token || ""}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ action: "status", order_id: orderId }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const status = String(data?.status || "");
+      if (status === "paid") {
+        stopCardPolling();
+        pendingCardOrderId = "";
+        showStatus("Card payment confirmed — your pass is active.", "ok");
+        loadPayments();
+      } else if (status === "underpaid") {
+        stopCardPolling();
+        pendingCardOrderId = "";
+        showStatus(
+          "Your card payment settled below the required amount. Please email support@openmi.space so we can review it.",
+          "error",
+        );
+      }
+    } catch {
+      // keep polling on transient network errors
+    }
+  }, CARD_POLL_INTERVAL_MS);
+}
+
+async function startCardCheckout(planId) {
+  if (!planId || !CARD_PAY_PLANS.has(planId)) return;
+  if (!currentSession?.access_token) {
+    window.location.href = `/login?next=${encodeURIComponent(`/pay?plan=${planId}`)}`;
+    return;
+  }
+
+  const btn = $("pay-card-btn");
+  const label = btn?.textContent || "Pay by card (USD)";
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Starting card checkout…";
+  }
+
+  try {
+    const res = await fetch(CARD2CRYPTO_ENDPOINT, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${currentSession.access_token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ action: "create_order", plan_id: planId }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data?.checkout_url) {
+      showStatus(data?.message || data?.error || "Could not start card checkout.", "error");
+      return;
+    }
+
+    pendingCardOrderId = String(data.order_id || "");
+    awaitingCheckoutReturn = true;
+    closePayConfirmModal();
+    window.open(data.checkout_url, "_blank", "noopener,noreferrer");
+    showStatus(
+      `Complete your card payment of $${Number(data.amount_usd || 0).toFixed(2)} USD in the new tab. ` +
+        `Your pass activates automatically once the payment settles.`,
+      "",
+    );
+    startCardPolling();
+  } catch (err) {
+    showStatus(err.message || "Network error starting card checkout.", "error");
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  }
+}
+
+$("pay-card-btn")?.addEventListener("click", () => {
+  if (pendingPlanId) startCardCheckout(pendingPlanId);
+});
+
 async function fetchPaymentIntentCode(planId) {
   const box = $("pay-intent-box");
   const codeEl = $("pay-intent-code");
@@ -402,18 +606,12 @@ async function fetchPaymentIntentCode(planId) {
     intentFailed = false;
     box.classList.add("hidden");
     currentIntentCode = "";
-    if (bodyEl) {
-      bodyEl.innerHTML =
-        "Please enter the exact amount in your local currency. Once the transaction is complete, submit your receipt or proof of payment on this page for manual verification. This process typically takes between 10 minutes and 24 hours.";
-    }
+    syncPayModalBodyCopy(planId);
     syncPayModalControls();
     return;
   }
 
-  if (bodyEl) {
-    bodyEl.innerHTML =
-      "Paste your unique payment code below into the <strong>Sociabuzz Message</strong> box so your MYR purchase activates <strong>automatically</strong> after payment. If you forget the code or it doesn't activate within a minute, you can still upload your receipt below for manual review.";
-  }
+  syncPayModalBodyCopy(planId);
 
   if (!currentSession?.access_token || !supportedIntentPlans.has(planId)) {
     requiresIntentCode = false;
@@ -515,6 +713,7 @@ function openPayConfirmModal(url, planId = "") {
   pendingPlanId = planId;
   payCountdownRemaining = 3;
   modal.classList.remove("hidden");
+  syncCardOptionVisibility(planId);
   syncPayModalControls();
   fetchPaymentIntentCode(planId);
 
@@ -918,6 +1117,7 @@ function renderAuth(session) {
       mountTurnstile("turnstile-pay");
     }
     loadPayments();
+    fetchCardAvailability();
   } else {
     $("receipt-skeleton")?.classList.add("hidden");
     $("signed-in-view")?.classList.add("hidden");

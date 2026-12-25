@@ -24,3 +24,10 @@ verify_jwt = false
 # Public funnel analytics ingestion endpoint with IP rate limiting (`_shared/rate_limit.ts`).
 [functions.track]
 verify_jwt = false
+
+# Mixed public + authenticated function:
+# - GET  ?order=..&key=..  is the unauthenticated Card2Crypto callback; it is guarded by the
+#   per-order secret key and always re-verifies against payment-status.php before granting.
+# - POST actions (create_order, status) enforce `verifyAuthenticatedUser()` in code.
+[functions.card2crypto]
+verify_jwt = false

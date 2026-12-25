@@ -962,6 +962,45 @@
     .pay-intent-box.hidden {
       display: none;
     }
+
+    .pay-card-box {
+      margin: 12px 0 0;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .pay-card-box.hidden {
+      display: none;
+    }
+
+    .pay-card-box .pay-card-note {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--ink-secondary);
+    }
+
+    .pay-card-box .btn {
+      width: 100%;
+    }
+
+    /* Card-primary modal: lead with the Card2Crypto option and demote SociaBuzz
+       to an "or pay with" alternative below it. Implemented with flex `order`
+       so the SociaBuzz markup stays intact as the fallback path. */
+    .modal-dialog.card-primary > h2 { order: 1; }
+    .modal-dialog.card-primary > .pay-card-box {
+      order: 2;
+      margin: 0;
+      padding: 0 0 14px;
+      border-top: 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-dialog.card-primary > .modal-body { order: 3; }
+    .modal-dialog.card-primary > .pay-intent-box { order: 4; }
+    .modal-dialog.card-primary > .modal-actions { order: 5; }
   </style>
 </head>
 <body>
@@ -1137,6 +1176,13 @@
         </div>
         <button type="button" class="btn btn-secondary btn-sm" id="pay-intent-copy">Copy</button>
       </div>
+      <div id="pay-card-box" class="pay-card-box hidden">
+        <p class="pay-card-note" id="pay-card-note">
+          <strong>Prefer a card?</strong> Pay with Visa / Mastercard, Apple&nbsp;Pay or Google&nbsp;Pay in USD.
+          Your pass activates automatically once the payment settles.
+        </p>
+        <button type="button" class="btn btn-primary" id="pay-card-btn">Pay by card (USD)</button>
+      </div>
       <div class="modal-actions">
         <button type="button" class="btn btn-secondary" id="pay-modal-cancel">Cancel</button>
         <button type="button" class="btn btn-primary" id="pay-modal-continue" disabled>Continue (3s)</button>
@@ -1144,7 +1190,7 @@
     </div>
   </div>
 
-  <script type="module" src="/pay.js?v=20261223a"></script>
+  <script type="module" src="/pay.js?v=20261225c"></script>
   <script src="/nav.js?v=20261221e"></script>
 </body>
 </html>
