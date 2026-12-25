@@ -33,6 +33,35 @@ const PLAN_PRICES_MYR: Record<string, number> = {
 const CALLBACK_KEY_BYTES = 24;
 const MIN_PAID_SHARE = 0.75;
 const PAYGATE_TIMEOUT_MS = 8000;
+// PayGate.to's dedicated endpoint currently rejects custom callback URLs with HTTP 400
+// ("Bad request method!") and only accepts its documented example.com callbacks. We try the
+// real callback first, then fall back to these placeholders so checkout can still start.
+// Fulfillment never depends on the callback: the ipn_token returned by wallet.php is
+// re-verified through payment-status.php by the client poll and sync_pending.
+// Each placeholder yields a distinct receiving address; used ones are skipped.
+const FALLBACK_CALLBACK_URLS = [
+  "https://www.example.com/orders.php?number=8271468415326",
+  "https://www.example.com/orders.php?number=8271468415327",
+  "https://www.example.com/orders.php?number=8271468415329",
+  "https://example.com/orders.php?number=8271468415326",
+  "https://www.example.com/order?number=8271468415326",
+  "https://www.example.com/myorder?invoice_id=75478385547922074",
+  "https://www.example.com/myorder?invoice_id=75478385547922075",
+  "https://example.com/myorder?invoice_id=75478385547922074",
+  "https://www.example.com/order?number=82176413628089",
+  "https://www.example.com/order?number=82173313628090",
+  "https://www.example.com/order?number=82173314628191",
+  "https://www.example.com/order?number=821764136280893435",
+  "https://www.example.com/my-orders?invoice_id=66az546936a0540001z01b22078809",
+  "https://www.example.com/order/?invoice=a3g8388g4h83jth8fddhdhdtgdthdtg48jjnjvjndv4888",
+  "https://www.example.com/callback.php?order=194753847758384577&nonce=59urofnv73idd9tng93h",
+  "https://www.example.com/orders.php?number=827746841326",
+  "https://www.example.com/order",
+  "https://example.com/order",
+  "https://example.com/",
+  "https://example.com",
+  "https://www.example.com/",
+];
 
 // Published PayGate.to callback signing key (key id "v1").
 // https://paygate.to/docs/paygate_callback_public.pem
@@ -280,6 +309,45 @@ async function settleOrder(
   }
 
   return { status: result.status ?? "paid", granted: data };
+}
+
+/**
+ * Create the provider wallet, falling back to provider-accepted placeholder callbacks when
+ * wallet.php rejects our real callback URL. Also guards against reusing a receiving address
+ * that is already assigned to another order.
+ */
+async function createWalletForOrder(
+  admin: Admin,
+  apiBase: string,
+  payoutAddress: string,
+  callbackUrl: string,
+  orderId: string,
+): Promise<CreateWalletResult | null> {
+  const candidates = [callbackUrl, ...FALLBACK_CALLBACK_URLS];
+  for (let i = 0; i < candidates.length; i++) {
+    const wallet = await createWallet(apiBase, payoutAddress, candidates[i]);
+    if (!wallet) continue;
+
+    const { data: clash } = await admin
+      .from("paygate_orders")
+      .select("id")
+      .eq("polygon_address_in", wallet.polygon_address_in || wallet.address_in)
+      .neq("id", orderId)
+      .limit(1)
+      .maybeSingle();
+    if (clash) {
+      console.warn("[paygate] receiving address already used by another order; trying next callback");
+      continue;
+    }
+
+    if (i > 0) {
+      console.warn(
+        `[paygate] wallet.php rejected callback; using placeholder callback for order ${orderId}`,
+      );
+    }
+    return wallet;
+  }
+  return null;
 }
 
 async function loadOrder(admin: Admin, orderId: string): Promise<OrderRow | null> {
@@ -541,7 +609,13 @@ Deno.serve(async (req: Request) => {
       `${supabaseUrl}/functions/v1/paygate?order=${encodeURIComponent(orderId)}` +
       `&key=${encodeURIComponent(callbackKey)}`;
 
-    const wallet = await createWallet(apiBase, payoutAddress, callbackUrl);
+    const wallet = await createWalletForOrder(
+      admin,
+      apiBase,
+      payoutAddress,
+      callbackUrl,
+      orderId,
+    );
     if (!wallet) {
       await admin.from("paygate_orders").update({ status: "failed" }).eq("id", orderId);
       return jsonResponse(
