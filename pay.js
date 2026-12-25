@@ -14,9 +14,9 @@ import {
 const SUPABASE_URL = "https://umjlmqeghfrfpduhkits.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5VfWWlMRio4X-dCfq8IZnw_oYPbh6db";
 const PAYMENTS_ENDPOINT = `${SUPABASE_URL}/functions/v1/payments`;
-const CARD2CRYPTO_ENDPOINT = `${SUPABASE_URL}/functions/v1/card2crypto`;
+const PAYGATE_ENDPOINT = `${SUPABASE_URL}/functions/v1/paygate`;
 const DEFAULT_PAYMENT_LINK = "https://sociabuzz.com/minetallestmc/tribe";
-// Passes that the card2crypto Edge Function can quote (wallet top-ups are MYR-only).
+// Passes that the paygate Edge Function can quote (wallet top-ups are MYR-only).
 const CARD_PAY_PLANS = new Set(["pass-15", "pass-30", "ultra-30"]);
 
 const DEFAULT_PLANS = [
@@ -336,7 +336,7 @@ let intentLoading = false;
 let intentFailed = false;
 let awaitingCheckoutReturn = false;
 
-// --- Card payment (Card2Crypto) ---
+// --- Card payment (PayGate.to) ---
 let cardCheckoutEnabled = false;
 let pendingCardOrderId = "";
 let cardPollTimer = null;
@@ -403,7 +403,7 @@ async function fetchCardAvailability() {
     return;
   }
   try {
-    const res = await fetch(CARD2CRYPTO_ENDPOINT, {
+    const res = await fetch(PAYGATE_ENDPOINT, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${currentSession.access_token}`,
@@ -428,7 +428,7 @@ async function fetchCardAvailability() {
 async function syncPendingCardOrders() {
   if (!currentSession?.access_token) return;
   try {
-    const res = await fetch(CARD2CRYPTO_ENDPOINT, {
+    const res = await fetch(PAYGATE_ENDPOINT, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${currentSession.access_token}`,
@@ -496,7 +496,7 @@ function syncCardOptionVisibility(planId) {
   const noteEl = $("pay-card-note");
   if (noteEl && eligible) {
     noteEl.innerHTML =
-      "Visa / Mastercard, Apple&nbsp;Pay or Google&nbsp;Pay in USD. " +
+      "Visa / Mastercard, Apple&nbsp;Pay or Google&nbsp;Pay in USD via PayGate.to. " +
       "Your pass activates automatically once the payment settles.";
   }
 
@@ -548,7 +548,7 @@ function startCardPolling() {
       return;
     }
     try {
-      const res = await fetch(CARD2CRYPTO_ENDPOINT, {
+      const res = await fetch(PAYGATE_ENDPOINT, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${currentSession?.access_token || ""}`,
@@ -593,7 +593,7 @@ async function startCardCheckout(planId) {
   }
 
   try {
-    const res = await fetch(CARD2CRYPTO_ENDPOINT, {
+    const res = await fetch(PAYGATE_ENDPOINT, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${currentSession.access_token}`,

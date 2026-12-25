@@ -19,6 +19,7 @@ This directory contains the SQL migrations, Row-Level Security (RLS) policies, S
 
 - `account-delete` — Authenticated self-service account & storage purge (`verify_jwt = true`).
 - `claim-compensation` — Authenticated click-to-claim endpoint for per-recipient email compensation links (`verify_jwt = true`).
+- `paygate` — PayGate.to USD card / Apple Pay / Google Pay checkout that settles as USDC on Polygon (`verify_jwt = false`; the GET callback is gated by a per-order key + PayGate.to RSA signature and re-verifies against `payment-status.php`, while POST actions require `verifyAuthenticatedUser()`). Configure the Supabase secrets `PAYGATE_WALLET` (0x Polygon USDC payout address), `PAYGATE_API_DOMAIN` (dedicated API endpoint), and `PAYGATE_CHECKOUT_DOMAIN` (hosted checkout domain).
 - `quick-login` — One-time expiring cross-device login codes (`verify_jwt = false` solely for `POST /exchange`; `/issue` requires `verifyAuthenticatedUser()`).
 - `track` — Lightweight privacy-friendly funnel analytics ingestion.
 - `track` also accepts private, rate-limited error reports from the website, CLI, and Android app. To email each report to the operator, set the Supabase secrets `ERROR_REPORT_EMAIL` and `RESEND_API_KEY`; `ERROR_REPORT_FROM_EMAIL` optionally overrides the sender. Reports are still stored if email delivery is not configured.

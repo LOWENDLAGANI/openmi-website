@@ -225,7 +225,7 @@ function formatSettings(row, supabaseUrl) {
         : {},
     payment_link: row?.payment_link || DEFAULT_PAYMENT_LINK,
     topup_paused: Boolean(row?.topup_paused),
-    card2crypto_enabled: Boolean(row?.card2crypto_enabled),
+    paygate_enabled: Boolean(row?.paygate_enabled),
     referral_enabled: row?.referral_enabled !== false,
     referral_inviter_coins: Number(row?.referral_inviter_coins ?? 3),
     referral_invitee_coins: Number(row?.referral_invitee_coins ?? 3),
@@ -365,8 +365,8 @@ export default async function handler(req, res) {
       if (typeof body.ai_enabled === "boolean") patch.ai_enabled = body.ai_enabled;
       if (typeof body.captcha_enabled === "boolean") patch.captcha_enabled = body.captcha_enabled;
       if (typeof body.topup_paused === "boolean") patch.topup_paused = body.topup_paused;
-      if (typeof body.card2crypto_enabled === "boolean") {
-        patch.card2crypto_enabled = body.card2crypto_enabled;
+      if (typeof body.paygate_enabled === "boolean") {
+        patch.paygate_enabled = body.paygate_enabled;
       }
       if (typeof body.referral_enabled === "boolean") patch.referral_enabled = body.referral_enabled;
       if (body.referral_inviter_coins !== undefined) {

@@ -181,7 +181,7 @@ function renderSettings(s) {
     Object.keys(overridesObj).length > 0 ? JSON.stringify(overridesObj) : "";
   $("payment-link").value = s.payment_link || "https://sociabuzz.com/minetallestmc/tribe";
   $("topup-paused").checked = Boolean(s.topup_paused);
-  $("card2crypto-enabled").checked = Boolean(s.card2crypto_enabled);
+  $("paygate-enabled").checked = Boolean(s.paygate_enabled);
   $("referral-enabled").checked = s.referral_enabled !== false;
   $("referral-inviter-coins").value = s.referral_inviter_coins ?? 3;
   $("referral-invitee-coins").value = s.referral_invitee_coins ?? 3;
@@ -1469,7 +1469,7 @@ $("save-provider-btn").addEventListener("click", async () => {
       queue_provider_overrides: $("queue-provider-overrides").value.trim() || "{}",
       payment_link: $("payment-link").value.trim(),
       topup_paused: $("topup-paused").checked,
-      card2crypto_enabled: $("card2crypto-enabled").checked,
+      paygate_enabled: $("paygate-enabled").checked,
       referral_enabled: $("referral-enabled").checked,
       referral_inviter_coins: Number($("referral-inviter-coins").value) || 0,
       referral_invitee_coins: Number($("referral-invitee-coins").value) || 0,

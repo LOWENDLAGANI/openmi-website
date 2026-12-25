@@ -524,10 +524,10 @@
             Pause checkout &amp; receipt uploads on <code>/pay</code>
           </label>
           <label style="display:inline-flex;align-items:center;gap:8px;margin-top:8px;font-weight:500;">
-            <input id="card2crypto-enabled" type="checkbox" />
-            Enable Card2Crypto card checkout on <code>/pay</code>
+            <input id="paygate-enabled" type="checkbox" />
+            Enable PayGate.to card checkout on <code>/pay</code>
           </label>
-          <span class="field-help">Requires the <code>CARD2CRYPTO_WALLET</code> secret (0x payout address) and the <code>card2crypto</code> Edge Function deployed. Charges in USD and activates automatically once the transfer settles.</span>
+          <span class="field-help">Requires the <code>PAYGATE_WALLET</code> secret (0x Polygon USDC payout address), <code>PAYGATE_API_DOMAIN</code> (dedicated API endpoint), <code>PAYGATE_CHECKOUT_DOMAIN</code> (hosted checkout domain), and the <code>paygate</code> Edge Function deployed. Charges in USD and activates automatically once the payment settles.</span>
         </div>
 
         <div class="field">

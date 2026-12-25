@@ -1,18 +1,23 @@
-// Supabase Edge Function: card2crypto
-// Card2Crypto card / Apple Pay / Google Pay checkout in USD that settles as USDC on Polygon.
+// Supabase Edge Function: paygate
+// PayGate.to card / Apple Pay / Google Pay checkout in USD that settles as USDC on Polygon.
 //
 // Routes
 //   POST { action: "create_order", plan_id }   (Bearer user JWT)
-//     -> mints a temporary receiving address and returns the hosted checkout URL.
+//     -> creates a PayGate.to encrypted wallet and returns the hosted checkout URL.
 //   POST { action: "status", order_id }        (Bearer user JWT)
 //     -> re-checks payment-status.php so the buyer can poll without a callback.
 //   GET  ?order=<uuid>&key=<callback_key>      (unauthenticated)
-//     -> Card2Crypto bot callback. Never trusts the query string: it only uses it to
-//        locate the order, then re-verifies through payment-status.php before granting.
+//     -> PayGate.to bot callback. Rejects callbacks that fail PayGate.to's RSA signature
+//        check, and never trusts callback amounts: it always re-verifies through
+//        payment-status.php before granting.
 //
-// The callback carries no signature, so fulfillment is gated on the per-order random
-// callback_key AND a server-side status check. Fulfillment itself is idempotent inside
-// public.fulfill_card2crypto_order, which routes through review_payment_request.
+// Fulfillment itself is idempotent inside public.fulfill_paygate_order, which routes
+// through review_payment_request.
+//
+// Required Supabase secrets:
+//   PAYGATE_WALLET           0x USDC (Polygon) payout address
+//   PAYGATE_API_DOMAIN       dedicated API endpoint, e.g. api-yourshop-xxxx.paygate.to
+//   PAYGATE_CHECKOUT_DOMAIN  hosted checkout domain connected to your Cloudflare worker
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { jsonResponse, optionsResponse } from "../_shared/cors.ts";
@@ -27,20 +32,21 @@ const PLAN_PRICES_MYR: Record<string, number> = {
 
 const CALLBACK_KEY_BYTES = 24;
 const MIN_PAID_SHARE = 0.75;
-const C2C_TIMEOUT_MS = 8000;
-// Card2Crypto's /control/wallet.php currently rejects custom callback URLs with HTTP 400
-// unless they match one of its documented example.com test callbacks. We still try the real
-// callback first, then fall back to these placeholders so checkout can start. Fulfillment
-// never depends on the callback: the ipn_token returned by wallet.php is re-verified through
-// payment-status.php by the client poll and the sync_pending action.
-const FALLBACK_CALLBACK_URLS = [
-  "https://www.example.com/order",
-  "https://example.com/order",
-  "https://example.com/",
-  "https://example.com",
-  "https://www.example.com/order?number=82176413628089",
-  "https://example.com/order?number=82176413628089",
-];
+const PAYGATE_TIMEOUT_MS = 8000;
+
+// Published PayGate.to callback signing key (key id "v1").
+// https://paygate.to/docs/paygate_callback_public.pem
+const PAYGATE_CALLBACK_PUBLIC_KEY_V1 = `-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsSTZxO5ze2B2QdkfYUuI
+1KgBKcwuKfYq35ktaJFH0m3EfUQhn+6qgTsYHedF/49uFm6UP20tm3/mhwVfcTIa
+vdfZhBtcQhyRAa4RDvHlrobZ0y/no99uPqOMLwOCgSRE6LPOpz2hOBM0/p1MX9UV
+NiR7XuWDP+JPWEaI0agBK0hEzaEC1foyHv+QgjrM4Mt/1oXl0PDFbP5hVIg6rc7j
+q8c4+cyC/iEPWraWnFipBDHA01svSkUoAB8WxlFDwaJ2dh5k1hRlYH2fbZOaGqIh
+g1Vxb9qrSEEAZh/PxAtK7NkksvxyPa5eRQpCAyO7LJ2xKOuZ8iFJnI4+iJ76IHRR
+TwIDAQAB
+-----END PUBLIC KEY-----`;
+
+const callbackKeyCache = new Map<string, string>([["v1", PAYGATE_CALLBACK_PUBLIC_KEY_V1]]);
 
 function randomHex(bytes: number): string {
   const buf = new Uint8Array(bytes);
@@ -50,14 +56,32 @@ function randomHex(bytes: number): string {
     .join("");
 }
 
-function getApiBase(): string {
-  const raw = (Deno.env.get("CARD2CRYPTO_API_DOMAIN") ?? "api.card2crypto.org").trim();
-  return raw.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+function normalizeBaseUrl(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
-function getPayDomain(): string {
-  const raw = (Deno.env.get("CARD2CRYPTO_PAY_DOMAIN") ?? "pay.card2crypto.org").trim();
-  return raw.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+// PayGate.to returns address_in and ipn_token already percent-encoded. Pass those through
+// verbatim; only encode if a raw (unencoded) value is ever returned.
+function urlParamValue(value: string): string {
+  const trimmed = value.trim();
+  return trimmed.includes("%") ? trimmed : encodeURIComponent(trimmed);
+}
+
+function getApiBase(): string {
+  return normalizeBaseUrl(Deno.env.get("PAYGATE_API_DOMAIN") ?? "");
+}
+
+function getCheckoutDomain(): string {
+  return (Deno.env.get("PAYGATE_CHECKOUT_DOMAIN") ?? "")
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/+$/, "");
+}
+
+function getPayoutAddress(): string {
+  return (Deno.env.get("PAYGATE_WALLET") ?? "").trim();
 }
 
 interface CreateWalletResult {
@@ -67,32 +91,29 @@ interface CreateWalletResult {
   callback_url?: string;
 }
 
-async function createWallet(payoutAddress: string, callbackUrl: string): Promise<CreateWalletResult | null> {
+async function createWallet(
+  apiBase: string,
+  payoutAddress: string,
+  callbackUrl: string,
+): Promise<CreateWalletResult | null> {
   try {
     const url =
-      `https://${getApiBase()}/control/wallet.php?address=${encodeURIComponent(payoutAddress)}` +
+      `${apiBase}/control/wallet.php?address=${encodeURIComponent(payoutAddress)}` +
       `&callback=${encodeURIComponent(callbackUrl)}`;
-    const resp = await fetch(url, { signal: AbortSignal.timeout(C2C_TIMEOUT_MS) });
+    const resp = await fetch(url, { signal: AbortSignal.timeout(PAYGATE_TIMEOUT_MS) });
     if (!resp.ok) {
       const snippet = (await resp.text().catch(() => "")).slice(0, 200).replace(/\s+/g, " ");
-      console.error(
-        "[card2crypto] wallet.php HTTP",
-        resp.status,
-        "callback:",
-        callbackUrl,
-        "body:",
-        snippet,
-      );
+      console.error("[paygate] wallet.php HTTP", resp.status, "body:", snippet);
       return null;
     }
     const data = (await resp.json()) as CreateWalletResult;
     if (!data?.address_in) {
-      console.error("[card2crypto] wallet.php returned no address_in:", JSON.stringify(data));
+      console.error("[paygate] wallet.php returned no address_in:", JSON.stringify(data));
       return null;
     }
     return data;
   } catch (err) {
-    console.error("[card2crypto] wallet.php failed:", err);
+    console.error("[paygate] wallet.php failed:", err);
     return null;
   }
 }
@@ -103,13 +124,13 @@ interface StatusResult {
   txid: string | null;
 }
 
-async function checkPaymentStatus(ipnToken: string): Promise<StatusResult | null> {
-  if (!ipnToken) return null;
+async function checkPaymentStatus(apiBase: string, ipnToken: string): Promise<StatusResult | null> {
+  if (!ipnToken || !apiBase) return null;
   try {
-    const url = `https://${getApiBase()}/control/payment-status.php?ipn_token=${encodeURIComponent(ipnToken)}`;
-    const resp = await fetch(url, { signal: AbortSignal.timeout(C2C_TIMEOUT_MS) });
+    const url = `${apiBase}/control/payment-status.php?ipn_token=${urlParamValue(ipnToken)}`;
+    const resp = await fetch(url, { signal: AbortSignal.timeout(PAYGATE_TIMEOUT_MS) });
     if (!resp.ok) {
-      console.error("[card2crypto] payment-status.php HTTP", resp.status);
+      console.error("[paygate] payment-status.php HTTP", resp.status);
       return null;
     }
     const data = (await resp.json()) as Record<string, unknown>;
@@ -121,8 +142,85 @@ async function checkPaymentStatus(ipnToken: string): Promise<StatusResult | null
       txid: data?.txid_out ? String(data.txid_out) : null,
     };
   } catch (err) {
-    console.error("[card2crypto] payment-status.php failed:", err);
+    console.error("[paygate] payment-status.php failed:", err);
     return null;
+  }
+}
+
+function base64ToBytes(b64: string): Uint8Array | null {
+  try {
+    const bin = atob(b64.replace(/\s+/g, ""));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  } catch {
+    return null;
+  }
+}
+
+function pemToBytes(pem: string): Uint8Array | null {
+  const body = pem
+    .replace(/-----BEGIN PUBLIC KEY-----/g, "")
+    .replace(/-----END PUBLIC KEY-----/g, "")
+    .replace(/\s+/g, "");
+  return base64ToBytes(body);
+}
+
+async function getCallbackPublicKey(keyId: string): Promise<string | null> {
+  const id = keyId || "v1";
+  const cached = callbackKeyCache.get(id);
+  if (cached) return cached;
+  // Key rotation: fetch the currently published key for an unrecognised key id.
+  try {
+    const resp = await fetch("https://paygate.to/docs/paygate_callback_public.pem", {
+      signal: AbortSignal.timeout(PAYGATE_TIMEOUT_MS),
+    });
+    if (!resp.ok) return null;
+    const pem = await resp.text();
+    if (!pem.includes("BEGIN PUBLIC KEY")) return null;
+    callbackKeyCache.set(id, pem);
+    return pem;
+  } catch (err) {
+    console.error("[paygate] could not fetch callback public key:", err);
+    return null;
+  }
+}
+
+/**
+ * PayGate.to signs the exact callback URL it requested (our registered callback URL
+ * including the order/key query, plus every appended query param in raw form).
+ */
+async function verifyCallbackSignature(req: Request, callbackBaseUrl: string): Promise<boolean> {
+  const signatureB64 = (req.headers.get("X-PayGate-Signature") ?? "").trim();
+  if (!signatureB64) return false;
+
+  const keyId = (req.headers.get("X-PayGate-Key-Id") ?? "v1").trim();
+  const pem = await getCallbackPublicKey(keyId);
+  if (!pem) return false;
+  const spki = pemToBytes(pem);
+  const signature = base64ToBytes(signatureB64);
+  if (!spki || !signature) return false;
+
+  const queryIndex = req.url.indexOf("?");
+  const signedUrl = callbackBaseUrl + (queryIndex === -1 ? "" : req.url.slice(queryIndex));
+
+  try {
+    const key = await crypto.subtle.importKey(
+      "spki",
+      spki,
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"],
+    );
+    return await crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5",
+      key,
+      signature,
+      new TextEncoder().encode(signedUrl),
+    );
+  } catch (err) {
+    console.error("[paygate] callback signature verification error:", err);
+    return false;
   }
 }
 
@@ -144,35 +242,39 @@ interface OrderRow {
  * Re-verify an order against payment-status.php, then grant exactly once.
  * Safe to call from both the callback and the client poll loop.
  */
-async function settleOrder(admin: Admin, order: OrderRow): Promise<{ status: string; granted?: unknown }> {
+async function settleOrder(
+  admin: Admin,
+  apiBase: string,
+  order: OrderRow,
+): Promise<{ status: string; granted?: unknown }> {
   if (order.status === "paid") {
     return { status: "paid" };
   }
 
-  const verified = await checkPaymentStatus(order.ipn_token ?? "");
+  const verified = await checkPaymentStatus(apiBase, order.ipn_token ?? "");
   if (!verified || !verified.paid) {
     return { status: order.status };
   }
 
-  // Card2Crypto settles net of its ~3% plus the card provider's fee, so compare the
+  // PayGate.to card payouts land net of the gateway/provider fees, so compare the
   // landed USDC against a share floor rather than the quoted price exactly.
   const floor = Number((order.amount_usd * MIN_PAID_SHARE).toFixed(2));
 
-  const { data, error } = await admin.rpc("fulfill_card2crypto_order", {
+  const { data, error } = await admin.rpc("fulfill_paygate_order", {
     p_order_id: order.id,
     p_value_coin: verified.valueCoin,
     p_txid: verified.txid,
   });
 
   if (error) {
-    console.error("[card2crypto] fulfill_card2crypto_order failed:", error.message);
+    console.error("[paygate] fulfill_paygate_order failed:", error.message);
     return { status: "error" };
   }
 
   const result = (data ?? {}) as { status?: string };
   if (result.status === "underpaid") {
     console.warn(
-      `[card2crypto] order ${order.id} underpaid: landed ${verified.valueCoin} USDC, floor ${floor}`,
+      `[paygate] order ${order.id} underpaid: landed ${verified.valueCoin} USDC, floor ${floor}`,
     );
     return { status: "underpaid" };
   }
@@ -183,7 +285,7 @@ async function settleOrder(admin: Admin, order: OrderRow): Promise<{ status: str
 async function loadOrder(admin: Admin, orderId: string): Promise<OrderRow | null> {
   if (!/^[0-9a-f-]{36}$/i.test(orderId)) return null;
   const { data, error } = await admin
-    .from("card2crypto_orders")
+    .from("paygate_orders")
     .select("id, user_id, plan_id, amount_myr, amount_usd, callback_key, ipn_token, status, payment_request_id")
     .eq("id", orderId)
     .maybeSingle();
@@ -191,69 +293,15 @@ async function loadOrder(admin: Admin, orderId: string): Promise<OrderRow | null
   return data as OrderRow;
 }
 
-/**
- * Create the provider wallet, falling back to provider-accepted placeholder callbacks when
- * wallet.php rejects our real callback URL. Also guards against the provider reusing a
- * receiving address across orders that share a callback.
- */
-async function createWalletForOrder(
+async function handleCallback(
   admin: Admin,
-  payoutAddress: string,
-  callbackUrl: string,
-  orderId: string,
-): Promise<CreateWalletResult | null> {
-  const candidates = [callbackUrl, ...FALLBACK_CALLBACK_URLS];
-  for (let i = 0; i < candidates.length; i++) {
-    const wallet = await createWallet(payoutAddress, candidates[i]);
-    if (!wallet) continue;
-
-    if (i > 0) {
-      const { data: clash } = await admin
-        .from("card2crypto_orders")
-        .select("id")
-        .eq("address_in", wallet.address_in)
-        .neq("id", orderId)
-        .limit(1)
-        .maybeSingle();
-      if (clash) {
-        console.warn("[card2crypto] wallet.php reused a receiving address; trying next callback");
-        continue;
-      }
-      console.warn(
-        `[card2crypto] wallet.php rejected callback; using placeholder callback for order ${orderId}`,
-      );
-    }
-    return wallet;
-  }
-  return null;
-}
-
-/**
- * The callback is generated by Card2Crypto's own URL encoder, which is documented with
- * double-encoded examples. Accept the straightforward parse and, failing that, decode the
- * raw query once more before parsing.
- */
-function parseCallbackParams(req: Request): URLSearchParams | null {
+  apiBase: string,
+  supabaseUrl: string,
+  req: Request,
+): Promise<Response> {
   const url = new URL(req.url);
-  const direct = url.searchParams;
-  if (direct.get("order") && direct.get("key")) return direct;
-
-  const raw = url.search.slice(1);
-  if (!raw) return null;
-  try {
-    const decoded = decodeURIComponent(raw);
-    const reparsed = new URLSearchParams(decoded);
-    if (reparsed.get("order") && reparsed.get("key")) return reparsed;
-  } catch {
-    // fall through
-  }
-  return null;
-}
-
-async function handleCallback(admin: Admin, supabaseUrl: string, req: Request): Promise<Response> {
-  const params = parseCallbackParams(req);
-  const orderId = params?.get("order") ?? "";
-  const key = params?.get("key") ?? "";
+  const orderId = url.searchParams.get("order") ?? "";
+  const key = url.searchParams.get("key") ?? "";
 
   if (!orderId || !key) {
     return new Response("missing order or key", { status: 400 });
@@ -276,12 +324,19 @@ async function handleCallback(admin: Admin, supabaseUrl: string, req: Request): 
     return new Response("forbidden", { status: 403 });
   }
 
+  // Fail closed on callbacks that are not signed by PayGate.to.
+  const callbackBaseUrl = `${supabaseUrl.replace(/\/+$/, "")}/functions/v1/paygate`;
+  if (!(await verifyCallbackSignature(req, callbackBaseUrl))) {
+    return new Response("invalid signature", { status: 403 });
+  }
+
   // The `value_coin` in the callback is attacker-controlled; always re-verify.
-  const settled = await settleOrder(admin, order);
+  const settled = await settleOrder(admin, apiBase, order);
   if (settled.status === "error") {
     return new Response("retry", { status: 500 });
   }
-  return new Response(`ok:${settled.status}`, { status: 200 });
+  // PayGate.to expects plain "ok" to acknowledge the callback and avoid retries.
+  return new Response("ok", { status: 200 });
 }
 
 Deno.serve(async (req: Request) => {
@@ -289,7 +344,7 @@ Deno.serve(async (req: Request) => {
     return optionsResponse(req);
   }
 
-  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+  const supabaseUrl = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   if (!supabaseUrl || !serviceKey) {
     return jsonResponse(
@@ -303,10 +358,11 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  const apiBase = getApiBase();
 
-  // --- Unauthenticated callback from the Card2Crypto bot ---
+  // --- Unauthenticated callback from the PayGate.to bot ---
   if (req.method === "GET") {
-    return await handleCallback(admin, supabaseUrl, req);
+    return await handleCallback(admin, apiBase, supabaseUrl, req);
   }
 
   if (req.method !== "POST") {
@@ -340,14 +396,15 @@ Deno.serve(async (req: Request) => {
 
   // Lets /pay decide whether to render the card checkout without hitting the provider.
   if (action === "availability") {
-    const payoutAddress = (Deno.env.get("CARD2CRYPTO_WALLET") ?? "").trim();
-    const walletConfigured = /^0x[0-9a-fA-F]{40}$/.test(payoutAddress);
+    const payoutConfigured = /^0x[0-9a-fA-F]{40}$/.test(getPayoutAddress());
+    const providerConfigured = Boolean(apiBase) && Boolean(getCheckoutDomain());
     const { data: settings } = await admin
       .from("app_settings")
-      .select("card2crypto_enabled, myr_per_usd")
+      .select("paygate_enabled, myr_per_usd")
       .eq("id", 1)
       .maybeSingle();
-    const enabled = Boolean(settings?.card2crypto_enabled) && walletConfigured;
+    const enabled =
+      Boolean(settings?.paygate_enabled) && payoutConfigured && providerConfigured;
     const myrPerUsd = Number(settings?.myr_per_usd ?? 4.45) || 4.45;
     const prices: Record<string, number> = {};
     for (const [planId, priceMyr] of Object.entries(PLAN_PRICES_MYR)) {
@@ -366,7 +423,7 @@ Deno.serve(async (req: Request) => {
   if (action === "sync_pending") {
     const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const { data: pendingRows, error: pendingErr } = await admin
-      .from("card2crypto_orders")
+      .from("paygate_orders")
       .select("id, user_id, plan_id, amount_myr, amount_usd, callback_key, ipn_token, status, payment_request_id")
       .eq("user_id", auth.userId)
       .eq("status", "pending")
@@ -375,13 +432,13 @@ Deno.serve(async (req: Request) => {
       .order("created_at", { ascending: false })
       .limit(5);
     if (pendingErr) {
-      console.error("[card2crypto] sync_pending query failed:", pendingErr.message);
+      console.error("[paygate] sync_pending query failed:", pendingErr.message);
       return jsonResponse({ orders: [] }, 200, undefined, req);
     }
 
     const orders: Array<Record<string, unknown>> = [];
     for (const row of (pendingRows ?? []) as OrderRow[]) {
-      const settled = await settleOrder(admin, row);
+      const settled = await settleOrder(admin, apiBase, row);
       orders.push({
         order_id: row.id,
         plan_id: row.plan_id,
@@ -393,7 +450,7 @@ Deno.serve(async (req: Request) => {
   }
 
   if (action === "create_order") {
-    const rl = await checkRateLimit("card2crypto_create", auth.userId, 10, 300);
+    const rl = await checkRateLimit("paygate_create", auth.userId, 10, 300);
     if (!rl.allowed) {
       return jsonResponse(
         { error: "rate_limited", message: "Too many checkout attempts. Please wait a few minutes." },
@@ -414,9 +471,12 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const payoutAddress = (Deno.env.get("CARD2CRYPTO_WALLET") ?? "").trim();
-    if (!/^0x[0-9a-fA-F]{40}$/.test(payoutAddress)) {
-      console.error("[card2crypto] CARD2CRYPTO_WALLET is missing or not a valid 0x address.");
+    const payoutAddress = getPayoutAddress();
+    const checkoutDomain = getCheckoutDomain();
+    if (!/^0x[0-9a-fA-F]{40}$/.test(payoutAddress) || !apiBase || !checkoutDomain) {
+      console.error(
+        "[paygate] PAYGATE_WALLET, PAYGATE_API_DOMAIN, or PAYGATE_CHECKOUT_DOMAIN is missing or invalid.",
+      );
       return jsonResponse(
         { error: "server_misconfigured", message: "Card payments are not configured yet." },
         500,
@@ -427,13 +487,13 @@ Deno.serve(async (req: Request) => {
 
     const { data: settings } = await admin
       .from("app_settings")
-      .select("card2crypto_enabled, myr_per_usd")
+      .select("paygate_enabled, myr_per_usd")
       .eq("id", 1)
       .maybeSingle();
 
-    if (!settings?.card2crypto_enabled) {
+    if (!settings?.paygate_enabled) {
       return jsonResponse(
-        { error: "card2crypto_disabled", message: "Card payments are currently unavailable." },
+        { error: "paygate_disabled", message: "Card payments are currently unavailable." },
         403,
         undefined,
         req,
@@ -454,7 +514,7 @@ Deno.serve(async (req: Request) => {
     const callbackKey = randomHex(CALLBACK_KEY_BYTES);
 
     const { data: inserted, error: insertErr } = await admin
-      .from("card2crypto_orders")
+      .from("paygate_orders")
       .insert({
         user_id: auth.userId,
         plan_id: planId,
@@ -467,7 +527,7 @@ Deno.serve(async (req: Request) => {
       .single();
 
     if (insertErr || !inserted) {
-      console.error("[card2crypto] failed to insert order:", insertErr?.message);
+      console.error("[paygate] failed to insert order:", insertErr?.message);
       return jsonResponse(
         { error: "order_failed", message: "Could not start a card checkout. Please try again." },
         500,
@@ -478,12 +538,12 @@ Deno.serve(async (req: Request) => {
 
     const orderId = String((inserted as { id: string }).id);
     const callbackUrl =
-      `${supabaseUrl}/functions/v1/card2crypto?order=${encodeURIComponent(orderId)}` +
+      `${supabaseUrl}/functions/v1/paygate?order=${encodeURIComponent(orderId)}` +
       `&key=${encodeURIComponent(callbackKey)}`;
 
-    const wallet = await createWalletForOrder(admin, payoutAddress, callbackUrl, orderId);
+    const wallet = await createWallet(apiBase, payoutAddress, callbackUrl);
     if (!wallet) {
-      await admin.from("card2crypto_orders").update({ status: "failed" }).eq("id", orderId);
+      await admin.from("paygate_orders").update({ status: "failed" }).eq("id", orderId);
       return jsonResponse(
         { error: "provider_unavailable", message: "Card provider is unreachable. Please try again." },
         502,
@@ -492,16 +552,15 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const payDomain = getPayDomain();
     const email = auth.user.email ?? "";
     const checkoutUrl =
-      `https://${payDomain}/pay.php?address=${encodeURIComponent(wallet.address_in)}` +
+      `https://${checkoutDomain}/pay.php?address=${urlParamValue(wallet.address_in)}` +
       `&amount=${encodeURIComponent(amountUsd.toFixed(2))}` +
       `&email=${encodeURIComponent(email)}` +
-      `&currency=USD&domain=${encodeURIComponent(payDomain)}`;
+      `&currency=USD&domain=${encodeURIComponent(checkoutDomain)}`;
 
     await admin
-      .from("card2crypto_orders")
+      .from("paygate_orders")
       .update({
         address_in: wallet.address_in,
         polygon_address_in: wallet.polygon_address_in ?? null,
@@ -540,7 +599,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "forbidden", message: "Not your order." }, 403, undefined, req);
     }
 
-    const settled = await settleOrder(admin, order);
+    const settled = await settleOrder(admin, apiBase, order);
     return jsonResponse(
       {
         order_id: order.id,
