@@ -424,6 +424,47 @@ async function fetchCardAvailability() {
   if (pendingPlanId) syncCardOptionVisibility(pendingPlanId);
 }
 
+// Re-check recent pending card orders server-side (works even when the callback cannot reach us).
+async function syncPendingCardOrders() {
+  if (!currentSession?.access_token) return;
+  try {
+    const res = await fetch(CARD2CRYPTO_ENDPOINT, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${currentSession.access_token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ action: "sync_pending" }),
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const orders = Array.isArray(data?.orders) ? data.orders : [];
+    const paid = orders.find((o) => o?.status === "paid");
+    if (paid) {
+      if (pendingCardOrderId && paid.order_id === pendingCardOrderId) {
+        pendingCardOrderId = "";
+        stopCardPolling();
+      }
+      showStatus("Card payment confirmed — your pass is active.", "ok");
+      loadPayments();
+      return;
+    }
+    const underpaid = orders.find((o) => o?.status === "underpaid");
+    if (underpaid) {
+      if (pendingCardOrderId && underpaid.order_id === pendingCardOrderId) {
+        pendingCardOrderId = "";
+        stopCardPolling();
+      }
+      showStatus(
+        "Your card payment settled below the required amount. Please email support@openmi.space so we can review it.",
+        "error",
+      );
+    }
+  } catch {
+    // Best-effort; live polling still runs while the page stays open.
+  }
+}
+
 function isCardPrimary(planId) {
   return cardCheckoutEnabled && CARD_PAY_PLANS.has(planId);
 }
@@ -759,6 +800,7 @@ $("pay-modal-continue")?.addEventListener("click", () => {
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && awaitingCheckoutReturn) {
     awaitingCheckoutReturn = false;
+    syncPendingCardOrders();
     loadPayments();
   }
 });
@@ -1118,6 +1160,7 @@ function renderAuth(session) {
     }
     loadPayments();
     fetchCardAvailability();
+    syncPendingCardOrders();
   } else {
     $("receipt-skeleton")?.classList.add("hidden");
     $("signed-in-view")?.classList.add("hidden");

@@ -23,6 +23,9 @@ export function getCorsHeaders(req?: Request): Record<string, string> {
   const allowedOrigin = origin && getAllowedOrigins().has(origin) ? origin : PRIMARY_ORIGIN;
   return {
     "Access-Control-Allow-Origin": allowedOrigin,
+    // navigator.sendBeacon() and credentialed fetches use credentials mode "include",
+    // which requires this header alongside an explicit (non-wildcard) origin.
+    "Access-Control-Allow-Credentials": "true",
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     "Vary": "Origin",
@@ -31,6 +34,7 @@ export function getCorsHeaders(req?: Request): Record<string, string> {
 
 export const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": PRIMARY_ORIGIN,
+  "Access-Control-Allow-Credentials": "true",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
   "Vary": "Origin",

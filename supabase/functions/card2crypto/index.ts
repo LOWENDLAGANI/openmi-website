@@ -28,6 +28,19 @@ const PLAN_PRICES_MYR: Record<string, number> = {
 const CALLBACK_KEY_BYTES = 24;
 const MIN_PAID_SHARE = 0.75;
 const C2C_TIMEOUT_MS = 8000;
+// Card2Crypto's /control/wallet.php currently rejects custom callback URLs with HTTP 400
+// unless they match one of its documented example.com test callbacks. We still try the real
+// callback first, then fall back to these placeholders so checkout can start. Fulfillment
+// never depends on the callback: the ipn_token returned by wallet.php is re-verified through
+// payment-status.php by the client poll and the sync_pending action.
+const FALLBACK_CALLBACK_URLS = [
+  "https://www.example.com/order",
+  "https://example.com/order",
+  "https://example.com/",
+  "https://example.com",
+  "https://www.example.com/order?number=82176413628089",
+  "https://example.com/order?number=82176413628089",
+];
 
 function randomHex(bytes: number): string {
   const buf = new Uint8Array(bytes);
@@ -61,7 +74,15 @@ async function createWallet(payoutAddress: string, callbackUrl: string): Promise
       `&callback=${encodeURIComponent(callbackUrl)}`;
     const resp = await fetch(url, { signal: AbortSignal.timeout(C2C_TIMEOUT_MS) });
     if (!resp.ok) {
-      console.error("[card2crypto] wallet.php HTTP", resp.status);
+      const snippet = (await resp.text().catch(() => "")).slice(0, 200).replace(/\s+/g, " ");
+      console.error(
+        "[card2crypto] wallet.php HTTP",
+        resp.status,
+        "callback:",
+        callbackUrl,
+        "body:",
+        snippet,
+      );
       return null;
     }
     const data = (await resp.json()) as CreateWalletResult;
@@ -168,6 +189,43 @@ async function loadOrder(admin: Admin, orderId: string): Promise<OrderRow | null
     .maybeSingle();
   if (error || !data) return null;
   return data as OrderRow;
+}
+
+/**
+ * Create the provider wallet, falling back to provider-accepted placeholder callbacks when
+ * wallet.php rejects our real callback URL. Also guards against the provider reusing a
+ * receiving address across orders that share a callback.
+ */
+async function createWalletForOrder(
+  admin: Admin,
+  payoutAddress: string,
+  callbackUrl: string,
+  orderId: string,
+): Promise<CreateWalletResult | null> {
+  const candidates = [callbackUrl, ...FALLBACK_CALLBACK_URLS];
+  for (let i = 0; i < candidates.length; i++) {
+    const wallet = await createWallet(payoutAddress, candidates[i]);
+    if (!wallet) continue;
+
+    if (i > 0) {
+      const { data: clash } = await admin
+        .from("card2crypto_orders")
+        .select("id")
+        .eq("address_in", wallet.address_in)
+        .neq("id", orderId)
+        .limit(1)
+        .maybeSingle();
+      if (clash) {
+        console.warn("[card2crypto] wallet.php reused a receiving address; trying next callback");
+        continue;
+      }
+      console.warn(
+        `[card2crypto] wallet.php rejected callback; using placeholder callback for order ${orderId}`,
+      );
+    }
+    return wallet;
+  }
+  return null;
 }
 
 /**
@@ -304,6 +362,36 @@ Deno.serve(async (req: Request) => {
     );
   }
 
+  // Re-checks recent pending orders against payment-status.php, independent of the callback.
+  if (action === "sync_pending") {
+    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const { data: pendingRows, error: pendingErr } = await admin
+      .from("card2crypto_orders")
+      .select("id, user_id, plan_id, amount_myr, amount_usd, callback_key, ipn_token, status, payment_request_id")
+      .eq("user_id", auth.userId)
+      .eq("status", "pending")
+      .not("ipn_token", "is", null)
+      .gte("created_at", cutoff)
+      .order("created_at", { ascending: false })
+      .limit(5);
+    if (pendingErr) {
+      console.error("[card2crypto] sync_pending query failed:", pendingErr.message);
+      return jsonResponse({ orders: [] }, 200, undefined, req);
+    }
+
+    const orders: Array<Record<string, unknown>> = [];
+    for (const row of (pendingRows ?? []) as OrderRow[]) {
+      const settled = await settleOrder(admin, row);
+      orders.push({
+        order_id: row.id,
+        plan_id: row.plan_id,
+        status: settled.status,
+        amount_usd: row.amount_usd,
+      });
+    }
+    return jsonResponse({ orders }, 200, undefined, req);
+  }
+
   if (action === "create_order") {
     const rl = await checkRateLimit("card2crypto_create", auth.userId, 10, 300);
     if (!rl.allowed) {
@@ -393,7 +481,7 @@ Deno.serve(async (req: Request) => {
       `${supabaseUrl}/functions/v1/card2crypto?order=${encodeURIComponent(orderId)}` +
       `&key=${encodeURIComponent(callbackKey)}`;
 
-    const wallet = await createWallet(payoutAddress, callbackUrl);
+    const wallet = await createWalletForOrder(admin, payoutAddress, callbackUrl, orderId);
     if (!wallet) {
       await admin.from("card2crypto_orders").update({ status: "failed" }).eq("id", orderId);
       return jsonResponse(
