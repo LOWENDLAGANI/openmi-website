@@ -31,6 +31,7 @@ const PLAN_PRICES_MYR: Record<string, number> = {
 };
 
 const CALLBACK_KEY_BYTES = 24;
+const MIN_CARD_CHECKOUT_USD = 20;
 const MIN_PAID_SHARE = 0.75;
 const PAYGATE_TIMEOUT_MS = 8000;
 // PayGate.to's dedicated endpoint currently rejects custom callback URLs with HTTP 400
@@ -477,7 +478,7 @@ Deno.serve(async (req: Request) => {
     const prices: Record<string, number> = {};
     for (const [planId, priceMyr] of Object.entries(PLAN_PRICES_MYR)) {
       const usd = Math.round((priceMyr / myrPerUsd) * 100) / 100;
-      if (usd >= 2) prices[planId] = usd;
+      if (usd >= MIN_CARD_CHECKOUT_USD) prices[planId] = usd;
     }
     return jsonResponse(
       { enabled, plans: Object.keys(prices), prices_usd: prices },
@@ -570,9 +571,12 @@ Deno.serve(async (req: Request) => {
 
     const myrPerUsd = Number(settings?.myr_per_usd ?? 4.45) || 4.45;
     const amountUsd = Math.round((priceMyr / myrPerUsd) * 100) / 100;
-    if (!(amountUsd >= 2)) {
+    if (!(amountUsd >= MIN_CARD_CHECKOUT_USD)) {
       return jsonResponse(
-        { error: "amount_too_small", message: "This plan is below the card provider minimum." },
+        {
+          error: "amount_too_small",
+          message: `Card checkout is only available for orders of $${MIN_CARD_CHECKOUT_USD} or more. Please use SociaBuzz instead.`,
+        },
         400,
         undefined,
         req,

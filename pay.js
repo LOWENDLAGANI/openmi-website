@@ -18,6 +18,8 @@ const PAYGATE_ENDPOINT = `${SUPABASE_URL}/functions/v1/paygate`;
 const DEFAULT_PAYMENT_LINK = "https://sociabuzz.com/minetallestmc/tribe";
 // Passes that the paygate Edge Function can quote (wallet top-ups are MYR-only).
 const CARD_PAY_PLANS = new Set(["pass-15", "pass-30", "ultra-30"]);
+// Card checkout is hidden below $20; those purchases stay SociaBuzz-only.
+const CARD_MIN_USD = 20;
 
 const DEFAULT_PLANS = [
   {
@@ -338,6 +340,7 @@ let awaitingCheckoutReturn = false;
 
 // --- Card payment (PayGate.to) ---
 let cardCheckoutEnabled = false;
+let cardEligiblePlans = new Set();
 let pendingCardOrderId = "";
 let cardPollTimer = null;
 let cardPollAttempts = 0;
@@ -400,6 +403,7 @@ function closePayConfirmModal() {
 async function fetchCardAvailability() {
   if (!currentSession?.access_token) {
     cardCheckoutEnabled = false;
+    cardEligiblePlans = new Set();
     return;
   }
   try {
@@ -413,12 +417,21 @@ async function fetchCardAvailability() {
     });
     if (!res.ok) {
       cardCheckoutEnabled = false;
+      cardEligiblePlans = new Set();
       return;
     }
     const data = await res.json();
     cardCheckoutEnabled = Boolean(data?.enabled);
+    const pricesUsd =
+      data?.prices_usd && typeof data.prices_usd === "object" ? data.prices_usd : {};
+    cardEligiblePlans = new Set(
+      Object.entries(pricesUsd)
+        .filter(([planId, usd]) => CARD_PAY_PLANS.has(planId) && Number(usd) >= CARD_MIN_USD)
+        .map(([planId]) => planId),
+    );
   } catch {
     cardCheckoutEnabled = false;
+    cardEligiblePlans = new Set();
   }
   // If the modal was already opened while this request was in flight, reveal the option now.
   if (pendingPlanId) syncCardOptionVisibility(pendingPlanId);
@@ -466,7 +479,7 @@ async function syncPendingCardOrders() {
 }
 
 function isCardPrimary(planId) {
-  return cardCheckoutEnabled && CARD_PAY_PLANS.has(planId);
+  return cardCheckoutEnabled && cardEligiblePlans.has(planId);
 }
 
 function syncCardOptionVisibility(planId) {
@@ -475,9 +488,10 @@ function syncCardOptionVisibility(planId) {
   const eligible = isCardPrimary(planId);
   box.classList.toggle("hidden", !eligible);
 
-  // When card checkout is available it becomes the primary path: the CSS `order`
-  // rules in .modal-dialog.card-primary move it above the SociaBuzz block, which
-  // stays directly underneath as the fallback.
+  // When card checkout is available ($20+ orders) it becomes the primary path: the
+  // CSS `order` rules in .modal-dialog.card-primary move it above the SociaBuzz
+  // block, which stays directly underneath as the fallback. Below $20, only the
+  // SociaBuzz option is shown.
   const dialog = box.closest(".modal-dialog");
   dialog?.classList.toggle("card-primary", eligible);
 
@@ -579,7 +593,7 @@ function startCardPolling() {
 }
 
 async function startCardCheckout(planId) {
-  if (!planId || !CARD_PAY_PLANS.has(planId)) return;
+  if (!planId || !isCardPrimary(planId)) return;
   if (!currentSession?.access_token) {
     window.location.href = `/login?next=${encodeURIComponent(`/pay?plan=${planId}`)}`;
     return;

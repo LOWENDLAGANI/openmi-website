@@ -527,7 +527,7 @@
             <input id="paygate-enabled" type="checkbox" />
             Enable PayGate.to card checkout on <code>/pay</code>
           </label>
-          <span class="field-help">Requires the <code>PAYGATE_WALLET</code> secret (0x Polygon USDC payout address), <code>PAYGATE_API_DOMAIN</code> (dedicated API endpoint), <code>PAYGATE_CHECKOUT_DOMAIN</code> (hosted checkout domain), and the <code>paygate</code> Edge Function deployed. Charges in USD and activates automatically once the payment settles.</span>
+          <span class="field-help">Requires the <code>PAYGATE_WALLET</code> secret (0x Polygon USDC payout address), <code>PAYGATE_API_DOMAIN</code> (dedicated API endpoint), <code>PAYGATE_CHECKOUT_DOMAIN</code> (hosted checkout domain), and the <code>paygate</code> Edge Function deployed. Charges in USD, is shown only for orders of at least $20 (smaller orders use Sociabuzz), and activates automatically once the payment settles.</span>
         </div>
 
         <div class="field">
