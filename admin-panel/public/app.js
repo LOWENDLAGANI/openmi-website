@@ -1310,7 +1310,7 @@ function renderDiscounts() {
       const btn = e.currentTarget;
       btn.disabled = true;
       try {
-        await api("/api/discounts", {
+        await api("/api/settings?resource=discounts", {
           method: "POST",
           body: JSON.stringify({ action: "toggle", id: d.id, active: !d.active }),
         });
@@ -1326,7 +1326,7 @@ function renderDiscounts() {
       const btn = e.currentTarget;
       btn.disabled = true;
       try {
-        await api("/api/discounts", {
+        await api("/api/settings?resource=discounts", {
           method: "POST",
           body: JSON.stringify({ action: "delete", id: d.id }),
         });
@@ -1466,7 +1466,7 @@ function editDiscount(d) {
 }
 
 async function loadDiscounts() {
-  const res = await api("/api/discounts");
+  const res = await api("/api/settings?resource=discounts");
   state.discounts = res.discounts || [];
   state.discountsError = "";
   renderDiscounts();
@@ -1545,7 +1545,7 @@ $("discount-form")?.addEventListener("submit", async (e) => {
   const editing = Boolean(discountEditingId);
   btn.disabled = true;
   try {
-    await api("/api/discounts", {
+    await api("/api/settings?resource=discounts", {
       method: "POST",
       body: JSON.stringify({
         action: editing ? "update" : "create",
@@ -1578,7 +1578,7 @@ async function loadAll() {
       api("/api/users"),
       api("/api/devices").catch(() => ({ devices: [] })),
       api("/api/payments").catch(() => ({ requests: [], pending_count: 0 })),
-      api("/api/discounts").catch((err) => ({ discounts: [], _error: err.message })),
+      api("/api/settings?resource=discounts").catch((err) => ({ discounts: [], _error: err.message })),
       api("/api/codes").catch(() => ({ codes: [] })),
       api("/api/waitlist").catch(() => ({ entries: [] })),
       api("/api/sponsors").catch(() => ({ sponsors: [], pending_count: 0 })),

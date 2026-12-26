@@ -1,4 +1,5 @@
 import { providerModelsUrl, requestProviderModels } from "./_provider-probe.js";
+import { handleDiscounts } from "./_discounts.js";
 import { getSupabaseConfig, maskApiKey, readBody, requireAdminAuth, sendJson, supabaseFetch } from "./_supabase.js";
 
 const DEFAULT_PAYMENT_LINK = "https://sociabuzz.com/minetallestmc/tribe";
@@ -260,6 +261,20 @@ function formatSettings(row, supabaseUrl) {
 }
 
 export default async function handler(req, res) {
+  // Pricing discounts live behind /api/settings?resource=discounts so the admin project
+  // stays within Vercel's 12-Serverless-Function limit (helper modules start with "_").
+  let resource = String(req.query?.resource || "").trim();
+  if (!resource && req.url) {
+    try {
+      resource = new URL(req.url, "http://localhost").searchParams.get("resource") || "";
+    } catch {
+      resource = "";
+    }
+  }
+  if (resource === "discounts") {
+    return handleDiscounts(req, res);
+  }
+
   try {
     if (!(await requireAdminAuth(req, res))) return;
     const { url: supabaseUrl } = getSupabaseConfig();

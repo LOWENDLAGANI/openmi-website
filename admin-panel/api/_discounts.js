@@ -133,7 +133,7 @@ async function replaceDiscountUsers(discountId, userIds) {
   });
 }
 
-export default async function handler(req, res) {
+export async function handleDiscounts(req, res) {
   try {
     if (!(await requireAdminAuth(req, res))) return;
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import discounts from "../api/discounts.js";
+import settings from "../api/settings.js";
 
 test("pricing discounts are private to the admin session", async () => {
   for (const method of ["GET", "POST"]) {
@@ -14,7 +14,10 @@ test("pricing discounts are private to the admin session", async () => {
       },
     };
 
-    await discounts({ method, headers: {} }, res);
+    await settings(
+      { method, headers: {}, query: { resource: "discounts" }, url: "/api/settings?resource=discounts" },
+      res,
+    );
 
     assert.equal(res.statusCode, 401);
     assert.match(res.body.error, /passphrase|required/i);
