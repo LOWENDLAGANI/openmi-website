@@ -926,6 +926,23 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
+function generateReceiptReference() {
+  const bytes = new Uint8Array(4);
+  if (globalThis.crypto?.getRandomValues) {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  const rand = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+  return `RCPT-${Date.now().toString(36).toUpperCase()}-${rand}`;
+}
+
+function isAutoReceiptRef(ref) {
+  return /^RCPT-[A-Z0-9]+-[A-F0-9]+$/i.test(String(ref || "").trim());
+}
+
 function renderReviewBanner(requests) {
   const banner = $("review-notice-banner");
   const titleEl = $("review-notice-title");
@@ -951,10 +968,14 @@ function renderReviewBanner(requests) {
     banner.classList.remove("hidden");
   } else if (manualPending.length > 0) {
     const latest = manualPending[0];
+    const refPart =
+      latest.reference && !isAutoReceiptRef(latest.reference)
+        ? ` (ref <code class="mono">${escapeHtml(latest.reference)}</code>)`
+        : "";
     titleEl.textContent = "Payment receipt pending operator review";
     bodyEl.innerHTML =
-      `Your manual receipt for <strong>${escapeHtml(latest.plan_id)}</strong> ` +
-      `(ref <code class="mono">${escapeHtml(latest.reference)}</code>) is in the review queue. ` +
+      `Your manual receipt for <strong>${escapeHtml(latest.plan_id)}</strong>` +
+      `${refPart} is in the review queue. ` +
       `Activation typically takes 10 minutes to 24 hours.`;
     banner.classList.remove("hidden");
   } else {
@@ -1017,10 +1038,14 @@ function renderRequests(requests) {
       const rewardText = r.credit_granted
         ? ` · +${r.credit_granted} ${Number(r.credit_granted) === 1 ? "Coin" : "Coins"}`
         : "";
+      const refSpan =
+        r.reference && !isAutoReceiptRef(r.reference)
+          ? ` · <span class="mono">${escapeHtml(r.reference)}</span>`
+          : "";
       return `
         <div class="req-row">
           <div>
-            <div><strong>${escapeHtml(r.plan_id)}</strong> · <span class="mono">${escapeHtml(amountLabel)}</span> · <span class="mono">${escapeHtml(r.reference)}</span></div>
+            <div><strong>${escapeHtml(r.plan_id)}</strong> · <span class="mono">${escapeHtml(amountLabel)}</span>${refSpan}</div>
             <div class="muted">Submitted ${escapeHtml(fmtDate(r.created_at))}${rewardText}</div>
             ${noteLine}
           </div>
@@ -1228,10 +1253,13 @@ $("receipt-form")?.addEventListener("submit", async (e) => {
     return;
   }
 
+  const refInput = $("ref-input");
+  const reference = refInput?.value?.trim() || generateReceiptReference();
+
   const fd = new FormData();
   fd.append("plan_id", $("plan-select").value);
   fd.append("amount_myr", String(amountMyr));
-  fd.append("reference", $("ref-input").value.trim());
+  fd.append("reference", reference);
   fd.append("note", noteWithCurrency.slice(0, 500));
   fd.append("receipt", file);
   fd.append("turnstile_token", tsToken);
@@ -1251,7 +1279,7 @@ $("receipt-form")?.addEventListener("submit", async (e) => {
       showStatus(data.message || data.error || "Upload failed.", "error");
       return;
     }
-    $("ref-input").value = "";
+    if (refInput) refInput.value = "";
     $("note-input").value = "";
     fileInput.value = "";
     fileInput.dispatchEvent(new Event("change"));
