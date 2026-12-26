@@ -1,9 +1,10 @@
 // Supabase Edge Function: track
-// Lightweight privacy-friendly funnel analytics ingestion.
-// Accepts: POST { event, path, referrer, session_id, props }
-// Allowed funnel events:
-//   page_view, download_click, signup_start, signup_done,
-//   first_message_sent, checkout_click, payment_done, error_report
+// Lightweight privacy-friendly multi-platform analytics & error report ingestion.
+// Accepts: POST { event, path, referrer, session_id, visitor_id, platform, os,
+//   device_type, browser, app_version, arch, country, region, utm_source,
+//   utm_medium, utm_campaign, model_id, model_tier, feature, props }
+// Optional Authorization: Bearer <supabase-jwt> links signed-in users (user_id + plan_tier)
+// without ever trusting client-supplied user IDs or storing raw IP addresses.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { jsonResponse, optionsResponse } from "../_shared/cors.ts";
@@ -11,17 +12,27 @@ import { checkRateLimit, getClientIp } from "../_shared/rate_limit.ts";
 
 const ALLOWED_EVENTS = new Set([
   "page_view",
+  "app_open",
+  "session_start",
   "download_click",
   "signup_start",
   "signup_done",
   "first_message_sent",
+  "model_used",
+  "feature_used",
   "checkout_click",
   "payment_done",
   "error_report",
 ]);
 
+const ALLOWED_PLATFORMS = new Set(["web", "android", "desktop", "cli", "termux", "unknown"]);
+const ALLOWED_OS = new Set(["android", "ios", "windows", "macos", "linux", "termux", "chromeos", "unknown"]);
+const ALLOWED_DEVICE_TYPES = new Set(["mobile", "tablet", "desktop", "terminal", "unknown"]);
+const ALLOWED_BROWSERS = new Set(["chrome", "safari", "firefox", "edge", "opera", "webview", "app", "cli", "other", "unknown"]);
+const ALLOWED_MODEL_TIERS = new Set(["free_pool", "paid", "byok", "unknown"]);
+
 const MAX_BODY_BYTES = 4096; // 4 KB
-const MAX_PROPS_KEYS = 20;
+const MAX_PROPS_KEYS = 24;
 const MAX_PROPS_KEY_LENGTH = 64;
 const MAX_PROPS_BYTES = 2048; // 2 KB serialized
 const TRACK_RATE_LIMIT = 60;
@@ -30,7 +41,7 @@ const ERROR_REPORT_RATE_LIMIT = 10;
 const ERROR_REPORT_RATE_WINDOW_SEC = 60 * 60;
 const MAX_ERROR_MESSAGE_LENGTH = 1400;
 const MAX_ERROR_PROPS_BYTES = 3500;
-const ALLOWED_ERROR_REPORT_PLATFORMS = new Set(["website", "cli", "android"]);
+const ALLOWED_ERROR_REPORT_PLATFORMS = new Set(["website", "cli", "android", "desktop"]);
 
 function cleanReportText(value: unknown, maxLength: number): string {
   if (typeof value !== "string") return "";
@@ -41,6 +52,132 @@ function cleanReportText(value: unknown, maxLength: number): string {
     .replace(/\b(password|token|api[_-]?key)\s*([=:])\s*[^\s,;]+/gi, "$1$2[redacted]")
     .trim();
   return new TextDecoder().decode(new TextEncoder().encode(cleaned).slice(0, maxLength));
+}
+
+function cleanShort(value: unknown, maxLength: number): string {
+  if (typeof value !== "string") return "";
+  return value.replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, maxLength);
+}
+
+function pickEnum(value: unknown, allowed: Set<string>, aliases?: Record<string, string>): string | null {
+  const raw = cleanShort(value, 32).toLowerCase();
+  if (!raw) return null;
+  const mapped = aliases?.[raw] ?? raw;
+  return allowed.has(mapped) ? mapped : null;
+}
+
+function cleanCountryCode(value: unknown): string | null {
+  const code = cleanShort(value, 8).toUpperCase();
+  if (!/^[A-Z]{2}$/.test(code)) return null;
+  if (code === "XX" || code === "T1" || code === "ZZ") return null;
+  return code;
+}
+
+function extractEdgeCountry(req: Request): string | null {
+  const headerNames = [
+    "cf-ipcountry",
+    "x-vercel-ip-country",
+    "x-country-code",
+    "fly-client-country",
+    "cloudfront-viewer-country",
+  ];
+  for (const name of headerNames) {
+    const code = cleanCountryCode(req.headers.get(name));
+    if (code) return code;
+  }
+  return null;
+}
+
+function parseUserAgent(ua: string): {
+  os: string;
+  device_type: string;
+  browser: string;
+} {
+  const s = ua || "";
+  const lower = s.toLowerCase();
+
+  let os = "unknown";
+  if (/android/.test(lower)) os = "android";
+  else if (/iphone|ipad|ipod|ios/.test(lower)) os = "ios";
+  else if (/cros/.test(lower)) os = "chromeos";
+  else if (/windows|win32|win64/.test(lower)) os = "windows";
+  else if (/mac os x|macintosh|darwin/.test(lower)) os = "macos";
+  else if (/linux|x11/.test(lower)) os = "linux";
+
+  let device_type = "unknown";
+  if (/ipad|tablet/.test(lower) || (/android/.test(lower) && !/mobile/.test(lower))) {
+    device_type = "tablet";
+  } else if (/mobi|iphone|ipod|android/.test(lower)) {
+    device_type = "mobile";
+  } else if (os === "windows" || os === "macos" || os === "linux" || os === "chromeos") {
+    device_type = "desktop";
+  }
+
+  let browser = "unknown";
+  if (/openmi-cli|openmi\/|okhttp|curl|node|bun|rust|reqwest|ureq/.test(lower)) browser = "app";
+  else if (/edg\//.test(lower)) browser = "edge";
+  else if (/opr\/|opera/.test(lower)) browser = "opera";
+  else if (/firefox|fxios/.test(lower)) browser = "firefox";
+  else if (/wv\)|webview/.test(lower)) browser = "webview";
+  else if (/chrome|crios/.test(lower)) browser = "chrome";
+  else if (/safari/.test(lower)) browser = "safari";
+  else if (s.length > 0) browser = "other";
+
+  return { os, device_type, browser };
+}
+
+function extractReferrerHost(referrer: string): string {
+  const cleaned = referrer.trim();
+  if (!cleaned) return "direct";
+  try {
+    const host = new URL(cleaned).hostname.toLowerCase().replace(/^www\./, "");
+    if (!host) return "direct";
+    if (host === "openmi.space" || host.endsWith(".openmi.space")) return "internal";
+    return host.slice(0, 128);
+  } catch {
+    return "direct";
+  }
+}
+
+async function resolveAuthenticatedUser(
+  req: Request,
+  admin: ReturnType<typeof createClient>,
+): Promise<{ user_id: string | null; plan_tier: string }> {
+  const authHeader = req.headers.get("authorization") ?? "";
+  const match = authHeader.match(/^Bearer\s+([A-Za-z0-9._~+/-]+=*)$/i);
+  if (!match) return { user_id: null, plan_tier: "anon" };
+
+  const token = match[1];
+  // Ignore anon/publishable keys passed as Bearer tokens (real user JWTs have 3 segments).
+  if (token.split(".").length !== 3) return { user_id: null, plan_tier: "anon" };
+
+  try {
+    const { data, error } = await admin.auth.getUser(token);
+    const userId = !error && data?.user?.id ? data.user.id : null;
+    if (!userId) return { user_id: null, plan_tier: "anon" };
+
+    let planTier = "free";
+    const { data: credit } = await admin
+      .from("user_credits")
+      .select("paid_until, ultra_until")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (credit) {
+      const now = Date.now();
+      const ultraUntil = credit.ultra_until ? Date.parse(String(credit.ultra_until)) : 0;
+      const paidUntil = credit.paid_until ? Date.parse(String(credit.paid_until)) : 0;
+      if (Number.isFinite(ultraUntil) && ultraUntil > now) {
+        planTier = "ultra";
+      } else if (Number.isFinite(paidUntil) && paidUntil > now) {
+        planTier = "paid";
+      }
+    }
+
+    return { user_id: userId, plan_tier: planTier };
+  } catch {
+    return { user_id: null, plan_tier: "anon" };
+  }
 }
 
 async function notifyErrorReport(report: {
@@ -222,9 +359,10 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "invalid_props" }, 400, undefined, req);
   }
 
-  const path = typeof body.path === "string" ? body.path.slice(0, 256) : "/";
-  const referrer = typeof body.referrer === "string" ? body.referrer.slice(0, 512) : "";
-  const sessionId = typeof body.session_id === "string" ? body.session_id.slice(0, 64) : "";
+  const path = cleanShort(body.path, 256) || "/";
+  const referrer = cleanShort(body.referrer, 512);
+  const sessionId = cleanShort(body.session_id, 64);
+  const visitorId = cleanShort(body.visitor_id ?? props.visitor_id, 64);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -270,15 +408,122 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ ok: true, notified }, 202, undefined, req);
   }
 
-  const { error } = await admin.from("analytics_events").insert({
+  // Enrich structured tracker columns (server-side UA + edge geo + optional verified user JWT).
+  const uaInfo = parseUserAgent(req.headers.get("user-agent") ?? "");
+  const platformAliases: Record<string, string> = {
+    website: "web",
+    browser: "web",
+    rune: "desktop",
+    tui: "cli",
+  };
+  const osAliases: Record<string, string> = {
+    win32: "windows",
+    win64: "windows",
+    darwin: "macos",
+    osx: "macos",
+    mac: "macos",
+  };
+
+  // For download_click, props.platform historically meant the download target (e.g. android/cli)
+  // rather than the client sending the event. Prefer top-level body.platform first.
+  const explicitPlatform =
+    pickEnum(body.platform, ALLOWED_PLATFORMS, platformAliases) ??
+    (event !== "download_click" ? pickEnum(props.platform, ALLOWED_PLATFORMS, platformAliases) : null) ??
+    "web";
+
+  const os =
+    pickEnum(body.os ?? props.os, ALLOWED_OS, osAliases) ??
+    (explicitPlatform === "android" ? "android" : explicitPlatform === "termux" ? "termux" : uaInfo.os);
+
+  const deviceType =
+    pickEnum(body.device_type ?? props.device_type, ALLOWED_DEVICE_TYPES) ??
+    (explicitPlatform === "cli" || explicitPlatform === "termux"
+      ? "terminal"
+      : explicitPlatform === "desktop"
+      ? "desktop"
+      : explicitPlatform === "android"
+      ? "mobile"
+      : uaInfo.device_type);
+
+  const browser =
+    pickEnum(body.browser ?? props.browser, ALLOWED_BROWSERS) ??
+    (explicitPlatform === "cli" || explicitPlatform === "termux"
+      ? "cli"
+      : explicitPlatform === "android" || explicitPlatform === "desktop"
+      ? "app"
+      : uaInfo.browser);
+
+  const appVersion = cleanShort(body.app_version ?? props.app_version, 40) || null;
+  const arch = cleanShort(body.arch ?? props.arch, 24).toLowerCase() || null;
+  const country =
+    extractEdgeCountry(req) ??
+    cleanCountryCode(body.country ?? props.country) ??
+    "XX";
+  const region = cleanShort(body.region ?? props.region, 64) || null;
+  const referrerHost = extractReferrerHost(referrer);
+  const utmSource = cleanShort(body.utm_source ?? props.utm_source, 80).toLowerCase() || null;
+  const utmMedium = cleanShort(body.utm_medium ?? props.utm_medium, 80).toLowerCase() || null;
+  const utmCampaign = cleanShort(body.utm_campaign ?? props.utm_campaign, 80).toLowerCase() || null;
+  const modelId = cleanShort(body.model_id ?? props.model_id ?? props.model, 128) || null;
+  const modelTier =
+    pickEnum(body.model_tier ?? props.model_tier, ALLOWED_MODEL_TIERS) ??
+    (modelId ? "unknown" : null);
+  const feature = cleanShort(body.feature ?? props.feature, 64).toLowerCase() || null;
+
+  const authInfo = await resolveAuthenticatedUser(req, admin);
+
+  const enrichedRow = {
     event,
     path,
     referrer,
     session_id: sessionId,
+    visitor_id: visitorId || null,
+    platform: explicitPlatform,
+    os,
+    device_type: deviceType,
+    browser,
+    app_version: appVersion,
+    arch,
+    country,
+    region,
+    referrer_host: referrerHost,
+    utm_source: utmSource,
+    utm_medium: utmMedium,
+    utm_campaign: utmCampaign,
+    user_id: authInfo.user_id,
+    plan_tier: authInfo.plan_tier,
+    model_id: modelId,
+    model_tier: modelTier,
+    feature,
     props,
-  });
+  };
+
+  let { error } = await admin.from("analytics_events").insert(enrichedRow);
+
+  // Zero-downtime fallback if Edge Function deploys before the SQL migration runs.
+  if (error && (error.code === "42703" || error.code === "PGRST204")) {
+    const fallbackProps = {
+      ...props,
+      platform: explicitPlatform,
+      os,
+      device_type: deviceType,
+      country,
+      ...(appVersion ? { app_version: appVersion } : {}),
+      ...(modelId ? { model_id: modelId, model_tier: modelTier } : {}),
+      ...(feature ? { feature } : {}),
+    };
+    const fallback = await admin.from("analytics_events").insert({
+      event,
+      path,
+      referrer,
+      session_id: sessionId,
+      props: fallbackProps,
+    });
+    error = fallback.error;
+  }
 
   if (error) {
+    console.error("[track] Insert failed:", error);
     return jsonResponse({ error: "insert_failed" }, 500, undefined, req);
   }
   return jsonResponse({ ok: true }, 202, undefined, req);

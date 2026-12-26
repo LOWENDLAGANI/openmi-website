@@ -1,0 +1,50 @@
+import { requireAdminAuth, sendJson, supabaseFetch } from "./_supabase.js";
+
+const ALLOWED_DAYS = new Set([1, 7, 30, 90]);
+const ALLOWED_PLATFORMS = new Set(["all", "web", "android", "desktop", "cli", "termux"]);
+const ALLOWED_TIERS = new Set(["all", "paid", "ultra", "free", "anon"]);
+
+export default async function handler(req, res) {
+  try {
+    if (!(await requireAdminAuth(req, res))) return;
+    if (req.method !== "GET") return sendJson(res, 405, { error: "Method not allowed" });
+
+    const url = new URL(req.url, "http://localhost");
+    const rawDays = Number(url.searchParams.get("days") || "30");
+    if (!Number.isInteger(rawDays) || !ALLOWED_DAYS.has(rawDays)) {
+      return sendJson(res, 400, { error: "days must be one of 1, 7, 30, or 90" });
+    }
+
+    const platform = String(url.searchParams.get("platform") || "all").trim().toLowerCase();
+    if (!ALLOWED_PLATFORMS.has(platform)) {
+      return sendJson(res, 400, { error: "Invalid platform filter" });
+    }
+
+    const tier = String(url.searchParams.get("tier") || "all").trim().toLowerCase();
+    if (!ALLOWED_TIERS.has(tier)) {
+      return sendJson(res, 400, { error: "Invalid tier filter" });
+    }
+
+    const summary = await supabaseFetch("/rest/v1/rpc/admin_analytics_summary", {
+      method: "POST",
+      body: JSON.stringify({
+        p_days: rawDays,
+        p_platform: platform === "all" ? null : platform,
+        p_tier: tier === "all" ? null : tier,
+      }),
+    });
+
+    return sendJson(res, 200, {
+      filters: { days: rawDays, platform, tier },
+      ...(summary && typeof summary === "object" ? summary : {}),
+    });
+  } catch (err) {
+    const message = String(err?.message || "Could not load analytics.");
+    const needsMigration = /admin_analytics_summary/i.test(message) && /not found|does not exist|PGRST202/i.test(message);
+    return sendJson(res, err.status || 500, {
+      error: needsMigration
+        ? "Analytics RPC not found — apply migration 20261226000003_analytics_trackers.sql in Supabase first."
+        : message,
+    });
+  }
+}

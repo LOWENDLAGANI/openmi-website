@@ -716,9 +716,10 @@ function renderFreePoolEditor() {
 
 function formatPlatformBadge(platform) {
   const p = String(platform || "").trim().toLowerCase();
-  if (p === "website") return `<span class="badge badge-platform-website">Website</span>`;
+  if (p === "website" || p === "web") return `<span class="badge badge-platform-website">Web</span>`;
   if (p === "android") return `<span class="badge badge-platform-android">Android</span>`;
   if (p === "cli") return `<span class="badge badge-platform-cli">CLI</span>`;
+  if (p === "termux") return `<span class="badge badge-platform-cli">Termux</span>`;
   if (p === "desktop") return `<span class="badge badge-platform-other">Desktop</span>`;
   if (p === "admin") return `<span class="badge badge-platform-other">Admin</span>`;
   return `<span class="badge badge-platform-unknown" title="Signed up before platform tracking was enabled">Legacy</span>`;
@@ -1573,7 +1574,7 @@ $("discount-form")?.addEventListener("submit", async (e) => {
 async function loadAll() {
   setGlobalError(null);
   try {
-    const [settings, usersRes, devicesRes, paymentsRes, discountsRes, codesRes, waitlistRes, sponsorsRes, broadcastRes, errorReportsRes, powerUsersRes] = await Promise.all([
+    const [settings, usersRes, devicesRes, paymentsRes, discountsRes, codesRes, waitlistRes, sponsorsRes, broadcastRes, errorReportsRes, powerUsersRes, analyticsRes] = await Promise.all([
       api("/api/settings"),
       api("/api/users"),
       api("/api/devices").catch(() => ({ devices: [] })),
@@ -1585,11 +1586,13 @@ async function loadAll() {
       api("/api/broadcast").catch(() => null),
       api("/api/error-reports"),
       loadPowerUsers().catch((err) => ({ error: err.message })),
+      loadAnalytics().catch((err) => ({ error: err.message })),
     ]);
     renderSettings(settings);
     state.users = usersRes.users || [];
     renderUsers();
     renderPowerUsers(powerUsersRes);
+    renderAnalytics(analyticsRes);
     renderDevices(devicesRes.devices || []);
     renderPayments(paymentsRes.requests || [], paymentsRes.pending_count || 0);
     state.discounts = discountsRes.discounts || [];
@@ -3085,4 +3088,415 @@ $("bc-confirm-send-btn")?.addEventListener("click", async () => {
     if (prepareBtn) prepareBtn.disabled = false;
   }
 });
+
+// ==================== Analytics & Trackers Panel ====================
+const analyticsRegionNames = (() => {
+  try {
+    return typeof Intl !== "undefined" && Intl.DisplayNames
+      ? new Intl.DisplayNames(["en"], { type: "region" })
+      : null;
+  } catch {
+    return null;
+  }
+})();
+
+function formatCountryLabel(code) {
+  const iso = String(code || "XX").trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(iso) || iso === "XX") return "🌐 Unknown";
+  const flag = String.fromCodePoint(...[...iso].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+  let name = iso;
+  try {
+    name = analyticsRegionNames?.of(iso) || iso;
+  } catch {
+    name = iso;
+  }
+  return `${flag} ${name} (${iso})`;
+}
+
+function fmtNum(value) {
+  return Number(value || 0).toLocaleString("en-US");
+}
+
+function fmtPct(part, total) {
+  const t = Number(total || 0);
+  if (!t) return "0%";
+  const pct = (Number(part || 0) / t) * 100;
+  return pct >= 10 ? `${pct.toFixed(0)}%` : `${pct.toFixed(1)}%`;
+}
+
+function formatTierSplitCell(paid, free) {
+  const p = Number(paid || 0);
+  const f = Number(free || 0);
+  return `<span class="analytics-tier-pill"><span class="analytics-tier-paid">${fmtNum(p)}P</span> / <span class="analytics-tier-free">${fmtNum(f)}F</span></span>`;
+}
+
+function renderBarsList(container, items, labelFn, valueFn, subFn, barClass = "") {
+  if (!container) return;
+  if (!Array.isArray(items) || items.length === 0) {
+    container.innerHTML = `<div class="analytics-empty">No data recorded in this window yet.</div>`;
+    return;
+  }
+  const maxVal = Math.max(1, ...items.map((item) => Number(valueFn(item) || 0)));
+  container.innerHTML = items.map((item) => {
+    const val = Number(valueFn(item) || 0);
+    const width = Math.max(3, Math.round((val / maxVal) * 100));
+    const sub = subFn ? subFn(item) : "";
+    return `<div class="analytics-bar-item">
+      <div class="analytics-bar-item-head">
+        <span>${labelFn(item)}</span>
+        <span class="mono">${fmtNum(val)}${sub ? ` <span class="hint">${escapeHtml(sub)}</span>` : ""}</span>
+      </div>
+      <div class="analytics-progress-track">
+        <div class="analytics-progress-bar ${barClass}" style="width:${width}%"></div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function renderDailyTrendChart(series) {
+  const el = $("analytics-daily-chart");
+  if (!el) return;
+  if (!Array.isArray(series) || series.length === 0) {
+    el.innerHTML = `<div class="analytics-empty" style="width:100%;">No daily trend data yet.</div>`;
+    return;
+  }
+  const maxActors = Math.max(1, ...series.map((d) => Number(d.actors || 0)));
+  const step = series.length > 35 ? 7 : series.length > 14 ? 4 : series.length > 7 ? 2 : 1;
+  el.innerHTML = series.map((d, idx) => {
+    const actors = Number(d.actors || 0);
+    const events = Number(d.events || 0);
+    const height = actors > 0 ? Math.max(6, Math.round((actors / maxActors) * 100)) : 2;
+    const isPeak = actors > 0 && actors === maxActors;
+    const showLbl = idx === 0 || idx === series.length - 1 || idx % step === 0;
+    const shortDay = String(d.day || "").slice(5);
+    const title = `${d.day}: ${fmtNum(actors)} actors · ${fmtNum(events)} events (${fmtNum(d.paid_users)} paid / ${fmtNum(d.free_users)} free)`;
+    return `<div class="analytics-bar-col${isPeak ? " is-peak" : ""}" title="${escapeHtml(title)}">
+      <div class="analytics-bar-fill" style="height:${height}%"></div>
+      ${showLbl ? `<span class="analytics-bar-lbl">${escapeHtml(shortDay)}</span>` : ""}
+    </div>`;
+  }).join("");
+}
+
+function renderPeakHoursChart(hours) {
+  const el = $("analytics-hours-chart");
+  const metaEl = $("analytics-peak-meta");
+  if (!el) return;
+  if (!Array.isArray(hours) || hours.length === 0) {
+    el.innerHTML = `<div class="analytics-empty" style="width:100%;">No hourly data yet.</div>`;
+    return;
+  }
+  const maxEvents = Math.max(1, ...hours.map((h) => Number(h.events || 0)));
+  let peakHour = null;
+  let peakVal = 0;
+  for (const h of hours) {
+    if (Number(h.events || 0) > peakVal) {
+      peakVal = Number(h.events || 0);
+      peakHour = Number(h.hour_utc || 0);
+    }
+  }
+  if (metaEl) {
+    if (peakHour !== null && peakVal > 0) {
+      const myt = (peakHour + 8) % 24;
+      metaEl.textContent = `Peak: ${String(peakHour).padStart(2, "0")}:00 UTC (${String(myt).padStart(2, "0")}:00 MYT)`;
+    } else {
+      metaEl.textContent = "UTC (MYT = UTC+8)";
+    }
+  }
+  el.innerHTML = hours.map((h) => {
+    const hr = Number(h.hour_utc || 0);
+    const myt = (hr + 8) % 24;
+    const events = Number(h.events || 0);
+    const height = events > 0 ? Math.max(6, Math.round((events / maxEvents) * 100)) : 2;
+    const isPeak = events > 0 && events === maxEvents;
+    const showLbl = hr % 4 === 0 || hr === 23;
+    const title = `${String(hr).padStart(2, "0")}:00 UTC (${String(myt).padStart(2, "0")}:00 MYT): ${fmtNum(events)} events · ${fmtNum(h.actors)} actors`;
+    return `<div class="analytics-bar-col${isPeak ? " is-peak" : ""}" title="${escapeHtml(title)}">
+      <div class="analytics-bar-fill" style="height:${height}%"></div>
+      ${showLbl ? `<span class="analytics-bar-lbl">${String(hr).padStart(2, "0")}h</span>` : ""}
+    </div>`;
+  }).join("");
+}
+
+function renderAnalytics(data) {
+  const errEl = $("analytics-error");
+  if (!errEl) return;
+  if (!data || data.error) {
+    errEl.textContent = data?.error || "Could not load analytics.";
+    errEl.classList.remove("hidden");
+    return;
+  }
+  errEl.classList.add("hidden");
+
+  const ov = data.overview || {};
+  const dau = Number(ov.dau || 0);
+  const wau = Number(ov.wau || 0);
+  const mau = Number(ov.mau || 0);
+  const stickiness = mau > 0 ? `${((dau / mau) * 100).toFixed(1)}%` : "—";
+
+  const setText = (id, text) => {
+    const node = $(id);
+    if (node) node.textContent = text;
+  };
+  setText("akpi-dau-wau-mau", `${fmtNum(dau)} / ${fmtNum(wau)} / ${fmtNum(mau)}`);
+  setText("akpi-stickiness", `DAU/MAU stickiness: ${stickiness}`);
+  setText("akpi-actors", fmtNum(ov.unique_actors));
+  setText("akpi-new-ret", `New ${fmtNum(ov.new_actors)} · Returning ${fmtNum(ov.returning_actors)}`);
+  setText("akpi-identified", fmtNum(ov.identified_users));
+  setText("akpi-paid-free", `Paid ${fmtNum(ov.paid_users)} · Free ${fmtNum(ov.free_users)} · Anon ${fmtNum(ov.anon_actors)}`);
+  setText("akpi-events", fmtNum(ov.total_events));
+  setText("akpi-errors", `${fmtNum(ov.error_reports)} error report${Number(ov.error_reports || 0) === 1 ? "" : "s"}`);
+
+  // Tab 1: Trends & Funnel
+  renderDailyTrendChart(data.daily_trend || []);
+  renderPeakHoursChart(data.peak_hours || []);
+
+  const funnel = data.funnel || {};
+  const funnelStages = [
+    { label: "Page Views", val: Number(funnel.page_view || 0), cls: "is-ink" },
+    { label: "App Opens", val: Number(funnel.app_open || 0), cls: "is-ink" },
+    { label: "Download Clicks", val: Number(funnel.download_click || 0), cls: "" },
+    { label: "Signup Started", val: Number(funnel.signup_start || 0), cls: "" },
+    { label: "Signup Completed", val: Number(funnel.signup_done || 0), cls: "" },
+    { label: "First Message", val: Number(funnel.first_message_sent || 0), cls: "is-lime" },
+    { label: "Checkout Click", val: Number(funnel.checkout_click || 0), cls: "is-lime" },
+    { label: "Payment Done", val: Number(funnel.payment_done || 0), cls: "is-lime" },
+  ];
+  const funnelMax = Math.max(1, ...funnelStages.map((s) => s.val));
+  const funnelBase = Math.max(1, funnelStages[0].val || funnelStages[1].val || funnelMax);
+  const funnelEl = $("analytics-funnel");
+  if (funnelEl) {
+    funnelEl.innerHTML = funnelStages.map((stage) => {
+      const width = stage.val > 0 ? Math.max(3, Math.round((stage.val / funnelMax) * 100)) : 0;
+      return `<div class="analytics-funnel-row">
+        <span class="analytics-funnel-label">${escapeHtml(stage.label)}</span>
+        <div class="analytics-progress-track">
+          <div class="analytics-progress-bar ${stage.cls}" style="width:${width}%"></div>
+        </div>
+        <span class="analytics-funnel-val">${fmtNum(stage.val)} <span class="hint">(${fmtPct(stage.val, funnelBase)})</span></span>
+      </div>`;
+    }).join("");
+  }
+
+  renderBarsList(
+    $("analytics-downloads"),
+    funnel.downloads_by_platform || [],
+    (d) => formatPlatformBadge(d.target),
+    (d) => d.clicks,
+    (d) => `(${fmtNum(d.actors)} actors)`,
+    "is-lime",
+  );
+
+  // Tab 2: Countries & Platforms
+  const countries = data.countries || [];
+  const totalCountryActors = countries.reduce((sum, c) => sum + Number(c.actors || 0), 0) || 1;
+  const countriesTbody = $("analytics-countries-tbody");
+  if (countriesTbody) {
+    countriesTbody.innerHTML = countries.length === 0
+      ? `<tr><td colspan="5" class="empty-cell">No country events in this window yet.</td></tr>`
+      : countries.map((c) => {
+          const pct = Math.max(2, Math.round((Number(c.actors || 0) / totalCountryActors) * 100));
+          return `<tr>
+            <td>${escapeHtml(formatCountryLabel(c.country))}</td>
+            <td class="mono">${fmtNum(c.actors)}</td>
+            <td><div class="analytics-inline-bar"><div class="analytics-progress-track"><div class="analytics-progress-bar is-ink" style="width:${pct}%"></div></div><span class="mono">${fmtPct(c.actors, totalCountryActors)}</span></div></td>
+            <td>${formatTierSplitCell(c.paid_users, c.free_users)}</td>
+            <td class="mono">${fmtNum(c.events)}</td>
+          </tr>`;
+        }).join("");
+  }
+
+  const platforms = data.platforms || [];
+  const totalPlatformActors = platforms.reduce((sum, p) => sum + Number(p.actors || 0), 0) || 1;
+  const platformsTbody = $("analytics-platforms-tbody");
+  if (platformsTbody) {
+    platformsTbody.innerHTML = platforms.length === 0
+      ? `<tr><td colspan="5" class="empty-cell">No platform events in this window yet.</td></tr>`
+      : platforms.map((p) => {
+          const pct = Math.max(2, Math.round((Number(p.actors || 0) / totalPlatformActors) * 100));
+          return `<tr>
+            <td>${formatPlatformBadge(p.platform)}</td>
+            <td class="mono">${fmtNum(p.actors)}</td>
+            <td><div class="analytics-inline-bar"><div class="analytics-progress-track"><div class="analytics-progress-bar" style="width:${pct}%"></div></div><span class="mono">${fmtPct(p.actors, totalPlatformActors)}</span></div></td>
+            <td>${formatTierSplitCell(p.paid_users, p.free_users)}</td>
+            <td class="mono">${fmtNum(p.events)}</td>
+          </tr>`;
+        }).join("");
+  }
+
+  renderBarsList(
+    $("analytics-os-list"),
+    data.operating_systems || [],
+    (o) => `<span class="mono">${escapeHtml(o.os)}</span> <span class="hint">· ${escapeHtml(o.device_type)}</span>`,
+    (o) => o.actors,
+    (o) => `(${fmtNum(o.events)} ev)`,
+    "is-ink",
+  );
+
+  renderBarsList(
+    $("analytics-browsers-list"),
+    data.browsers || [],
+    (b) => `<span class="mono">${escapeHtml(b.browser)}</span>`,
+    (b) => b.actors,
+    (b) => `(${fmtNum(b.events)} ev)`,
+    "",
+  );
+
+  // Tab 3: Models & Versions
+  const tiers = data.model_tiers || [];
+  const tiersEl = $("analytics-model-tiers");
+  if (tiersEl) {
+    const totalUses = tiers.reduce((sum, t) => sum + Number(t.uses || 0), 0);
+    if (totalUses === 0) {
+      tiersEl.innerHTML = `<div class="analytics-empty">No model usage events recorded in this window yet.</div>`;
+    } else {
+      const tierLabels = {
+        paid: { label: "Paid", color: "var(--lime-border)" },
+        free_pool: { label: "Free Pool", color: "var(--pink-border)" },
+        byok: { label: "BYOK", color: "#60a5fa" },
+        unknown: { label: "Other", color: "var(--chrome)" },
+      };
+      const segments = tiers.map((t) => {
+        const pct = ((Number(t.uses || 0) / totalUses) * 100).toFixed(1);
+        const key = escapeHtml(t.model_tier || "unknown");
+        return `<div class="analytics-stacked-seg tier-${key}" style="width:${pct}%" title="${key}: ${fmtNum(t.uses)} (${pct}%)"></div>`;
+      }).join("");
+      const legend = tiers.map((t) => {
+        const meta = tierLabels[t.model_tier] || tierLabels.unknown;
+        return `<span><span class="analytics-tier-dot" style="background:${meta.color}"></span><strong>${escapeHtml(meta.label)}</strong> <span class="mono">${fmtNum(t.uses)}</span> <span class="hint">(${fmtPct(t.uses, totalUses)})</span></span>`;
+      }).join("");
+      tiersEl.innerHTML = `<div class="analytics-stacked-bar">${segments}</div><div class="analytics-tier-legend">${legend}</div>`;
+    }
+  }
+
+  const modelsTbody = $("analytics-models-tbody");
+  if (modelsTbody) {
+    const models = data.models || [];
+    modelsTbody.innerHTML = models.length === 0
+      ? `<tr><td colspan="4" class="empty-cell">No model usage tracked yet.</td></tr>`
+      : models.map((m) => `<tr>
+          <td class="mono">${escapeHtml(m.model_id)}</td>
+          <td><span class="badge">${escapeHtml(m.model_tier || "unknown")}</span></td>
+          <td class="mono">${fmtNum(m.uses)}</td>
+          <td>${formatTierSplitCell(m.paid_users, m.free_users)}</td>
+        </tr>`).join("");
+  }
+
+  const versionsTbody = $("analytics-versions-tbody");
+  if (versionsTbody) {
+    const versions = data.app_versions || [];
+    versionsTbody.innerHTML = versions.length === 0
+      ? `<tr><td colspan="5" class="empty-cell">No client version pings recorded yet.</td></tr>`
+      : versions.map((v) => {
+          const seen = v.last_seen ? new Date(v.last_seen).toISOString().slice(0, 10) : "—";
+          return `<tr>
+            <td>${formatPlatformBadge(v.platform)}</td>
+            <td class="mono">${escapeHtml(v.app_version)}</td>
+            <td class="mono">${escapeHtml(v.arch || "—")}</td>
+            <td class="mono">${fmtNum(v.actors)}</td>
+            <td class="mono">${escapeHtml(seen)}</td>
+          </tr>`;
+        }).join("");
+  }
+
+  // Tab 4: Traffic, Features & Errors
+  const sourcesTbody = $("analytics-sources-tbody");
+  if (sourcesTbody) {
+    const sources = data.traffic_sources || [];
+    sourcesTbody.innerHTML = sources.length === 0
+      ? `<tr><td colspan="4" class="empty-cell">No referrer or UTM traffic recorded yet.</td></tr>`
+      : sources.map((s) => {
+          const med = [s.medium, s.campaign].filter(Boolean).join(" / ");
+          return `<tr>
+            <td class="mono">${escapeHtml(s.source || "direct")}</td>
+            <td class="hint">${escapeHtml(med || "—")}</td>
+            <td class="mono">${fmtNum(s.actors)}</td>
+            <td class="mono">${fmtNum(s.events)}</td>
+          </tr>`;
+        }).join("");
+  }
+
+  const pagesTbody = $("analytics-pages-tbody");
+  if (pagesTbody) {
+    const pages = data.top_pages || [];
+    pagesTbody.innerHTML = pages.length === 0
+      ? `<tr><td colspan="3" class="empty-cell">No page views recorded yet.</td></tr>`
+      : pages.map((p) => `<tr>
+          <td class="mono">${escapeHtml(p.path || "/")}</td>
+          <td class="mono">${fmtNum(p.views)}</td>
+          <td class="mono">${fmtNum(p.actors)}</td>
+        </tr>`).join("");
+  }
+
+  const featuresTbody = $("analytics-features-tbody");
+  if (featuresTbody) {
+    const features = data.features || [];
+    featuresTbody.innerHTML = features.length === 0
+      ? `<tr><td colspan="4" class="empty-cell">No feature events tracked yet.</td></tr>`
+      : features.map((f) => `<tr>
+          <td class="mono">${escapeHtml(f.feature)}</td>
+          <td>${formatPlatformBadge(f.platform)}</td>
+          <td class="mono">${fmtNum(f.uses)}</td>
+          <td class="mono">${fmtNum(f.actors)}</td>
+        </tr>`).join("");
+  }
+
+  const errorsTbody = $("analytics-errors-tbody");
+  if (errorsTbody) {
+    const hotspots = data.error_hotspots || [];
+    errorsTbody.innerHTML = hotspots.length === 0
+      ? `<tr><td colspan="4" class="empty-cell">No error reports in this window.</td></tr>`
+      : hotspots.map((h) => {
+          const rate = h.errors_per_1k_sessions != null ? `${Number(h.errors_per_1k_sessions).toFixed(1)}` : "—";
+          return `<tr>
+            <td>${formatPlatformBadge(h.platform)} <span class="mono">${escapeHtml(h.app_version || "unknown")}</span></td>
+            <td class="mono">${escapeHtml(h.context || "general")}</td>
+            <td class="mono">${fmtNum(h.errors)}</td>
+            <td class="mono">${escapeHtml(rate)}</td>
+          </tr>`;
+        }).join("");
+  }
+}
+
+async function loadAnalytics() {
+  const days = $("analytics-days")?.value || "30";
+  const platform = $("analytics-platform")?.value || "all";
+  const tier = $("analytics-tier")?.value || "all";
+  const params = new URLSearchParams({ days, platform, tier });
+  const result = await api(`/api/analytics?${params}`);
+  renderAnalytics(result);
+  return result;
+}
+
+["analytics-days", "analytics-platform", "analytics-tier"].forEach((id) => {
+  $(id)?.addEventListener("change", () => {
+    loadAnalytics().catch((err) => renderAnalytics({ error: err.message }));
+  });
+});
+
+$("analytics-refresh-btn")?.addEventListener("click", async (event) => {
+  const btn = event.currentTarget;
+  btn.disabled = true;
+  try {
+    await loadAnalytics();
+  } catch (err) {
+    renderAnalytics({ error: err.message });
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.querySelectorAll("[data-analytics-tab]").forEach((tabBtn) => {
+  tabBtn.addEventListener("click", () => {
+    const target = tabBtn.getAttribute("data-analytics-tab");
+    document.querySelectorAll("[data-analytics-tab]").forEach((b) => {
+      const active = b.getAttribute("data-analytics-tab") === target;
+      b.classList.toggle("is-active", active);
+      b.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    document.querySelectorAll("[data-analytics-pane]").forEach((pane) => {
+      pane.classList.toggle("hidden", pane.getAttribute("data-analytics-pane") !== target);
+    });
+  });
+});
+
 

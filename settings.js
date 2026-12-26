@@ -474,6 +474,41 @@ $("delete-account-form")?.addEventListener("submit", async (e) => {
   }
 });
 
+// Usage Analytics toggle (enabled automatically by default; opt-out stored locally).
+const TELEMETRY_OPTOUT_KEY = "openmi_telemetry_optout";
+const analyticsToggleEl = $("toggle-usage-analytics");
+const analyticsLabelEl = $("toggle-usage-analytics-label");
+const analyticsBadgeEl = $("analytics-status-badge");
+
+function syncAnalyticsToggleUi() {
+  if (!analyticsToggleEl) return;
+  let optedOut = false;
+  try {
+    optedOut = localStorage.getItem(TELEMETRY_OPTOUT_KEY) === "1";
+  } catch (_) {}
+  const enabled = !optedOut;
+  analyticsToggleEl.checked = enabled;
+  if (analyticsLabelEl) analyticsLabelEl.textContent = enabled ? "On" : "Off";
+  if (analyticsBadgeEl) {
+    analyticsBadgeEl.textContent = enabled ? "Enabled" : "Off";
+    analyticsBadgeEl.className = `badge ${enabled ? "badge-pro" : "badge-free"}`;
+  }
+}
+
+analyticsToggleEl?.addEventListener("change", () => {
+  const enabled = Boolean(analyticsToggleEl.checked);
+  try {
+    if (enabled) localStorage.removeItem(TELEMETRY_OPTOUT_KEY);
+    else localStorage.setItem(TELEMETRY_OPTOUT_KEY, "1");
+  } catch (_) {}
+  syncAnalyticsToggleUi();
+  showBanner(
+    enabled ? "Usage analytics enabled for this browser." : "Usage analytics turned off for this browser.",
+    "success",
+  );
+});
+syncAnalyticsToggleUi();
+
 // Boot: let Supabase process any OAuth callback params before cleaning the URL.
 const { data } = await supabase.auth.getSession();
 consumeRedirectFeedback();

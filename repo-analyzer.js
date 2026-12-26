@@ -486,8 +486,11 @@ function initRepoAnalyzer() {
 
     let answerRaw = "";
 
-    if (window.openmiTrack && state.prompts_used === 0) {
-      window.openmiTrack("first_message_sent", { has_repo: Boolean(repoVal) });
+    if (window.openmiTrack) {
+      if (state.prompts_used === 0) {
+        window.openmiTrack("first_message_sent", { has_repo: Boolean(repoVal), feature: repoVal ? "repo_analyzer" : "web_chat" });
+      }
+      window.openmiTrack("feature_used", { feature: repoVal ? "repo_analyzer" : "web_chat" });
     }
 
     try {

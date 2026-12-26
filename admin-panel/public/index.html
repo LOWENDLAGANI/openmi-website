@@ -119,6 +119,326 @@
       </div>
     </section>
 
+    <section class="panel" id="analytics-panel" aria-labelledby="analytics-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="analytics-heading">Analytics &amp; Trackers</h2>
+          <p class="panel-desc">
+            Multi-platform usage intelligence across Web, Android, Rune Desktop, and CLI — top countries, active trends,
+            conversion funnel, AI models, app versions, traffic sources, and error hotspots with Paid vs Free splits.
+          </p>
+        </div>
+        <div class="panel-head-actions analytics-controls">
+          <select id="analytics-days" class="input input-sm" aria-label="Analytics date range">
+            <option value="1">Last 24 hours</option>
+            <option value="7">Last 7 days</option>
+            <option value="30" selected>Last 30 days</option>
+            <option value="90">Last 90 days</option>
+          </select>
+          <select id="analytics-platform" class="input input-sm" aria-label="Filter by platform">
+            <option value="all" selected>All Platforms</option>
+            <option value="web">Web</option>
+            <option value="android">Android</option>
+            <option value="desktop">Desktop (Rune)</option>
+            <option value="cli">CLI</option>
+            <option value="termux">Termux</option>
+          </select>
+          <select id="analytics-tier" class="input input-sm" aria-label="Filter by user tier">
+            <option value="all" selected>All Tiers</option>
+            <option value="paid">Paid &amp; Ultra</option>
+            <option value="free">Free (Signed-in)</option>
+            <option value="anon">Anonymous</option>
+          </select>
+          <button type="button" class="btn btn-secondary" id="analytics-refresh-btn">Refresh</button>
+        </div>
+      </div>
+
+      <div id="analytics-error" class="alert alert-error hidden" role="alert"></div>
+
+      <div class="analytics-kpi-grid">
+        <div class="analytics-kpi">
+          <span class="analytics-kpi-label">DAU / WAU / MAU</span>
+          <strong class="analytics-kpi-val mono" id="akpi-dau-wau-mau">—</strong>
+          <span class="analytics-kpi-sub" id="akpi-stickiness">Stickiness —</span>
+        </div>
+        <div class="analytics-kpi">
+          <span class="analytics-kpi-label">Active Actors (Window)</span>
+          <strong class="analytics-kpi-val mono" id="akpi-actors">—</strong>
+          <span class="analytics-kpi-sub" id="akpi-new-ret">New — · Returning —</span>
+        </div>
+        <div class="analytics-kpi">
+          <span class="analytics-kpi-label">Signed-in (Paid vs Free)</span>
+          <strong class="analytics-kpi-val mono" id="akpi-identified">—</strong>
+          <span class="analytics-kpi-sub" id="akpi-paid-free">Paid — · Free — · Anon —</span>
+        </div>
+        <div class="analytics-kpi">
+          <span class="analytics-kpi-label">Total Events &amp; Errors</span>
+          <strong class="analytics-kpi-val mono" id="akpi-events">—</strong>
+          <span class="analytics-kpi-sub" id="akpi-errors">Errors —</span>
+        </div>
+      </div>
+
+      <div class="analytics-tabs" role="tablist" aria-label="Analytics sections">
+        <button type="button" class="analytics-tab is-active" role="tab" aria-selected="true" data-analytics-tab="overview">Trends &amp; Funnel</button>
+        <button type="button" class="analytics-tab" role="tab" aria-selected="false" data-analytics-tab="geo">Countries &amp; Platforms</button>
+        <button type="button" class="analytics-tab" role="tab" aria-selected="false" data-analytics-tab="models">Models &amp; Versions</button>
+        <button type="button" class="analytics-tab" role="tab" aria-selected="false" data-analytics-tab="hotspots">Traffic, Features &amp; Errors</button>
+      </div>
+
+      <div class="analytics-pane" data-analytics-pane="overview">
+        <div class="analytics-grid-2">
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Daily Activity Trend</h3>
+              <span class="hint" id="analytics-trend-meta">Active actors per UTC day</span>
+            </div>
+            <div id="analytics-daily-chart" class="analytics-bar-chart" aria-label="Daily activity chart"></div>
+          </div>
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Peak Usage Hours</h3>
+              <span class="hint" id="analytics-peak-meta">UTC (MYT = UTC+8)</span>
+            </div>
+            <div id="analytics-hours-chart" class="analytics-bar-chart analytics-bar-chart-compact" aria-label="Peak usage hours chart"></div>
+          </div>
+        </div>
+
+        <div class="analytics-grid-2" style="margin-top:14px;">
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Conversion &amp; Activation Funnel</h3>
+              <span class="hint">Unique actors per stage</span>
+            </div>
+            <div id="analytics-funnel" class="analytics-funnel"></div>
+          </div>
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Downloads by Target Platform</h3>
+              <span class="hint">APK, Rune Desktop, CLI, Termux</span>
+            </div>
+            <div id="analytics-downloads" class="analytics-bars-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="analytics-pane hidden" data-analytics-pane="geo">
+        <div class="analytics-grid-2">
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Top Countries</h3>
+              <span class="hint">Edge geo · no raw IPs stored</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table analytics-table">
+                <thead>
+                  <tr>
+                    <th>Country</th>
+                    <th>Actors</th>
+                    <th>Share</th>
+                    <th>Paid / Free</th>
+                    <th>Events</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-countries-tbody">
+                  <tr><td colspan="5" class="empty-cell">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Platforms (Paid vs Free)</h3>
+              <span class="hint">Web, Android, Desktop, CLI, Termux</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table analytics-table">
+                <thead>
+                  <tr>
+                    <th>Platform</th>
+                    <th>Actors</th>
+                    <th>Share</th>
+                    <th>Paid / Free</th>
+                    <th>Events</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-platforms-tbody">
+                  <tr><td colspan="5" class="empty-cell">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="analytics-grid-2" style="margin-top:14px;">
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Operating Systems &amp; Device Types</h3>
+              <span class="hint">OS + form factor</span>
+            </div>
+            <div id="analytics-os-list" class="analytics-bars-list"></div>
+          </div>
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Browsers &amp; Clients</h3>
+              <span class="hint">Web browsers vs native apps</span>
+            </div>
+            <div id="analytics-browsers-list" class="analytics-bars-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="analytics-pane hidden" data-analytics-pane="models">
+        <div class="analytics-card" style="margin-bottom:14px;">
+          <div class="analytics-card-head">
+            <h3>AI Model Tier Split</h3>
+            <span class="hint">Free Pool vs Paid vs BYOK</span>
+          </div>
+          <div id="analytics-model-tiers" class="analytics-tier-strip"></div>
+        </div>
+
+        <div class="analytics-grid-2">
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Most-Used AI Models</h3>
+              <span class="hint">Ranked by request count</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table analytics-table">
+                <thead>
+                  <tr>
+                    <th>Model</th>
+                    <th>Tier</th>
+                    <th>Uses</th>
+                    <th>Paid / Free</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-models-tbody">
+                  <tr><td colspan="4" class="empty-cell">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>App Version Adoption</h3>
+              <span class="hint">Android, Rune Desktop &amp; CLI</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table analytics-table">
+                <thead>
+                  <tr>
+                    <th>Platform</th>
+                    <th>Version</th>
+                    <th>Arch</th>
+                    <th>Actors</th>
+                    <th>Last Seen</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-versions-tbody">
+                  <tr><td colspan="5" class="empty-cell">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="analytics-pane hidden" data-analytics-pane="hotspots">
+        <div class="analytics-grid-2">
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Traffic Sources &amp; UTM Campaigns</h3>
+              <span class="hint">External referrers &amp; UTMs</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table analytics-table">
+                <thead>
+                  <tr>
+                    <th>Source</th>
+                    <th>Medium / Campaign</th>
+                    <th>Actors</th>
+                    <th>Views</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-sources-tbody">
+                  <tr><td colspan="4" class="empty-cell">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Top Website Pages</h3>
+              <span class="hint">Most-visited routes</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table analytics-table">
+                <thead>
+                  <tr>
+                    <th>Path</th>
+                    <th>Views</th>
+                    <th>Actors</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-pages-tbody">
+                  <tr><td colspan="3" class="empty-cell">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="analytics-grid-2" style="margin-top:14px;">
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Most-Used Features &amp; Modes</h3>
+              <span class="hint">Cross-platform feature telemetry</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table analytics-table">
+                <thead>
+                  <tr>
+                    <th>Feature</th>
+                    <th>Platform</th>
+                    <th>Uses</th>
+                    <th>Actors</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-features-tbody">
+                  <tr><td colspan="4" class="empty-cell">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Error Hotspots</h3>
+              <span class="hint">Grouped by platform, version &amp; context</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table analytics-table">
+                <thead>
+                  <tr>
+                    <th>Platform / Version</th>
+                    <th>Context</th>
+                    <th>Errors</th>
+                    <th>Per 1k Sess.</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-errors-tbody">
+                  <tr><td colspan="4" class="empty-cell">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="panel" aria-labelledby="diagnostics-heading">
       <div class="panel-head">
         <div>

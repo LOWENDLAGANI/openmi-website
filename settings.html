@@ -455,6 +455,39 @@
           </div>
         </section>
 
+        <!-- Privacy & Usage Analytics -->
+        <section class="panel" id="privacy-analytics" aria-labelledby="privacy-analytics-heading">
+          <div class="panel-head">
+            <div>
+              <h2 id="privacy-analytics-heading">Usage Analytics &amp; Trackers</h2>
+              <p class="panel-sub" style="margin:4px 0 0;font-size:13px;color:var(--ink-muted);">
+                Enabled automatically to help improve Openmi across platforms, countries, and AI models. Turn off anytime.
+              </p>
+            </div>
+            <span class="badge badge-pro" id="analytics-status-badge">Enabled</span>
+          </div>
+          <div class="identity-list">
+            <div class="identity-row">
+              <div class="identity-left">
+                <div class="identity-info">
+                  <div class="identity-title-row">
+                    <span class="identity-name">Share usage analytics on this browser</span>
+                  </div>
+                  <div class="identity-detail">
+                    Collects platform, OS, browser, country code (no raw IP), page views, and feature/model usage.
+                  </div>
+                </div>
+              </div>
+              <div class="identity-actions">
+                <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;">
+                  <input id="toggle-usage-analytics" type="checkbox" checked style="width:18px;height:18px;accent-color:#141417;cursor:pointer;" />
+                  <span id="toggle-usage-analytics-label">On</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- Danger Zone: Self-Service Account Deletion -->
         <section class="panel" id="danger-zone" aria-labelledby="danger-zone-heading" style="border-color:rgba(220,38,38,0.35);">
           <div class="panel-head">
@@ -479,7 +512,7 @@
     </main>
   </div>
 
-  <script type="module" src="/settings.js?v=20261211a"></script>
+  <script type="module" src="/settings.js?v=20261226a"></script>
   <script src="/nav.js"></script>
 </body>
 </html>
