@@ -14,10 +14,12 @@ This directory contains the SQL migrations, Row-Level Security (RLS) policies, S
 | Security Hardening | RLS lockdown across user/admin tables, service-role-only RPC grants | `20261130000002_audit_fixes.sql` |
 | App Settings & Feature Flags | `app_settings` (`captcha_enabled`, `adblock_guard_enabled`, etc.) | `20261126000003_create_app_settings.sql`, `20261204000001_add_captcha_enabled.sql`, `20261212000002_add_adblock_guard_enabled.sql` |
 | User Error Reports | `error_reports` (service-role only) | `20261223000003_error_reports.sql` |
+| Pricing Discounts | `discounts`, `discount_users` (service-role only), pricing helpers (`get_checkout_pricing`, `get_checkout_discount`) | `20261226000002_pricing_discounts.sql` |
 
 ## Edge Functions (`supabase/functions/`)
 
 - `account-delete` — Authenticated self-service account & storage purge (`verify_jwt = true`).
+- `discounts` — Public pricing preview / optional authenticated exact pricing for `/pay`, `/receipt`, `/dashboard`, and the landing pricing ledger (`verify_jwt = false`; anonymous requests see global discounts only, Bearer user JWTs get user-specific and first-purchase-eligible pricing).
 - `claim-compensation` — Authenticated click-to-claim endpoint for per-recipient email compensation links (`verify_jwt = true`).
 - `paygate` — PayGate.to USD card / Apple Pay / Google Pay checkout that settles as USDC on Polygon (`verify_jwt = false`; the GET callback is gated by a per-order key + PayGate.to RSA signature and re-verifies against `payment-status.php`, while POST actions require `verifyAuthenticatedUser()`). Configure the Supabase secrets `PAYGATE_WALLET` (0x Polygon USDC payout address), `PAYGATE_API_DOMAIN` (dedicated API endpoint), and `PAYGATE_CHECKOUT_DOMAIN` (hosted checkout domain).
 - `quick-login` — One-time expiring cross-device login codes (`verify_jwt = false` solely for `POST /exchange`; `/issue` requires `verifyAuthenticatedUser()`).

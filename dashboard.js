@@ -14,6 +14,7 @@ const MODELS_ENDPOINT = `${SUPABASE_URL}/functions/v1/models`;
 const REDEEM_ENDPOINT = `${SUPABASE_URL}/functions/v1/redeem`;
 const REFERRALS_ENDPOINT = `${SUPABASE_URL}/functions/v1/referrals`;
 const QUICK_LOGIN_ISSUE_ENDPOINT = `${SUPABASE_URL}/functions/v1/quick-login/issue`;
+const DISCOUNTS_ENDPOINT = `${SUPABASE_URL}/functions/v1/discounts`;
 const REF_STORAGE_KEY = "openmi_pending_ref_code";
 
 // Preserve legacy `/?code=XXXX-XXXX` device-login links by forwarding directly to `/verify`,
@@ -43,6 +44,8 @@ const $ = (id) => document.getElementById(id);
 let currentSession = null;
 let currentCredits = null;
 let loadedModels = [];
+let pricingDiscounts = {};
+let discountFetchSeq = 0;
 
 function escapeHtml(str) {
   return String(str ?? "")
@@ -693,6 +696,7 @@ function applyAuth(session) {
     resetQuickLoginCode();
   }
 
+  fetchDashboardDiscounts();
   loadDashboard();
 }
 
@@ -922,11 +926,42 @@ setInterval(() => {
   if (currentCredits) renderCredits(currentCredits);
 }, 30_000);
 
+async function fetchDashboardDiscounts() {
+  const seq = ++discountFetchSeq;
+  try {
+    const headers = { "Content-Type": "application/json" };
+    if (currentSession?.access_token) {
+      headers.Authorization = `Bearer ${currentSession.access_token}`;
+    }
+    const res = await fetch(DISCOUNTS_ENDPOINT, { method: "GET", headers, cache: "no-store" });
+    if (seq !== discountFetchSeq) return;
+    const data = res.ok ? await res.json().catch(() => null) : null;
+    if (seq !== discountFetchSeq) return;
+    pricingDiscounts =
+      data?.plans && typeof data.plans === "object" && !Array.isArray(data.plans)
+        ? data.plans
+        : {};
+  } catch {
+    if (seq !== discountFetchSeq) return;
+    pricingDiscounts = {};
+  }
+  updateUpgradeCtaCurrency();
+}
+
 function updateUpgradeCtaCurrency() {
   const cta = $("btn-upgrade-cta");
   if (!cta) return;
   const info = getCurrencyState();
-  const starting = formatFromMyr(14.99, info.currency);
+  const basePrices = { "pass-15": 14.99, "pass-30": 29, "ultra-30": 89 };
+  let startingMyr = basePrices["pass-15"];
+  for (const [planId, base] of Object.entries(basePrices)) {
+    const disc = pricingDiscounts?.[planId];
+    const percent = Number(disc?.percent ?? 0);
+    const final = Number(disc?.final_myr);
+    const price = disc && percent > 0 && Number.isFinite(final) ? final : base;
+    if (price < startingMyr) startingMyr = price;
+  }
+  const starting = formatFromMyr(startingMyr, info.currency);
   cta.textContent = `Upgrade Pass · from ${starting.text}`;
 }
 

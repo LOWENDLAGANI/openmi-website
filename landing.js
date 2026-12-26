@@ -1,5 +1,7 @@
 (() => {
   const REF_STORAGE_KEY = "openmi_pending_ref_code";
+  const DISCOUNTS_ENDPOINT =
+    "https://umjlmqeghfrfpduhkits.supabase.co/functions/v1/discounts";
 
   // Single source of truth for landing-page versions and starter token allowance.
   // Kept in sync with /version.json at build time by scripts/assemble-dist.mjs
@@ -213,6 +215,67 @@
     });
   }
 
+  // Public global-discount preview for the landing pricing ledger (anonymous "from" prices).
+  function formatMyrDisplay(value) {
+    const n = Math.round(Number(value) * 100) / 100;
+    if (!Number.isFinite(n)) return "0";
+    return Number.isInteger(n) ? String(n) : n.toFixed(2);
+  }
+
+  function applyPricingDiscounts(pricing) {
+    const plans =
+      pricing && typeof pricing.plans === "object" && !Array.isArray(pricing.plans)
+        ? pricing.plans
+        : {};
+    document.querySelectorAll("[data-price-plan]").forEach((el) => {
+      const planId = el.getAttribute("data-price-plan");
+      const base = Number(el.getAttribute("data-base-price") || 0);
+      const period = el.getAttribute("data-price-period") || "";
+      const d = plans[planId];
+      const percent = Number(d?.percent ?? 0);
+      const final = Number(d?.final_myr);
+
+      if (!d || !Number.isFinite(percent) || percent <= 0 || !Number.isFinite(final)) {
+        el.classList.remove("has-discount");
+        el.removeAttribute("title");
+        if (base > 0) {
+          el.innerHTML = `RM ${formatMyrDisplay(base)} <span>${period}</span>`;
+        }
+        return;
+      }
+
+      const baseNum = Number.isFinite(Number(d.base_myr)) ? Number(d.base_myr) : base;
+      const pctText = percent.toFixed(2).replace(/\.?0+$/, "");
+      const cond = d.first_purchase_only
+        ? "First purchase only"
+        : d.expires_at
+          ? "Limited-time offer"
+          : "Discount applied";
+      const endDate = d.expires_at ? new Date(d.expires_at) : null;
+      const endText =
+        endDate && !Number.isNaN(endDate.getTime()) ? ` until ${endDate.toLocaleDateString()}` : "";
+      el.classList.add("has-discount");
+      el.title = `${cond}: ${pctText}% off${endText}`;
+      el.innerHTML =
+        `<span class="price-off">-${pctText}%</span>RM ${formatMyrDisplay(final)} ` +
+        `<span class="price-was">RM ${formatMyrDisplay(baseNum)}</span> <span>${period}</span>`;
+    });
+  }
+
+  function syncPricingDiscounts() {
+    if (typeof fetch !== "function") return;
+    fetch(DISCOUNTS_ENDPOINT, {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) applyPricingDiscounts(data);
+      })
+      .catch(() => {});
+  }
+
   syncVersions();
   syncGithubStars();
+  syncPricingDiscounts();
 })();

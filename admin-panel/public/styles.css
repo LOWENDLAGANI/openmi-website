@@ -1322,3 +1322,189 @@ code, .mono {
   }
 }
 
+
+/* Pricing Discounts */
+.discount-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+}
+
+.discount-check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  min-height: 36px;
+}
+
+.discount-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  user-select: none;
+}
+
+.discount-check input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+.discount-users-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.discount-users-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.discount-user-search-row .input {
+  max-width: 420px;
+}
+
+.discount-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.discount-chips:empty::before {
+  content: "No users selected yet.";
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.discount-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--chrome-soft);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  max-width: 100%;
+}
+
+.discount-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 260px;
+}
+
+.discount-chip button {
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 4px;
+  cursor: pointer;
+  border-radius: 999px;
+}
+
+.discount-chip button:hover {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.discount-user-results {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 190px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+}
+
+.discount-user-results:empty {
+  display: none;
+}
+
+.discount-user-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.discount-user-result:hover {
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+
+.discount-user-result .discount-user-id {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.discount-user-empty {
+  padding: 8px 10px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.discount-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.discount-form-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.discount-audience-list {
+  font-size: 12px;
+  color: var(--ink-muted);
+  line-height: 1.4;
+  max-width: 240px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .discount-form .form-grid {
+    grid-template-columns: 1fr;
+  }
+}

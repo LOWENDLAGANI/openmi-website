@@ -32,3 +32,9 @@ verify_jwt = false
 # - POST actions (create_order, status) enforce `verifyAuthenticatedUser()` in code.
 [functions.paygate]
 verify_jwt = false
+
+# Public pricing/discount preview + optional authenticated exact pricing.
+# Anonymous requests only see global discounts; pass the user's Bearer JWT to get
+# user-specific and first-purchase eligibility (resolved server-side).
+[functions.discounts]
+verify_jwt = false

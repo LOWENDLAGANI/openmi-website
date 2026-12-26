@@ -5,8 +5,13 @@ let state = {
   models: [],
   users: [],
   payments: [],
+  discounts: [],
+  discountsError: "",
   errorReports: [],
 };
+
+let discountSelectedUsers = new Map();
+let discountEditingId = null;
 
 let toastTimer = null;
 function showToast(msg, isError = false) {
@@ -1210,14 +1215,370 @@ async function runDiagnostics() {
   }
 }
 
+const DISCOUNT_PLAN_LABELS = {
+  "pass-15": "15-Day Pass",
+  "pass-30": "Pro Pass",
+  "ultra-30": "Ultra Pass",
+};
+
+function formatDiscountPercent(pct) {
+  const n = Number(pct);
+  if (!Number.isFinite(n)) return "0";
+  return n.toFixed(2).replace(/\.?0+$/, "");
+}
+
+function fmtDiscountDateTime(iso) {
+  if (!iso) return "Never";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function isoToLocalDatetimeInput(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function discountUserEmail(userId) {
+  const user = state.users.find((u) => u.id === userId);
+  return user?.email || userId;
+}
+
+function renderDiscounts() {
+  const tbody = $("discounts-tbody");
+  if (!tbody) return;
+  if (state.discountsError) {
+    tbody.innerHTML = `<tr><td colspan="7" class="empty-cell">Could not load discounts: ${escapeHtml(state.discountsError)}. Make sure the latest Supabase migration is applied.</td></tr>`;
+    return;
+  }
+  if (!Array.isArray(state.discounts) || state.discounts.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" class="empty-cell">No discounts yet. Create one above to discount pricing for everyone or selected users.</td></tr>`;
+    return;
+  }
+
+  const now = Date.now();
+  tbody.innerHTML = "";
+  for (const d of state.discounts) {
+    const expired = d.expires_at && Date.parse(d.expires_at) <= now;
+    const planLabels = (Array.isArray(d.plan_ids) ? d.plan_ids : [])
+      .map((id) => DISCOUNT_PLAN_LABELS[id] || id);
+    const userIds = Array.isArray(d.user_ids) ? d.user_ids : [];
+    let audienceHtml = `<span class="badge badge-ok">Global</span>`;
+    if (!d.is_global) {
+      const emails = userIds.slice(0, 3).map((id) => discountUserEmail(id));
+      const more = userIds.length > 3 ? ` +${userIds.length - 3} more` : "";
+      audienceHtml = `
+        <div><span class="badge badge-active">${userIds.length} user${userIds.length === 1 ? "" : "s"}</span></div>
+        <div class="discount-audience-list">${escapeHtml(emails.join(", "))}${more ? escapeHtml(more) : ""}</div>
+      `;
+    }
+    let statusBadge = `<span class="badge badge-ok">Active</span>`;
+    if (!d.active) statusBadge = `<span class="badge badge-muted">Paused</span>`;
+    else if (expired) statusBadge = `<span class="badge badge-danger">Expired</span>`;
+
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>
+        <div class="user-email">${escapeHtml(d.name || "Discount")}</div>
+        <div class="hint">${d.first_purchase_only ? "First purchase only" : "Always available"}</div>
+      </td>
+      <td class="mono" style="font-weight:700;">${escapeHtml(formatDiscountPercent(d.percent))}% off</td>
+      <td>${audienceHtml}</td>
+      <td>${planLabels.map((label) => `<div>${escapeHtml(label)}</div>`).join("") || "—"}</td>
+      <td class="mono">${escapeHtml(fmtDiscountDateTime(d.expires_at))}${expired ? ` <span class="badge badge-danger">Expired</span>` : ""}</td>
+      <td>${statusBadge}</td>
+      <td class="col-actions">
+        <div class="row-actions">
+          <button type="button" class="btn btn-sm btn-secondary" data-edit-discount>Edit</button>
+          <button type="button" class="btn btn-sm btn-secondary" data-toggle-discount>${d.active ? "Pause" : "Resume"}</button>
+          <button type="button" class="btn btn-sm btn-danger-ghost" data-delete-discount>Delete</button>
+        </div>
+      </td>
+    `;
+
+    tr.querySelector("[data-edit-discount]").addEventListener("click", () => editDiscount(d));
+    tr.querySelector("[data-toggle-discount]").addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        await api("/api/discounts", {
+          method: "POST",
+          body: JSON.stringify({ action: "toggle", id: d.id, active: !d.active }),
+        });
+        showToast(`${d.name || "Discount"} ${d.active ? "paused" : "resumed"}`);
+        await loadDiscounts();
+      } catch (err) {
+        showToast(err.message, true);
+        btn.disabled = false;
+      }
+    });
+    tr.querySelector("[data-delete-discount]").addEventListener("click", async (e) => {
+      if (!confirm(`Delete discount "${d.name || "Discount"}"? This cannot be undone.`)) return;
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        await api("/api/discounts", {
+          method: "POST",
+          body: JSON.stringify({ action: "delete", id: d.id }),
+        });
+        showToast(`Deleted discount "${d.name || "Discount"}"`);
+        if (discountEditingId === d.id) resetDiscountForm();
+        await loadDiscounts();
+      } catch (err) {
+        showToast(err.message, true);
+        btn.disabled = false;
+      }
+    });
+
+    tbody.appendChild(tr);
+  }
+}
+
+function renderDiscountSelectedUsers() {
+  const box = $("discount-selected-users");
+  if (!box) return;
+  box.innerHTML = "";
+  for (const [userId, email] of discountSelectedUsers.entries()) {
+    const chip = document.createElement("span");
+    chip.className = "discount-chip";
+    const label = document.createElement("span");
+    label.textContent = email;
+    label.title = userId;
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.setAttribute("aria-label", `Remove ${email}`);
+    removeBtn.textContent = "×";
+    removeBtn.addEventListener("click", () => {
+      discountSelectedUsers.delete(userId);
+      renderDiscountSelectedUsers();
+      renderDiscountUserResults();
+    });
+    chip.append(label, removeBtn);
+    box.appendChild(chip);
+  }
+}
+
+function renderDiscountUserResults() {
+  const resultsEl = $("discount-user-results");
+  const box = $("discount-users-box");
+  if (!resultsEl || !box || box.classList.contains("hidden")) return;
+  const q = ($("discount-user-search")?.value || "").trim().toLowerCase();
+  const matches = state.users
+    .filter((u) => {
+      if (!u?.id || discountSelectedUsers.has(u.id)) return false;
+      if (!q) return true;
+      return String(u.email || "").toLowerCase().includes(q) || String(u.id).toLowerCase().includes(q);
+    })
+    .slice(0, 30);
+
+  resultsEl.innerHTML = "";
+  if (matches.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "discount-user-empty";
+    empty.textContent =
+      state.users.length === 0
+        ? "No users loaded yet."
+        : q
+          ? "No matching users."
+          : "All loaded users are already selected.";
+    resultsEl.appendChild(empty);
+    return;
+  }
+
+  for (const user of matches) {
+    const email = user.email || "(no email)";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "discount-user-result";
+    const emailSpan = document.createElement("span");
+    emailSpan.textContent = email;
+    const idSpan = document.createElement("span");
+    idSpan.className = "discount-user-id";
+    idSpan.textContent = user.id.slice(0, 8);
+    btn.append(emailSpan, idSpan);
+    btn.addEventListener("click", () => {
+      discountSelectedUsers.set(user.id, email);
+      const search = $("discount-user-search");
+      if (search) search.value = "";
+      renderDiscountSelectedUsers();
+      renderDiscountUserResults();
+      search?.focus();
+    });
+    resultsEl.appendChild(btn);
+  }
+}
+
+function resetDiscountForm() {
+  discountEditingId = null;
+  discountSelectedUsers = new Map();
+  if ($("discount-id")) $("discount-id").value = "";
+  if ($("discount-name")) $("discount-name").value = "";
+  if ($("discount-percent")) $("discount-percent").value = "";
+  if ($("discount-scope")) $("discount-scope").value = "global";
+  if ($("discount-rule")) $("discount-rule").value = "always";
+  if ($("discount-expires")) $("discount-expires").value = "";
+  if ($("discount-active")) $("discount-active").checked = true;
+  document.querySelectorAll('input[name="discount-plan"]').forEach((cb) => {
+    cb.checked = true;
+  });
+  if ($("discount-user-search")) $("discount-user-search").value = "";
+  $("discount-users-box")?.classList.add("hidden");
+  if ($("discount-save-btn")) $("discount-save-btn").textContent = "Create Discount";
+  $("discount-cancel-edit-btn")?.classList.add("hidden");
+  renderDiscountSelectedUsers();
+  renderDiscountUserResults();
+}
+
+function editDiscount(d) {
+  discountEditingId = d.id;
+  discountSelectedUsers = new Map();
+  for (const userId of Array.isArray(d.user_ids) ? d.user_ids : []) {
+    discountSelectedUsers.set(userId, discountUserEmail(userId));
+  }
+  $("discount-id").value = d.id;
+  $("discount-name").value = d.name || "";
+  $("discount-percent").value = formatDiscountPercent(d.percent);
+  $("discount-scope").value = d.is_global ? "global" : "users";
+  $("discount-rule").value = d.first_purchase_only ? "first" : "always";
+  $("discount-expires").value = isoToLocalDatetimeInput(d.expires_at);
+  $("discount-active").checked = Boolean(d.active);
+  const selectedPlans = new Set(Array.isArray(d.plan_ids) ? d.plan_ids : []);
+  document.querySelectorAll('input[name="discount-plan"]').forEach((cb) => {
+    cb.checked = selectedPlans.has(cb.value);
+  });
+  $("discount-user-search").value = "";
+  $("discount-users-box").classList.toggle("hidden", Boolean(d.is_global));
+  $("discount-save-btn").textContent = "Save Changes";
+  $("discount-cancel-edit-btn").classList.remove("hidden");
+  renderDiscountSelectedUsers();
+  renderDiscountUserResults();
+  $("discounts-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  $("discount-name")?.focus({ preventScroll: true });
+}
+
+async function loadDiscounts() {
+  const res = await api("/api/discounts");
+  state.discounts = res.discounts || [];
+  state.discountsError = "";
+  renderDiscounts();
+  return res;
+}
+
+$("discount-scope")?.addEventListener("change", () => {
+  const specific = $("discount-scope").value === "users";
+  $("discount-users-box")?.classList.toggle("hidden", !specific);
+  if (specific) {
+    renderDiscountSelectedUsers();
+    renderDiscountUserResults();
+  }
+});
+
+$("discount-user-search")?.addEventListener("input", renderDiscountUserResults);
+$("discount-cancel-edit-btn")?.addEventListener("click", resetDiscountForm);
+
+$("discounts-refresh-btn")?.addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    await loadDiscounts();
+    showToast("Discounts refreshed");
+  } catch (err) {
+    state.discountsError = err.message;
+    renderDiscounts();
+    showToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("discount-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = $("discount-save-btn");
+  const name = $("discount-name").value.trim();
+  const percent = Number($("discount-percent").value);
+  const isGlobal = $("discount-scope").value === "global";
+  const firstOnly = $("discount-rule").value === "first";
+  const planIds = Array.from(document.querySelectorAll('input[name="discount-plan"]:checked')).map(
+    (el) => el.value,
+  );
+  const expiresRaw = $("discount-expires").value.trim();
+  const active = $("discount-active").checked;
+  const userIds = Array.from(discountSelectedUsers.keys());
+
+  if (!name) {
+    showToast("Enter a discount name.", true);
+    $("discount-name").focus();
+    return;
+  }
+  if (!Number.isFinite(percent) || percent <= 0 || percent >= 100) {
+    showToast("Percent must be between 1 and 99.99.", true);
+    $("discount-percent").focus();
+    return;
+  }
+  if (planIds.length === 0) {
+    showToast("Select at least one eligible plan.", true);
+    return;
+  }
+  if (!isGlobal && userIds.length === 0) {
+    showToast("Select at least one user, or choose Global.", true);
+    return;
+  }
+  let expiresAt = null;
+  if (expiresRaw) {
+    const parsed = new Date(expiresRaw);
+    if (Number.isNaN(parsed.getTime())) {
+      showToast("Invalid expiration date.", true);
+      return;
+    }
+    expiresAt = parsed.toISOString();
+  }
+
+  const editing = Boolean(discountEditingId);
+  btn.disabled = true;
+  try {
+    await api("/api/discounts", {
+      method: "POST",
+      body: JSON.stringify({
+        action: editing ? "update" : "create",
+        ...(editing ? { id: discountEditingId } : {}),
+        name,
+        percent,
+        is_global: isGlobal,
+        first_purchase_only: firstOnly,
+        plan_ids: planIds,
+        expires_at: expiresAt,
+        active,
+        user_ids: isGlobal ? [] : userIds,
+      }),
+    });
+    showToast(editing ? "Discount updated" : "Discount created");
+    resetDiscountForm();
+    await loadDiscounts();
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 async function loadAll() {
   setGlobalError(null);
   try {
-    const [settings, usersRes, devicesRes, paymentsRes, codesRes, waitlistRes, sponsorsRes, broadcastRes, errorReportsRes, powerUsersRes] = await Promise.all([
+    const [settings, usersRes, devicesRes, paymentsRes, discountsRes, codesRes, waitlistRes, sponsorsRes, broadcastRes, errorReportsRes, powerUsersRes] = await Promise.all([
       api("/api/settings"),
       api("/api/users"),
       api("/api/devices").catch(() => ({ devices: [] })),
       api("/api/payments").catch(() => ({ requests: [], pending_count: 0 })),
+      api("/api/discounts").catch((err) => ({ discounts: [], _error: err.message })),
       api("/api/codes").catch(() => ({ codes: [] })),
       api("/api/waitlist").catch(() => ({ entries: [] })),
       api("/api/sponsors").catch(() => ({ sponsors: [], pending_count: 0 })),
@@ -1231,6 +1592,9 @@ async function loadAll() {
     renderPowerUsers(powerUsersRes);
     renderDevices(devicesRes.devices || []);
     renderPayments(paymentsRes.requests || [], paymentsRes.pending_count || 0);
+    state.discounts = discountsRes.discounts || [];
+    state.discountsError = discountsRes._error || "";
+    renderDiscounts();
     const kpi = paymentsRes.financial_kpis;
     if (kpi) {
       const revEl = $("metric-rev-30d");

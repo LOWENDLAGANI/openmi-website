@@ -914,6 +914,29 @@ a.proof-item:hover {
   color: var(--muted);
 }
 
+.price-amount .price-off {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin-right: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+
+.price-amount .price-was {
+  color: var(--muted);
+  text-decoration: line-through;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
 .price-list {
   list-style: none;
   margin: 8px 0 0;

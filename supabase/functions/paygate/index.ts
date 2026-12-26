@@ -256,6 +256,84 @@ async function verifyCallbackSignature(req: Request, callbackBaseUrl: string): P
 
 type Admin = ReturnType<typeof createClient>;
 
+function round2(n: number): number {
+  return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+}
+
+interface PlanPricing {
+  plan_id: string;
+  base_myr: number;
+  final_myr: number;
+  percent: number;
+  discount_id: string | null;
+  discount_name: string | null;
+  is_global: boolean | null;
+  is_user_specific: boolean | null;
+  first_purchase_only: boolean | null;
+  expires_at: string | null;
+}
+
+function basePlanPricing(): Record<string, PlanPricing> {
+  const pricing: Record<string, PlanPricing> = {};
+  for (const [planId, base] of Object.entries(PLAN_PRICES_MYR)) {
+    pricing[planId] = {
+      plan_id: planId,
+      base_myr: base,
+      final_myr: base,
+      percent: 0,
+      discount_id: null,
+      discount_name: null,
+      is_global: null,
+      is_user_specific: null,
+      first_purchase_only: null,
+      expires_at: null,
+    };
+  }
+  return pricing;
+}
+
+// Effective per-plan pricing for a user (global + user-specific + first-purchase rules).
+// Falls back to base prices if the pricing-discounts migration has not been applied yet.
+async function getUserPlanPricing(
+  admin: Admin,
+  userId: string,
+): Promise<Record<string, PlanPricing>> {
+  const pricing = basePlanPricing();
+  try {
+    const { data, error } = await admin.rpc("get_checkout_pricing", { p_user_id: userId });
+    if (error || !data || typeof data !== "object") {
+      if (error) console.error("[paygate] get_checkout_pricing failed:", error.message);
+      return pricing;
+    }
+    const plans = (data as { plans?: Record<string, unknown> }).plans;
+    if (!plans || typeof plans !== "object") return pricing;
+    for (const planId of Object.keys(pricing)) {
+      const raw = plans[planId];
+      if (!raw || typeof raw !== "object") continue;
+      const p = raw as Record<string, unknown>;
+      const base = Number(p.base_myr);
+      const final = Number(p.final_myr);
+      const percent = Number(p.percent);
+      pricing[planId] = {
+        plan_id: planId,
+        base_myr: Number.isFinite(base) && base > 0 ? round2(base) : pricing[planId].base_myr,
+        final_myr: Number.isFinite(final) && final >= 0 ? round2(final) : pricing[planId].base_myr,
+        percent: Number.isFinite(percent) && percent > 0 && percent < 100 ? percent : 0,
+        discount_id: typeof p.discount_id === "string" && p.discount_id ? p.discount_id : null,
+        discount_name: typeof p.discount_name === "string" ? p.discount_name : null,
+        is_global: typeof p.is_global === "boolean" ? p.is_global : null,
+        is_user_specific: typeof p.is_user_specific === "boolean" ? p.is_user_specific : null,
+        first_purchase_only:
+          typeof p.first_purchase_only === "boolean" ? p.first_purchase_only : null,
+        expires_at: typeof p.expires_at === "string" ? p.expires_at : null,
+      };
+    }
+  } catch (err) {
+    console.error("[paygate] pricing lookup failed:", err);
+  }
+  return pricing;
+}
+
 interface OrderRow {
   id: string;
   user_id: string;
@@ -475,9 +553,10 @@ Deno.serve(async (req: Request) => {
     const enabled =
       Boolean(settings?.paygate_enabled) && payoutConfigured && providerConfigured;
     const myrPerUsd = Number(settings?.myr_per_usd ?? 4.45) || 4.45;
+    const pricing = await getUserPlanPricing(admin, auth.userId);
     const prices: Record<string, number> = {};
-    for (const [planId, priceMyr] of Object.entries(PLAN_PRICES_MYR)) {
-      const usd = Math.round((priceMyr / myrPerUsd) * 100) / 100;
+    for (const [planId, planPricing] of Object.entries(pricing)) {
+      const usd = round2(planPricing.final_myr / myrPerUsd);
       if (usd >= MIN_CARD_CHECKOUT_USD) prices[planId] = usd;
     }
     return jsonResponse(
@@ -530,8 +609,8 @@ Deno.serve(async (req: Request) => {
     }
 
     const planId = String(body?.plan_id ?? "").trim();
-    const priceMyr = PLAN_PRICES_MYR[planId];
-    if (!priceMyr) {
+    const basePriceMyr = PLAN_PRICES_MYR[planId];
+    if (!basePriceMyr) {
       return jsonResponse(
         { error: "invalid_plan", message: "Unsupported plan for card checkout." },
         400,
@@ -569,8 +648,50 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    const pricing = await getUserPlanPricing(admin, auth.userId);
+    const planPricing = pricing[planId] ?? {
+      plan_id: planId,
+      base_myr: basePriceMyr,
+      final_myr: basePriceMyr,
+      percent: 0,
+      discount_id: null,
+      discount_name: null,
+      is_global: null,
+      is_user_specific: null,
+      first_purchase_only: null,
+      expires_at: null,
+    };
+    const priceMyr = round2(planPricing.final_myr);
+    const discountPercent = planPricing.percent > 0 ? planPricing.percent : 0;
+    const discountFirstOnly = discountPercent > 0 && Boolean(planPricing.first_purchase_only);
+
+    // First-purchase discounts are limited to one in-flight discounted checkout so a user
+    // cannot open several pending card orders and receive the discount on all of them.
+    if (discountFirstOnly) {
+      const pendingCutoff = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+      const { data: pendingOrders } = await admin
+        .from("paygate_orders")
+        .select("id")
+        .eq("user_id", auth.userId)
+        .eq("status", "pending")
+        .gte("created_at", pendingCutoff)
+        .limit(1);
+      if (Array.isArray(pendingOrders) && pendingOrders.length > 0) {
+        return jsonResponse(
+          {
+            error: "checkout_in_progress",
+            message:
+              "You already have a pending card checkout. Complete it before starting another discounted checkout.",
+          },
+          409,
+          undefined,
+          req,
+        );
+      }
+    }
+
     const myrPerUsd = Number(settings?.myr_per_usd ?? 4.45) || 4.45;
-    const amountUsd = Math.round((priceMyr / myrPerUsd) * 100) / 100;
+    const amountUsd = round2(priceMyr / myrPerUsd);
     if (!(amountUsd >= MIN_CARD_CHECKOUT_USD)) {
       return jsonResponse(
         {
@@ -592,6 +713,10 @@ Deno.serve(async (req: Request) => {
         plan_id: planId,
         amount_myr: priceMyr,
         amount_usd: amountUsd,
+        base_myr: planPricing.base_myr,
+        discount_id: discountPercent > 0 ? planPricing.discount_id : null,
+        discount_percent: discountPercent,
+        discount_first_purchase_only: discountFirstOnly,
         callback_key: callbackKey,
         status: "pending",
       })
@@ -653,6 +778,9 @@ Deno.serve(async (req: Request) => {
         plan_id: planId,
         amount_usd: amountUsd,
         amount_myr: priceMyr,
+        base_myr: planPricing.base_myr,
+        discount_percent: discountPercent,
+        discount_name: discountPercent > 0 ? planPricing.discount_name : null,
         currency: "USD",
         checkout_url: checkoutUrl,
       },

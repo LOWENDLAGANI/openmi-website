@@ -275,6 +275,102 @@
       </details>
     </section>
 
+    <section class="panel" id="discounts-panel" aria-labelledby="discounts-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="discounts-heading">Pricing Discounts</h2>
+          <p class="panel-desc">
+            Give a percentage discount to everyone or to specific users. Pick the eligible pass plans,
+            choose first-purchase-only or always available, and optionally set an expiration. The best
+            single matching discount is shown on <code>/pay</code> and charged at checkout.
+          </p>
+        </div>
+        <div class="panel-head-actions">
+          <button type="button" class="btn btn-secondary" id="discounts-refresh-btn">Refresh Discounts</button>
+        </div>
+      </div>
+
+      <form id="discount-form" class="discount-form" autocomplete="off" novalidate>
+        <input type="hidden" id="discount-id" />
+        <div class="form-grid">
+          <div class="field">
+            <label for="discount-name">Discount Name (internal label)</label>
+            <input id="discount-name" type="text" class="input" maxlength="120" placeholder="e.g. Launch Week 20% / VIP Users" required />
+          </div>
+          <div class="field">
+            <label for="discount-percent">Percentage Off (%)</label>
+            <input id="discount-percent" type="number" class="input mono" min="1" max="99.99" step="0.01" placeholder="20" required />
+            <span class="field-help">Between 1% and 99.99%. Applied to the selected plan prices.</span>
+          </div>
+          <div class="field">
+            <label for="discount-scope">Who Gets It</label>
+            <select id="discount-scope" class="select">
+              <option value="global">Global — every eligible user</option>
+              <option value="users">Specific users only</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="discount-rule">Availability</label>
+            <select id="discount-rule" class="select">
+              <option value="always">Always available while active</option>
+              <option value="first">First purchase only</option>
+            </select>
+            <span class="field-help">“First purchase only” stops applying after the user has any completed paid order or paid status.</span>
+          </div>
+          <div class="field">
+            <label for="discount-expires">Expiration (optional)</label>
+            <input id="discount-expires" type="datetime-local" class="input mono" />
+            <span class="field-help">Leave blank for no expiry. Uses your local timezone; stored in UTC.</span>
+          </div>
+          <div class="field">
+            <label>Eligible Paid Plans</label>
+            <div class="discount-check-row">
+              <label class="discount-check"><input type="checkbox" name="discount-plan" value="pass-15" checked /> 15-Day Pass</label>
+              <label class="discount-check"><input type="checkbox" name="discount-plan" value="pass-30" checked /> Pro Pass (30d)</label>
+              <label class="discount-check"><input type="checkbox" name="discount-plan" value="ultra-30" checked /> Ultra Pass (30d)</label>
+            </div>
+          </div>
+        </div>
+
+        <div id="discount-users-box" class="discount-users-box hidden">
+          <label class="discount-users-label" for="discount-user-search">Specific Users</label>
+          <div class="discount-user-search-row">
+            <input id="discount-user-search" type="search" class="input" placeholder="Search users by email or ID…" />
+          </div>
+          <div id="discount-selected-users" class="discount-chips"></div>
+          <div id="discount-user-results" class="discount-user-results"></div>
+          <span class="field-help">Search and click a user to add them. Only selected accounts receive this discount.</span>
+        </div>
+
+        <div class="discount-form-actions">
+          <label class="discount-check"><input type="checkbox" id="discount-active" checked /> Active</label>
+          <div class="discount-form-buttons">
+            <button type="button" class="btn btn-secondary hidden" id="discount-cancel-edit-btn">Cancel Edit</button>
+            <button type="submit" class="btn btn-primary" id="discount-save-btn">Create Discount</button>
+          </div>
+        </div>
+      </form>
+
+      <div class="table-wrap" style="margin-top:16px;">
+        <table class="data-table" id="discounts-table">
+          <thead>
+            <tr>
+              <th>Discount</th>
+              <th>Percent</th>
+              <th>Audience</th>
+              <th>Plans</th>
+              <th>Expires</th>
+              <th>Status</th>
+              <th class="col-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="discounts-tbody">
+            <tr><td colspan="7" class="empty-cell">Loading discounts…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="panel" aria-labelledby="sponsors-heading">
       <div class="panel-head">
         <div>

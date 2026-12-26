@@ -15,6 +15,7 @@ const SUPABASE_URL = "https://umjlmqeghfrfpduhkits.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5VfWWlMRio4X-dCfq8IZnw_oYPbh6db";
 const PAYMENTS_ENDPOINT = `${SUPABASE_URL}/functions/v1/payments`;
 const PAYGATE_ENDPOINT = `${SUPABASE_URL}/functions/v1/paygate`;
+const DISCOUNTS_ENDPOINT = `${SUPABASE_URL}/functions/v1/discounts`;
 const DEFAULT_PAYMENT_LINK = "https://sociabuzz.com/minetallestmc/tribe";
 // Passes that the paygate Edge Function can quote (wallet top-ups are MYR-only).
 const CARD_PAY_PLANS = new Set(["pass-15", "pass-30", "ultra-30"]);
@@ -65,6 +66,8 @@ let loadedPlans = [...DEFAULT_PLANS];
 let lastPaymentLink = DEFAULT_PAYMENT_LINK;
 let lastPaused = false;
 let selectedPassId = "pass-30";
+let pricingDiscounts = {};
+let discountFetchSeq = 0;
 
 function showStatus(msg, kind = "") {
   const el = $("status-msg");
@@ -121,6 +124,85 @@ function formatBundleLabel(units) {
     return `${Math.round(n / 1_000)}K`;
   }
   return String(Math.round(n));
+}
+
+function roundMoney2(n) {
+  return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+}
+
+function discountForPlan(planId) {
+  const raw = pricingDiscounts?.[planId];
+  if (!raw || typeof raw !== "object") return null;
+  const percent = Number(raw.percent ?? 0);
+  if (!Number.isFinite(percent) || percent <= 0) return null;
+  return {
+    ...raw,
+    percent,
+    final_myr: Number.isFinite(Number(raw.final_myr)) ? Number(raw.final_myr) : undefined,
+    base_myr: Number.isFinite(Number(raw.base_myr)) ? Number(raw.base_myr) : undefined,
+  };
+}
+
+function effectivePlanPriceMyr(plan) {
+  const price = Number(plan?.price_myr ?? 0);
+  const disc = discountForPlan(plan?.id);
+  if (!disc) return price;
+  if (disc.final_myr !== undefined) return disc.final_myr;
+  return roundMoney2(price * (1 - disc.percent / 100));
+}
+
+function formatDiscountPercent(pct) {
+  const n = Number(pct);
+  if (!Number.isFinite(n)) return "0";
+  return n.toFixed(2).replace(/\.?0+$/, "");
+}
+
+function discountMetaText(disc) {
+  if (!disc) return "";
+  const parts = [];
+  if (disc.first_purchase_only) {
+    parts.push("First purchase only");
+  } else {
+    parts.push(disc.expires_at ? "Limited-time offer" : "Discount applied");
+  }
+  if (disc.expires_at) {
+    const end = fmtDate(disc.expires_at);
+    if (end) parts.push(`ends ${end}`);
+  }
+  return parts.join(" · ");
+}
+
+async function fetchPricingDiscounts() {
+  const seq = ++discountFetchSeq;
+  const token = currentSession?.access_token || "";
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
+  try {
+    const headers = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(DISCOUNTS_ENDPOINT, {
+      method: "GET",
+      headers,
+      cache: "no-store",
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+    if (seq !== discountFetchSeq) return;
+    if (!res.ok) {
+      pricingDiscounts = {};
+      return;
+    }
+    const data = await res.json().catch(() => null);
+    if (seq !== discountFetchSeq) return;
+    pricingDiscounts =
+      data?.plans && typeof data.plans === "object" && !Array.isArray(data.plans)
+        ? data.plans
+        : {};
+  } catch {
+    if (seq !== discountFetchSeq) return;
+    pricingDiscounts = {};
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 function renderPlans(plans, paymentLink, paused) {
@@ -180,7 +262,9 @@ function renderPlans(plans, paymentLink, paused) {
 
   const passCards = ordered
     .map((plan) => {
-      const price = formatFromMyr(plan.price_myr, currState.currency);
+      const disc = discountForPlan(plan.id);
+      const basePrice = formatFromMyr(plan.price_myr, currState.currency);
+      const finalPrice = formatFromMyr(effectivePlanPriceMyr(plan), currState.currency);
       const bundleM = formatBundleLabel(plan.bundle_units);
       const isPopular = plan.id === "pass-30";
       const isUltra = plan.id === "ultra-30";
@@ -202,17 +286,25 @@ function renderPlans(plans, paymentLink, paused) {
         ? `<button type="button" class="btn btn-secondary plan-cta" disabled>Paused</button>`
         : `<a href="${escapeHtml(safePaymentLink)}" target="_blank" rel="noopener noreferrer" class="${ctaClass}" data-select-plan="${escapeHtml(plan.id)}">Get ${escapeHtml(title)}</a>`;
       const modelLine = isUltra ? "All Paid &amp; Ultra models" : "All Paid models";
+      const discountRow = disc
+        ? `<div class="plan-discount-meta">
+             <s>${escapeHtml(basePrice.text)}</s>
+             <span class="plan-discount-pill">-${escapeHtml(formatDiscountPercent(disc.percent))}%</span>
+             <span>${escapeHtml(discountMetaText(disc))}</span>
+           </div>`
+        : "";
       return `
-        <article class="plan-card${isPopular ? " is-popular" : ""}">
+        <article class="plan-card${isPopular ? " is-popular" : ""}${disc ? " has-discount" : ""}">
           <div class="plan-head">
             <h2 class="plan-title">${escapeHtml(title)}</h2>
             ${kicker}
           </div>
           <div class="plan-price-block">
             <div class="plan-price-row">
-              <span class="plan-price">${escapeHtml(price.text)}</span>
+              <span class="plan-price">${escapeHtml(finalPrice.text)}</span>
               <span class="plan-period">/ ${escapeHtml(String(plan.days || 30))}d</span>
             </div>
+            ${discountRow}
           </div>
           ${cta}
           ${renderFeatureList([
@@ -313,10 +405,12 @@ function renderPlans(plans, paymentLink, paused) {
     planSelect.innerHTML =
       ordered
         .map((p) => {
-          const info = formatFromMyr(p.price_myr, currState.currency);
+          const disc = discountForPlan(p.id);
+          const info = formatFromMyr(effectivePlanPriceMyr(p), currState.currency);
           const priceLabel = info.text;
           const bundleM = formatBundleLabel(p.bundle_units);
-          return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${escapeHtml(priceLabel)} · ${bundleM} tokens)</option>`;
+          const discountLabel = disc ? ` · ${formatDiscountPercent(disc.percent)}% off` : "";
+          return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${escapeHtml(priceLabel)}${escapeHtml(discountLabel)} · ${bundleM} tokens)</option>`;
         })
         .join("") +
       `<option value="wallet-topup">Quota Top-Up (RM 1 = 250,000 never-expiring tokens)</option>`;
@@ -517,6 +611,19 @@ function syncCardOptionVisibility(planId) {
   syncPayModalBodyCopy(planId);
 }
 
+function planDiscountSummaryHtml(planId) {
+  if (!planId || planId === "wallet-topup") return "";
+  const plan = loadedPlans.find((p) => p.id === planId);
+  const disc = discountForPlan(planId);
+  if (!plan || !disc) return "";
+  const curr = getCurrencyState();
+  const base = formatFromMyr(plan.price_myr, curr.currency).text;
+  const final = formatFromMyr(effectivePlanPriceMyr(plan), curr.currency).text;
+  const pct = formatDiscountPercent(disc.percent);
+  const note = disc.first_purchase_only ? "First purchase only" : "Discount applied";
+  return `<div class="pay-modal-discount"><strong>${escapeHtml(final)}</strong> <s>${escapeHtml(base)}</s> <span>-${escapeHtml(pct)}% · ${escapeHtml(note)}</span></div>`;
+}
+
 function syncPayModalBodyCopy(planId) {
   const bodyEl = $("pay-modal-body");
   if (!bodyEl) return;
@@ -524,23 +631,23 @@ function syncPayModalBodyCopy(planId) {
   const card = isCardPrimary(planId);
   const receiptLink =
     '<a href="/receipt" style="color:var(--accent);text-decoration:underline;">Receipts</a>';
+  const summary = planDiscountSummaryHtml(planId);
+  let copy = "";
 
   if (!isMyr) {
-    bodyEl.innerHTML = card
+    copy = card
       ? "Pay by card in USD — your pass activates <strong>automatically</strong> once the payment settles. " +
         `Prefer another method? Upload your receipt on ${receiptLink} for manual verification.`
       : "Please enter the exact amount in your local currency. Once the transaction is complete, submit your receipt or proof of payment on this page for manual verification. This process typically takes between 10 minutes and 24 hours.";
-    return;
-  }
-
-  if (card) {
-    bodyEl.innerHTML =
+  } else if (card) {
+    copy =
       "Prefer SociaBuzz? Paste your unique payment code in the <strong>Sociabuzz Message</strong> box " +
       `so your MYR purchase activates <strong>automatically</strong>, or upload a receipt on ${receiptLink}.`;
   } else {
-    bodyEl.innerHTML =
+    copy =
       "Paste your unique payment code below into the <strong>Sociabuzz Message</strong> box so your MYR purchase activates <strong>automatically</strong> after payment. If you forget the code or it doesn't activate within a minute, you can still upload your receipt below for manual review.";
   }
+  bodyEl.innerHTML = summary + copy;
 }
 
 function stopCardPolling() {
@@ -932,6 +1039,7 @@ let lastRequests = [];
 async function loadPayments() {
   if (!currentSession?.access_token) return;
   showStatus("");
+  const discountsPromise = fetchPricingDiscounts();
   try {
     const resp = await fetch(PAYMENTS_ENDPOINT, {
       headers: { Authorization: `Bearer ${currentSession.access_token}` },
@@ -996,6 +1104,8 @@ async function loadPayments() {
     $("paused-banner")?.classList.toggle("hidden", !paused);
     $("receipt-form")?.classList.toggle("hidden", paused);
 
+    await discountsPromise;
+
     lastRequests = data.requests || [];
     renderPlans(data.plans || DEFAULT_PLANS, data.payment_link || DEFAULT_PAYMENT_LINK, paused);
     renderRequests(lastRequests);
@@ -1036,7 +1146,7 @@ function syncAmountWithPlan(force = false) {
 
   const plan = loadedPlans.find((p) => p.id === planId);
   if (!plan) return;
-  const conv = convertFromMyr(plan.price_myr, currState.currency);
+  const conv = convertFromMyr(effectivePlanPriceMyr(plan), currState.currency);
   const curr = conv.currency;
   const isZeroDec = isZeroDecimalCurrency(curr);
   // Match formatMoney() rounding for USD >= 1 so "$7" auto-fills "7.00" instead of "6.95"
@@ -1181,6 +1291,11 @@ function renderAuth(session) {
     $("account-bar")?.classList.add("hidden");
     $("signed-out-view")?.classList.remove("hidden");
     renderPlans(DEFAULT_PLANS, DEFAULT_PAYMENT_LINK, false);
+    fetchPricingDiscounts().then(() => {
+      if (currentSession) return;
+      renderPlans(loadedPlans, lastPaymentLink, lastPaused);
+      syncAmountWithPlan(true);
+    });
   }
 }
 
