@@ -143,6 +143,76 @@
       color: var(--accent);
       text-decoration-color: var(--accent);
     }
+    /* ── CLI under maintenance ── */
+    .dl-card.is-maintenance {
+      position: relative;
+      overflow: hidden;
+    }
+    .dl-card.is-maintenance::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 5px;
+      background: repeating-linear-gradient(
+        -45deg,
+        #f6c40a 0 12px,
+        #15130f 12px 24px
+      );
+    }
+    .dl-badge.is-maintenance {
+      background: #f6c40a;
+      color: #15130f;
+      border: 1px solid #15130f;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .maint-sign-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 6px 0 2px;
+    }
+    .maint-sign {
+      display: block;
+      width: 100%;
+      max-width: 440px;
+      height: auto;
+      transform: rotate(-1.4deg);
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.16));
+    }
+    .maint-note {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+    .dl-card.is-maintenance .dl-tab,
+    .dl-card.is-maintenance .dl-tab.is-active {
+      background: var(--surface-subtle);
+      color: var(--ink-muted);
+      border-color: var(--border);
+      cursor: not-allowed;
+      opacity: 0.6;
+      text-decoration: line-through;
+    }
+    .maint-locked {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 12px 14px;
+      border: 1px dashed var(--border-strong);
+      border-radius: 8px;
+      background: var(--surface-subtle);
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.4;
+      user-select: none;
+    }
+    .maint-locked svg {
+      flex-shrink: 0;
+      width: 15px;
+      height: 15px;
+    }
   </style>
 </head>
 <body>
@@ -185,55 +255,66 @@
             </div>
           </article>
 
-          <!-- 2. Terminal CLI -->
-          <article class="dl-card" id="cli">
+          <!-- 2. Terminal CLI (under maintenance) -->
+          <article class="dl-card is-maintenance" id="cli" aria-describedby="cli-maintenance-note">
             <div class="dl-card-head">
               <h2>Terminal CLI</h2>
-              <span class="dl-badge is-available"><span data-openmi-version>v0.3.29</span></span>
+              <span class="dl-badge is-maintenance">Under maintenance</span>
             </div>
             <p class="dl-desc">macOS, Linux, Windows, and Termux.</p>
 
-            <div class="dl-tabs" role="tablist" aria-label="Terminal CLI install methods">
-              <button type="button" class="dl-tab is-active" data-dl-tab="npm">npm</button>
-              <button type="button" class="dl-tab" data-dl-tab="curl">curl</button>
-              <button type="button" class="dl-tab" data-dl-tab="ps">PowerShell</button>
-              <button type="button" class="dl-tab" data-dl-tab="termux">Termux</button>
-              <button type="button" class="dl-tab" data-dl-tab="cargo">Cargo</button>
+            <div class="maint-sign-wrap">
+              <svg class="maint-sign" viewBox="0 0 900 210" role="img" aria-label="Under maintenance sign">
+                <defs>
+                  <filter id="maint-wear" x="-2%" y="-2%" width="104%" height="104%">
+                    <feTurbulence type="fractalNoise" baseFrequency="0.55 0.85" numOctaves="3" seed="17" result="grain" />
+                    <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 13 -8.9" result="specks" />
+                    <feComposite in="SourceGraphic" in2="specks" operator="out" result="worn" />
+                    <feTurbulence type="fractalNoise" baseFrequency="0.035 0.06" numOctaves="2" seed="5" result="blotch" />
+                    <feColorMatrix in="blotch" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 4.2 -2.75" result="scuffs" />
+                    <feComposite in="worn" in2="scuffs" operator="out" />
+                  </filter>
+                  <pattern id="maint-stripes" width="32" height="32" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                    <rect width="32" height="32" fill="#f6c40a" />
+                    <rect width="16" height="32" fill="#15130f" />
+                  </pattern>
+                  <clipPath id="maint-inner-clip">
+                    <rect x="26" y="28" width="848" height="156" rx="14" />
+                  </clipPath>
+                </defs>
+                <g filter="url(#maint-wear)">
+                  <rect x="5" y="6" width="890" height="197" rx="28" fill="#f6c40a" stroke="#15130f" stroke-width="7" />
+                  <rect x="23" y="25" width="854" height="162" rx="17" fill="#f6c40a" stroke="#15130f" stroke-width="5" />
+                  <g clip-path="url(#maint-inner-clip)">
+                    <rect x="26" y="28" width="848" height="42" fill="url(#maint-stripes)" />
+                    <rect x="26" y="142" width="848" height="42" fill="url(#maint-stripes)" />
+                    <rect x="26" y="70" width="848" height="72" fill="#f6c40a" />
+                  </g>
+                  <path d="M28 70 H872 M28 142 H872" stroke="#15130f" stroke-width="5" />
+                  <text x="450" y="128" text-anchor="middle" font-family="'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue', Arial, sans-serif" font-size="76" font-weight="900" letter-spacing="1" textLength="800" lengthAdjust="spacingAndGlyphs" fill="#15130f">UNDER MAINTENANCE</text>
+                </g>
+              </svg>
             </div>
 
-            <div class="dl-panel is-active" data-dl-panel="npm">
-              <div class="cmd-box">
-                <div class="cmd-text"><span>npm install -g @minetallestmc/openmi</span></div>
-                <button type="button" class="copy-btn" data-copy="npm install -g @minetallestmc/openmi"><span data-copy-label>Copy</span></button>
-              </div>
+            <p class="maint-note" id="cli-maintenance-note">CLI downloads are paused while we ship the next release. Install commands are disabled for now &mdash; please check back soon.</p>
+
+            <div class="dl-tabs" role="tablist" aria-label="Terminal CLI install methods (temporarily disabled)">
+              <button type="button" class="dl-tab" data-dl-tab="npm" disabled aria-disabled="true">npm</button>
+              <button type="button" class="dl-tab" data-dl-tab="curl" disabled aria-disabled="true">curl</button>
+              <button type="button" class="dl-tab" data-dl-tab="ps" disabled aria-disabled="true">PowerShell</button>
+              <button type="button" class="dl-tab" data-dl-tab="termux" disabled aria-disabled="true">Termux</button>
+              <button type="button" class="dl-tab" data-dl-tab="cargo" disabled aria-disabled="true">Cargo</button>
             </div>
-            <div class="dl-panel" data-dl-panel="curl">
-              <div class="cmd-box">
-                <div class="cmd-text"><span>curl -fsSL https://raw.githubusercontent.com/LOWENDLAGANI/Openmi-cli/main/install.sh | sh</span></div>
-                <button type="button" class="copy-btn" data-copy="curl -fsSL https://raw.githubusercontent.com/LOWENDLAGANI/Openmi-cli/main/install.sh | sh"><span data-copy-label>Copy</span></button>
-              </div>
-            </div>
-            <div class="dl-panel" data-dl-panel="ps">
-              <div class="cmd-box">
-                <div class="cmd-text"><span>irm https://raw.githubusercontent.com/LOWENDLAGANI/Openmi-cli/main/install.ps1 | iex</span></div>
-                <button type="button" class="copy-btn" data-copy="irm https://raw.githubusercontent.com/LOWENDLAGANI/Openmi-cli/main/install.ps1 | iex"><span data-copy-label>Copy</span></button>
-              </div>
-            </div>
-            <div class="dl-panel" data-dl-panel="termux">
-              <div class="cmd-box">
-                <div class="cmd-text"><span>curl -fsSL https://raw.githubusercontent.com/LOWENDLAGANI/Openmi-cli/main/install.sh | sh</span></div>
-                <button type="button" class="copy-btn" data-copy="curl -fsSL https://raw.githubusercontent.com/LOWENDLAGANI/Openmi-cli/main/install.sh | sh"><span data-copy-label>Copy</span></button>
-              </div>
-            </div>
-            <div class="dl-panel" data-dl-panel="cargo">
-              <div class="cmd-box">
-                <div class="cmd-text"><span>cargo install --git https://github.com/LOWENDLAGANI/Openmi-cli.git openmi-cli</span></div>
-                <button type="button" class="copy-btn" data-copy="cargo install --git https://github.com/LOWENDLAGANI/Openmi-cli.git openmi-cli"><span data-copy-label>Copy</span></button>
-              </div>
+
+            <div class="maint-locked" aria-disabled="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="4" y="11" width="16" height="10" rx="2" />
+                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+              </svg>
+              <span>Installer temporarily unavailable</span>
             </div>
 
             <div class="dl-links">
-              <a href="https://github.com/LOWENDLAGANI/Openmi-cli/releases" target="_blank" rel="noopener noreferrer">Releases</a>
               <a href="https://github.com/LOWENDLAGANI/Openmi-cli" target="_blank" rel="noopener noreferrer">GitHub</a>
               <a href="/docs">Docs</a>
             </div>
