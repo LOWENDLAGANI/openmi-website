@@ -21,80 +21,204 @@ async function signReceiptUrl(supabaseUrl, receiptPath, expiresIn = 600) {
   }
 }
 
+const POSTGREST_PAGE_SIZE = 1000;
+const MAX_FALLBACK_PAGES = 100;
+
+async function fetchPaginatedRows(basePath, pageSize = POSTGREST_PAGE_SIZE, maxPages = MAX_FALLBACK_PAGES) {
+  const rows = [];
+  const sep = basePath.includes("?") ? "&" : "?";
+  for (let page = 0; page < maxPages; page += 1) {
+    const offset = page * pageSize;
+    const batch = await supabaseFetch(`${basePath}${sep}limit=${pageSize}&offset=${offset}`);
+    if (!Array.isArray(batch) || batch.length === 0) break;
+    rows.push(...batch);
+    if (batch.length < pageSize) break;
+  }
+  return rows;
+}
+
+function isMissingRpcError(err) {
+  if (!err) return false;
+  if (err.status === 404) return true;
+  const msg = String(err.message || "");
+  return /PGRST202|Could not find the function|admin_financial_kpis/i.test(msg);
+}
+
+function buildFinancialKpis({
+  windowDays,
+  grossRevenueMyr,
+  approvedPaymentsCount,
+  totalUnits,
+  tokenChargeCount,
+  cogsUsdPerM,
+  myrPerUsd,
+  source,
+}) {
+  const safeRev = Math.max(0, Number(grossRevenueMyr) || 0);
+  const safeUnits = Math.max(0, Number(totalUnits) || 0);
+  const safeCogsRate = Number.isFinite(Number(cogsUsdPerM)) && Number(cogsUsdPerM) >= 0
+    ? Number(cogsUsdPerM)
+    : 0.5;
+  const safeMyrPerUsd = Number.isFinite(Number(myrPerUsd)) && Number(myrPerUsd) > 0
+    ? Number(myrPerUsd)
+    : 4.45;
+
+  const estCogsUsd = (safeUnits / 1_000_000) * safeCogsRate;
+  const estCogsMyr = estCogsUsd * safeMyrPerUsd;
+  const estGrossMarginPct =
+    safeRev > 0
+      ? ((safeRev - estCogsMyr) / safeRev) * 100
+      : safeUnits > 0
+        ? -100
+        : 100;
+
+  return {
+    window_days: windowDays,
+    gross_revenue_myr: Math.round(safeRev * 100) / 100,
+    approved_payments_count: Math.max(0, Math.floor(Number(approvedPaymentsCount) || 0)),
+    total_units_30d: Math.round(safeUnits),
+    token_charge_count: Math.max(0, Math.floor(Number(tokenChargeCount) || 0)),
+    est_cogs_usd: Math.round(estCogsUsd * 100) / 100,
+    est_cogs_myr: Math.round(estCogsMyr * 100) / 100,
+    est_gross_margin_pct: Math.round(estGrossMarginPct * 10) / 10,
+    cogs_usd_per_million_units: safeCogsRate,
+    myr_per_usd: safeMyrPerUsd,
+    source,
+  };
+}
+
+export async function fetchFinancialKpis(windowDays = 30) {
+  try {
+    const rpcResult = await supabaseFetch("/rest/v1/rpc/admin_financial_kpis", {
+      method: "POST",
+      body: JSON.stringify({ p_days: windowDays }),
+    });
+    const row = Array.isArray(rpcResult) ? rpcResult[0] : rpcResult;
+    if (row && typeof row === "object") {
+      return buildFinancialKpis({
+        windowDays: Number(row.window_days ?? windowDays),
+        grossRevenueMyr: row.gross_revenue_myr,
+        approvedPaymentsCount: row.approved_payments_count,
+        totalUnits: row.total_units ?? row.total_units_30d,
+        tokenChargeCount: row.token_charge_count,
+        cogsUsdPerM: row.cogs_usd_per_million_units,
+        myrPerUsd: row.myr_per_usd,
+        source: "rpc",
+      });
+    }
+  } catch (err) {
+    if (!isMissingRpcError(err)) {
+      console.error("[admin:payments] admin_financial_kpis RPC failed, using paginated fallback:", err.message);
+    }
+  }
+
+  const sinceIso = new Date(Date.now() - windowDays * 86400_000).toISOString();
+  const encodedSince = encodeURIComponent(sinceIso);
+  const revOrFilter = encodeURIComponent(`(decided_at.gte.${sinceIso},and(decided_at.is.null,created_at.gte.${sinceIso}))`);
+
+  const [revRows, usageRows, settingsRows] = await Promise.all([
+    fetchPaginatedRows(
+      `/rest/v1/payment_requests?select=id,amount_myr,status,created_at,decided_at&status=in.(approved,converted)&or=${revOrFilter}&order=created_at.desc,id.desc`,
+    ),
+    fetchPaginatedRows(
+      `/rest/v1/credit_ledger?select=id,unit_delta,wallet_delta,created_at&kind=eq.token_charge&created_at=gte.${encodedSince}&order=created_at.desc,id.desc`,
+    ),
+    supabaseFetch(
+      "/rest/v1/app_settings?id=eq.1&select=cogs_usd_per_million_units,myr_per_usd",
+    ).catch(() => []),
+  ]);
+
+  const cfgRow = Array.isArray(settingsRows) && settingsRows[0] ? settingsRows[0] : {};
+  const grossRevenueMyr = revRows.reduce(
+    (sum, r) => sum + Math.max(0, Number(r.amount_myr) || 0),
+    0,
+  );
+  const totalUnits = usageRows.reduce((sum, r) => {
+    const u = Number(r.unit_delta);
+    const fallback = Number(r.wallet_delta);
+    const val = Number.isFinite(u) && u !== 0 ? Math.abs(u) : Math.abs(fallback || 0);
+    return sum + val;
+  }, 0);
+
+  return buildFinancialKpis({
+    windowDays,
+    grossRevenueMyr,
+    approvedPaymentsCount: revRows.length,
+    totalUnits,
+    tokenChargeCount: usageRows.length,
+    cogsUsdPerM: cfgRow.cogs_usd_per_million_units ?? 0.5,
+    myrPerUsd: cfgRow.myr_per_usd ?? 4.45,
+    source: "paginated_fallback",
+  });
+}
+
+async function fetchUsersAndCreditsForIds(userIds) {
+  const uniqueIds = Array.from(new Set(userIds.filter(Boolean)));
+  const emailMap = new Map();
+  const creditMap = new Map();
+  if (uniqueIds.length === 0) return { emailMap, creditMap };
+
+  const creditChunks = [];
+  for (let i = 0; i < uniqueIds.length; i += 100) {
+    const chunk = uniqueIds.slice(i, i + 100);
+    const inList = chunk.map((id) => encodeURIComponent(id)).join(",");
+    creditChunks.push(
+      supabaseFetch(
+        `/rest/v1/user_credits?select=user_id,plan,balance,wallet_credit,paid_until,pass_quota_remaining,quota_wallet,debt_units&user_id=in.(${inList})`,
+      ).catch(() => []),
+    );
+  }
+
+  const emailFetch = async () => {
+    const concurrency = 10;
+    for (let i = 0; i < uniqueIds.length; i += concurrency) {
+      const batch = uniqueIds.slice(i, i + concurrency);
+      const results = await Promise.all(
+        batch.map((uid) =>
+          supabaseFetch(`/auth/v1/admin/users/${encodeURIComponent(uid)}`)
+            .then((u) => [uid, u?.email || "(no email)"])
+            .catch(() => [uid, null]),
+        ),
+      );
+      for (const [uid, email] of results) {
+        if (email) emailMap.set(uid, email);
+      }
+    }
+  };
+
+  const [creditBatches] = await Promise.all([Promise.all(creditChunks), emailFetch()]);
+  for (const batch of creditBatches) {
+    for (const c of Array.isArray(batch) ? batch : []) {
+      creditMap.set(c.user_id, c);
+    }
+  }
+
+  return { emailMap, creditMap };
+}
+
 export default async function handler(req, res) {
   try {
     if (!(await requireAdminAuth(req, res))) return;
     const { url: supabaseUrl } = getSupabaseConfig();
 
     if (req.method === "GET") {
-      const fetchAllAuthUsers = async () => {
-        const all = [];
-        const perPage = 200;
-        for (let page = 1; page <= 50; page++) {
-          const data = await supabaseFetch(`/auth/v1/admin/users?page=${page}&per_page=${perPage}`).catch(() => ({ users: [] }));
-          const batch = Array.isArray(data?.users) ? data.users : [];
-          all.push(...batch);
-          if (batch.length < perPage) break;
-        }
-        return all;
-      };
-      const since30dIso = new Date(Date.now() - 30 * 86400_000).toISOString();
-      const [pendingReqs, decidedReqs, allUsers, creditRows, revRows, usageRows, settingsRows] = await Promise.all([
+      const [pendingReqs, decidedReqs, financialKpis] = await Promise.all([
         supabaseFetch(
           "/rest/v1/payment_requests?select=*&status=eq.pending&order=created_at.asc&limit=200",
         ),
         supabaseFetch(
           "/rest/v1/payment_requests?select=*&status=neq.pending&order=created_at.desc&limit=60",
         ),
-        fetchAllAuthUsers(),
-        supabaseFetch(
-          "/rest/v1/user_credits?select=user_id,plan,balance,wallet_credit,paid_until,pass_quota_remaining,quota_wallet,debt_units",
-        ).catch(() => []),
-        supabaseFetch(
-          `/rest/v1/payment_requests?select=amount_myr,status,created_at&status=in.(approved,converted)&created_at=gte.${encodeURIComponent(since30dIso)}&limit=5000`,
-        ).catch(() => []),
-        supabaseFetch(
-          `/rest/v1/credit_ledger?select=unit_delta,wallet_delta,created_at&kind=eq.token_charge&created_at=gte.${encodeURIComponent(since30dIso)}&limit=10000`,
-        ).catch(() => []),
-        supabaseFetch(
-          "/rest/v1/app_settings?id=eq.1&select=cogs_usd_per_million_units,myr_per_usd",
-        ).catch(() => []),
+        fetchFinancialKpis(30),
       ]);
-
-      const cfgRow = Array.isArray(settingsRows) && settingsRows[0] ? settingsRows[0] : {};
-      const cogsUsdPerM = Number(cfgRow.cogs_usd_per_million_units ?? 0.5);
-      const myrPerUsd = Number(cfgRow.myr_per_usd ?? 4.45);
-      const grossRevenueMyr30d = (Array.isArray(revRows) ? revRows : []).reduce(
-        (sum, r) => sum + Math.max(0, Number(r.amount_myr) || 0),
-        0,
-      );
-      const totalUnits30d = (Array.isArray(usageRows) ? usageRows : []).reduce((sum, r) => {
-        const u = Number(r.unit_delta);
-        const fallback = Number(r.wallet_delta);
-        const val = Number.isFinite(u) && u !== 0 ? Math.abs(u) : Math.abs(fallback || 0);
-        return sum + val;
-      }, 0);
-      const estCogsUsd30d = (totalUnits30d / 1_000_000) * cogsUsdPerM;
-      const estCogsMyr30d = estCogsUsd30d * myrPerUsd;
-      const estGrossMarginPct =
-        grossRevenueMyr30d > 0
-          ? ((grossRevenueMyr30d - estCogsMyr30d) / grossRevenueMyr30d) * 100
-          : totalUnits30d > 0
-            ? -100
-            : 100;
-
-      const emailMap = new Map();
-      for (const u of allUsers) {
-        emailMap.set(u.id, u.email || "(no email)");
-      }
-      const creditMap = new Map();
-      for (const c of Array.isArray(creditRows) ? creditRows : []) {
-        creditMap.set(c.user_id, c);
-      }
 
       const pending = Array.isArray(pendingReqs) ? pendingReqs : [];
       const decided = Array.isArray(decidedReqs) ? decidedReqs : [];
       const ordered = [...pending, ...decided];
+
+      const { emailMap, creditMap } = await fetchUsersAndCreditsForIds(
+        ordered.map((r) => r.user_id),
+      );
 
       const enriched = await Promise.all(
         ordered.map(async (r, idx) => {
@@ -117,16 +241,7 @@ export default async function handler(req, res) {
       return sendJson(res, 200, {
         pending_count: pending.length,
         requests: enriched,
-        financial_kpis: {
-          window_days: 30,
-          gross_revenue_myr: Math.round(grossRevenueMyr30d * 100) / 100,
-          total_units_30d: totalUnits30d,
-          est_cogs_usd: Math.round(estCogsUsd30d * 100) / 100,
-          est_cogs_myr: Math.round(estCogsMyr30d * 100) / 100,
-          est_gross_margin_pct: Math.round(estGrossMarginPct * 10) / 10,
-          cogs_usd_per_million_units: cogsUsdPerM,
-          myr_per_usd: myrPerUsd,
-        },
+        financial_kpis: financialKpis,
       });
     }
 

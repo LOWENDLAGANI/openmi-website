@@ -2138,7 +2138,7 @@ async function loadAll() {
       api("/api/settings"),
       api("/api/users"),
       api("/api/devices").catch(() => ({ devices: [] })),
-      api("/api/payments").catch(() => ({ requests: [], pending_count: 0 })),
+      api("/api/payments").catch((err) => ({ requests: [], pending_count: 0, _error: err.message })),
       api("/api/settings?resource=discounts").catch((err) => ({ discounts: [], _error: err.message })),
       api("/api/codes").catch(() => ({ codes: [] })),
       api("/api/waitlist").catch(() => ({ entries: [] })),
@@ -2158,26 +2158,7 @@ async function loadAll() {
     state.discounts = discountsRes.discounts || [];
     state.discountsError = discountsRes._error || "";
     renderDiscounts();
-    const kpi = paymentsRes.financial_kpis;
-    if (kpi) {
-      const revEl = $("metric-rev-30d");
-      const cogsEl = $("metric-cogs-30d");
-      const marginEl = $("metric-margin-30d");
-      const unitsEl = $("metric-units-30d");
-      if (revEl) revEl.textContent = `RM ${Number(kpi.gross_revenue_myr || 0).toFixed(2)}`;
-      if (cogsEl) {
-        cogsEl.textContent = `RM ${Number(kpi.est_cogs_myr || 0).toFixed(2)} ($${Number(kpi.est_cogs_usd || 0).toFixed(2)})`;
-      }
-      if (marginEl) {
-        const m = Number(kpi.est_gross_margin_pct ?? 0);
-        marginEl.textContent = `${m.toFixed(1)}%`;
-        marginEl.style.color = m >= 50 ? "var(--ok, #22c55e)" : m >= 0 ? "var(--warn, #f59e0b)" : "var(--danger, #ef4444)";
-      }
-      if (unitsEl) {
-        const u = Number(kpi.total_units_30d || 0);
-        unitsEl.textContent = u >= 1_000_000 ? `${(u / 1_000_000).toFixed(2)}M` : u.toLocaleString("en-US");
-      }
-    }
+    renderFinancialKpis(paymentsRes.financial_kpis, paymentsRes._error);
     renderCodes(codesRes.codes || []);
     renderWaitlist(waitlistRes.entries || []);
     renderSponsors(sponsorsRes.sponsors || []);
@@ -2187,6 +2168,60 @@ async function loadAll() {
     setGlobalError(
       `Failed to load Supabase data: ${err.message}. Make sure the latest Supabase migrations are applied and SUPABASE_SERVICE_ROLE_KEY is set in Vercel.`,
     );
+  }
+}
+
+function renderFinancialKpis(kpi, errorMsg) {
+  const revEl = $("metric-rev-30d");
+  const cogsEl = $("metric-cogs-30d");
+  const marginEl = $("metric-margin-30d");
+  const unitsEl = $("metric-units-30d");
+  const els = [revEl, cogsEl, marginEl, unitsEl].filter(Boolean);
+
+  if (!kpi) {
+    for (const el of els) {
+      el.textContent = errorMsg ? "Error" : "—";
+      el.style.color = errorMsg ? "var(--danger, #ef4444)" : "";
+      el.title = errorMsg ? `Failed to load financial KPIs: ${errorMsg}` : "";
+    }
+    return;
+  }
+
+  const revMyr = Number(kpi.gross_revenue_myr || 0);
+  const cogsMyr = Number(kpi.est_cogs_myr || 0);
+  const cogsUsd = Number(kpi.est_cogs_usd || 0);
+  const marginPct = Number(kpi.est_gross_margin_pct ?? 0);
+  const units = Number(kpi.total_units_30d || 0);
+  const cogsRate = Number(kpi.cogs_usd_per_million_units ?? 0.5);
+  const myrPerUsd = Number(kpi.myr_per_usd ?? 4.45);
+  const paymentCount = Number(kpi.approved_payments_count || 0);
+  const chargeCount = Number(kpi.token_charge_count || 0);
+
+  if (revEl) {
+    revEl.textContent = `RM ${revMyr.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    revEl.style.color = "";
+    revEl.title = `${paymentCount.toLocaleString("en-US")} approved/converted payment(s) in the last ${kpi.window_days || 30} days`;
+  }
+  if (cogsEl) {
+    cogsEl.textContent = `RM ${cogsMyr.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ($${cogsUsd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`;
+    cogsEl.style.color = "";
+    cogsEl.title = `${units.toLocaleString("en-US")} units × $${cogsRate}/1M units × RM ${myrPerUsd}/USD`;
+  }
+  if (marginEl) {
+    marginEl.textContent = `${marginPct.toFixed(1)}%`;
+    marginEl.style.color =
+      marginPct >= 50 ? "var(--ok, #22c55e)" : marginPct >= 0 ? "var(--warn, #f59e0b)" : "var(--danger, #ef4444)";
+    marginEl.title = `Gross margin = (RM ${revMyr.toFixed(2)} - RM ${cogsMyr.toFixed(2)}) / RM ${revMyr.toFixed(2)}`;
+  }
+  if (unitsEl) {
+    unitsEl.textContent =
+      units >= 1_000_000_000
+        ? `${(units / 1_000_000_000).toFixed(2)}B`
+        : units >= 1_000_000
+          ? `${(units / 1_000_000).toFixed(2)}M`
+          : units.toLocaleString("en-US");
+    unitsEl.style.color = "";
+    unitsEl.title = `${units.toLocaleString("en-US")} quota units across ${chargeCount.toLocaleString("en-US")} token charge(s)`;
   }
 }
 

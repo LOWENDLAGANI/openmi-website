@@ -6,6 +6,9 @@
     },
     "api/broadcast.js": {
       "maxDuration": 60
+    },
+    "api/payments.js": {
+      "maxDuration": 60
     }
   },
   "rewrites": [
