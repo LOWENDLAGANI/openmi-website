@@ -192,6 +192,13 @@ function renderSettings(s) {
   $("referral-invitee-coins").value = s.referral_invitee_coins ?? 3;
   $("pass-15-coin-cost").value = s.pass_15_coin_cost ?? 15;
   $("pass-30-coin-cost").value = s.pass_30_coin_cost ?? 29;
+  $("min-android-version").value = s.min_app_version || "";
+  $("android-force-update").checked = Boolean(s.force_update);
+  $("min-cli-version").value = s.min_cli_version || "";
+  $("cli-force-update").checked = Boolean(s.cli_force_update);
+  $("min-desktop-version").value = s.min_desktop_version || "";
+  $("desktop-force-update").checked = Boolean(s.desktop_force_update);
+  $("version-block-message").value = s.version_block_message || "";
   $("llm-api-key").value = "";
   $("current-key-hint").textContent = s.has_api_key
     ? `Stored: ${s.llm_api_key_masked}`
@@ -1842,6 +1849,13 @@ $("save-provider-btn").addEventListener("click", async () => {
       referral_invitee_coins: Number($("referral-invitee-coins").value) || 0,
       pass_15_coin_cost: Math.max(1, Math.floor(Number($("pass-15-coin-cost").value) || 15)),
       pass_30_coin_cost: Math.max(1, Math.floor(Number($("pass-30-coin-cost").value) || 29)),
+      min_app_version: $("min-android-version").value.trim(),
+      force_update: $("android-force-update").checked,
+      min_cli_version: $("min-cli-version").value.trim(),
+      cli_force_update: $("cli-force-update").checked,
+      min_desktop_version: $("min-desktop-version").value.trim(),
+      desktop_force_update: $("desktop-force-update").checked,
+      version_block_message: $("version-block-message").value.trim(),
     };
     const typedKey = $("llm-api-key").value.trim();
     if (typedKey) payload.llm_api_key = typedKey;

@@ -972,6 +972,39 @@
           <input id="pass-30-coin-cost" type="number" min="1" step="1" class="input mono" value="29" />
           <span class="hint">Rewards required to convert into a 30-day paid pass.</span>
         </div>
+
+        <div class="field">
+          <label for="min-android-version">Min Android Version (Semver)</label>
+          <input id="min-android-version" type="text" class="input mono" placeholder="e.g. 2.0.4" autocomplete="off" />
+          <label style="display:inline-flex;align-items:center;gap:8px;margin-top:8px;font-weight:500;">
+            <input id="android-force-update" type="checkbox" />
+            Enforce minimum Android version (blocks older &amp; legacy builds)
+          </label>
+        </div>
+
+        <div class="field">
+          <label for="min-cli-version">Min CLI Version (Semver)</label>
+          <input id="min-cli-version" type="text" class="input mono" placeholder="e.g. 2.7.2" autocomplete="off" />
+          <label style="display:inline-flex;align-items:center;gap:8px;margin-top:8px;font-weight:500;">
+            <input id="cli-force-update" type="checkbox" />
+            Enforce minimum CLI version (blocks older &amp; legacy builds)
+          </label>
+        </div>
+
+        <div class="field">
+          <label for="min-desktop-version">Min Desktop Version (Semver)</label>
+          <input id="min-desktop-version" type="text" class="input mono" placeholder="e.g. 1.0.0" autocomplete="off" />
+          <label style="display:inline-flex;align-items:center;gap:8px;margin-top:8px;font-weight:500;">
+            <input id="desktop-force-update" type="checkbox" />
+            Enforce minimum Desktop version
+          </label>
+        </div>
+
+        <div class="field">
+          <label for="version-block-message">Custom Version Block Message (optional)</label>
+          <input id="version-block-message" type="text" maxlength="300" class="input" placeholder="Leave blank for default upgrade notice" autocomplete="off" />
+          <span class="hint">Shown when an outdated client is blocked with HTTP 426.</span>
+        </div>
       </div>
 
       <div id="test-result" class="inline-status hidden"></div>

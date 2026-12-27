@@ -13,6 +13,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { jsonResponse, optionsResponse } from "../_shared/cors.ts";
 import { verifyAuthenticatedUser } from "../_shared/auth.ts";
 import { checkRateLimit } from "../_shared/rate_limit.ts";
+import { enforceClientVersion } from "../_shared/version_gate.ts";
 
 async function sha256Hex(input: string): Promise<string> {
   const bytes = new TextEncoder().encode(input);
@@ -50,6 +51,11 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+
+  const versionCheck = await enforceClientVersion(admin, req);
+  if (!versionCheck.allowed) {
+    return versionCheck.response;
+  }
 
   const auth = await verifyAuthenticatedUser(admin, req);
   if (!auth.ok) {

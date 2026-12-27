@@ -246,6 +246,13 @@ function formatSettings(row, supabaseUrl) {
     sponsor_7d_price_myr: Number(row?.sponsor_7d_price_myr ?? 25),
     sponsor_14d_price_myr: Number(row?.sponsor_14d_price_myr ?? 45),
     sponsor_30d_price_myr: Number(row?.sponsor_30d_price_myr ?? 80),
+    min_app_version: String(row?.min_app_version || "").trim(),
+    force_update: Boolean(row?.force_update),
+    min_cli_version: String(row?.min_cli_version || "").trim(),
+    cli_force_update: Boolean(row?.cli_force_update),
+    min_desktop_version: String(row?.min_desktop_version || "").trim(),
+    desktop_force_update: Boolean(row?.desktop_force_update),
+    version_block_message: String(row?.version_block_message || "").trim(),
     ...(() => {
       const total =
         typeof row?.free_pool_total_tokens === "number" && Number.isFinite(row.free_pool_total_tokens)
@@ -605,6 +612,31 @@ export default async function handler(req, res) {
         }
         patch.queue_provider_overrides = cleanedOverrides;
       }
+      const semverPattern = /^v?\d+(\.\d+){1,3}(-[0-9A-Za-z.-]+)?$/;
+      for (const verKey of ["min_app_version", "min_cli_version", "min_desktop_version"]) {
+        if (body[verKey] !== undefined) {
+          const cleaned = String(body[verKey] || "").trim().replace(/^v/i, "").slice(0, 40);
+          if (cleaned && !semverPattern.test(cleaned)) {
+            return sendJson(res, 400, {
+              error: `${verKey} must be a valid semver version like 2.0.4 (or empty to clear).`,
+            });
+          }
+          patch[verKey] = cleaned;
+        }
+      }
+      if (typeof body.force_update === "boolean") {
+        patch.force_update = body.force_update;
+      }
+      if (typeof body.cli_force_update === "boolean") {
+        patch.cli_force_update = body.cli_force_update;
+      }
+      if (typeof body.desktop_force_update === "boolean") {
+        patch.desktop_force_update = body.desktop_force_update;
+      }
+      if (body.version_block_message !== undefined) {
+        patch.version_block_message = String(body.version_block_message || "").trim().slice(0, 300);
+      }
+
       if (Array.isArray(body.models)) {
         const current = await fetchRow();
         const cleaned = normalizeModels(body.models, current?.models, { validateUrls: true });

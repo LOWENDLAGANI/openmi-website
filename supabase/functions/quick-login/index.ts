@@ -14,6 +14,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isOriginAllowed, jsonResponse, optionsResponse } from "../_shared/cors.ts";
 import { EMAIL_VERIFY_CUTOFF_MS, verifyAuthenticatedUser } from "../_shared/auth.ts";
 import { checkRateLimit, getClientIp } from "../_shared/rate_limit.ts";
+import { enforceClientVersion } from "../_shared/version_gate.ts";
 
 // 32-character unambiguous alphabet (omits 0, O, 1, I) -> 32^8 = ~1.1 trillion combinations
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -73,6 +74,11 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+
+  const versionCheck = await enforceClientVersion(admin, req);
+  if (!versionCheck.allowed) {
+    return versionCheck.response;
+  }
 
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, "");
