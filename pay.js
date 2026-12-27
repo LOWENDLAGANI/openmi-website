@@ -329,12 +329,12 @@ function renderPlans(plans, paymentLink, paused) {
       <div class="plan-price-block">
         <div class="plan-price-row">
           <span class="plan-price">${escapeHtml(topupUnitPrice)}</span>
-          <span class="plan-period">/ 250K</span>
+          <span class="plan-period">/ 1M</span>
         </div>
       </div>
       ${topupCta}
       ${renderFeatureList([
-        "250K tokens / RM 1",
+        "1M tokens / RM 1",
         "Never expires",
         "Stacks with passes",
       ])}
@@ -413,7 +413,7 @@ function renderPlans(plans, paymentLink, paused) {
           return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${escapeHtml(priceLabel)}${escapeHtml(discountLabel)} · ${bundleM} tokens)</option>`;
         })
         .join("") +
-      `<option value="wallet-topup">Quota Top-Up (RM 1 = 250,000 never-expiring tokens)</option>`;
+      `<option value="wallet-topup">Quota Top-Up (RM 1 = 1,000,000 never-expiring tokens)</option>`;
     if (prevVal && (prevVal === "wallet-topup" || ordered.some((p) => p.id === prevVal))) {
       planSelect.value = prevVal;
     } else if (urlPlan && (urlPlan === "wallet-topup" || ordered.some((p) => p.id === urlPlan))) {

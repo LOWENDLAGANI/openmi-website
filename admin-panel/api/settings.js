@@ -198,7 +198,7 @@ function formatSettings(row, supabaseUrl) {
     pass_15_quota: typeof row?.pass_15_quota === "number" ? row.pass_15_quota : 25000000,
     pass_30_quota: typeof row?.pass_30_quota === "number" ? row.pass_30_quota : 50000000,
     ultra_30_quota: typeof row?.ultra_30_quota === "number" ? row.ultra_30_quota : 200000000,
-    coin_quota_units: typeof row?.coin_quota_units === "number" ? row.coin_quota_units : 250000,
+    coin_quota_units: typeof row?.coin_quota_units === "number" ? row.coin_quota_units : 1000000,
     default_token_multiplier:
       typeof row?.default_token_multiplier === "number" ? row.default_token_multiplier : 1.0,
     cogs_usd_per_million_units:

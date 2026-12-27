@@ -336,7 +336,7 @@ function renderSettings(s) {
   $("pass-15-quota").value = s.pass_15_quota ?? 25000000;
   $("pass-30-quota").value = s.pass_30_quota ?? 50000000;
   $("ultra-30-quota").value = s.ultra_30_quota ?? 200000000;
-  $("coin-quota-units").value = s.coin_quota_units ?? 250000;
+  $("coin-quota-units").value = s.coin_quota_units ?? 1000000;
   $("default-token-multiplier").value = s.default_token_multiplier ?? 1.0;
   $("free-rpm").value = s.free_rpm ?? 30;
   $("paid-rpm").value = s.paid_rpm ?? 60;
@@ -2451,7 +2451,7 @@ $("save-provider-btn").addEventListener("click", async () => {
       pass_15_quota: Math.max(0, Math.floor(Number($("pass-15-quota").value) || 0)),
       pass_30_quota: Math.max(0, Math.floor(Number($("pass-30-quota").value) || 0)),
       ultra_30_quota: Math.max(0, Math.floor(Number($("ultra-30-quota").value) || 0)),
-      coin_quota_units: Math.max(1, Math.floor(Number($("coin-quota-units").value) || 250000)),
+      coin_quota_units: Math.max(1, Math.floor(Number($("coin-quota-units").value) || 1000000)),
       default_token_multiplier: Math.max(0, Number($("default-token-multiplier").value) || 1),
       free_rpm: Number($("free-rpm").value),
       paid_rpm: Number($("paid-rpm").value),
