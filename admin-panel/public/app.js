@@ -5,10 +5,186 @@ let state = {
   models: [],
   users: [],
   payments: [],
+  paymentsPendingCount: 0,
   discounts: [],
   discountsError: "",
   errorReports: [],
+  devices: [],
+  waitlist: [],
+  sponsors: [],
+  ui: {
+    activeView: "overview",
+    activeDrawerUserId: null,
+    usersPage: 1,
+    usersPageSize: 25,
+    paymentsPage: 1,
+    paymentsPageSize: 20,
+    waitlistPage: 1,
+    waitlistPageSize: 25,
+    errorReportsPage: 1,
+    errorReportsPageSize: 20,
+    devicesPage: 1,
+    devicesPageSize: 20,
+  },
 };
+
+const VIEW_META = {
+  overview: {
+    title: "Overview & Analytics",
+    sub: "Live operational health, 30-day revenue, multi-platform telemetry, and top power users.",
+  },
+  users: {
+    title: "Users & Passes",
+    sub: "Search, filter, sort, and inspect accounts without endless scrolling.",
+  },
+  billing: {
+    title: "Payment Receipts",
+    sub: "Review SociaBuzz receipts, credit Wallet Coins, and test webhook flows.",
+  },
+  growth: {
+    title: "Discounts & Giveaway Codes",
+    sub: "Manage percentage discounts and redeemable reward codes.",
+  },
+  sponsors: {
+    title: "Sponsors & Ads",
+    sub: "Approve advertiser submissions, edit copy, and manage House Promos.",
+  },
+  models: {
+    title: "Models & Free Pool",
+    sub: "Configure model catalog, fallbacks, multipliers, and the live Free Pool meter.",
+  },
+  settings: {
+    title: "Provider & Settings",
+    sub: "Global LLM provider, quota bundles, rate limits, priority queue, checkout, and version gates.",
+  },
+  communications: {
+    title: "Broadcast & Waitlist",
+    sub: "Send Resend email broadcasts with click-to-claim compensation and manage the Windows waitlist.",
+  },
+  system: {
+    title: "Errors & System Health",
+    sub: "Inspect user error reports, run live dependency diagnostics, and manage device pairing codes.",
+  },
+};
+
+function updateSidebarBadge(id, count, { alertWhenPositive = false, hideWhenZero = false } = {}) {
+  const el = $(id);
+  if (!el) return;
+  const n = Number(count) || 0;
+  el.textContent = n.toLocaleString("en-US");
+  el.classList.toggle("hidden", hideWhenZero && n <= 0);
+  el.classList.toggle("is-alert", alertWhenPositive && n > 0);
+}
+
+function closeMobileSidebar() {
+  $("app-sidebar")?.classList.remove("is-open");
+  $("sidebar-backdrop")?.classList.add("hidden");
+  $("sidebar-toggle-btn")?.setAttribute("aria-expanded", "false");
+}
+
+function switchView(viewId, { pushHash = true } = {}) {
+  const target = VIEW_META[viewId] ? viewId : "overview";
+  state.ui.activeView = target;
+
+  document.querySelectorAll("[data-view]").forEach((el) => {
+    el.classList.toggle("hidden", el.getAttribute("data-view") !== target);
+  });
+
+  document.querySelectorAll("[data-nav-view]").forEach((btn) => {
+    const active = btn.getAttribute("data-nav-view") === target;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-current", active ? "page" : "false");
+  });
+
+  const meta = VIEW_META[target];
+  if ($("view-title")) $("view-title").textContent = meta.title;
+  if ($("view-sub")) $("view-sub").textContent = meta.sub;
+
+  try {
+    localStorage.setItem("openmi_admin_view", target);
+  } catch {
+    // Ignore storage errors in private mode
+  }
+  if (pushHash && window.location.hash !== `#${target}`) {
+    history.replaceState(null, "", `#${target}`);
+  }
+  closeMobileSidebar();
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+
+function buildPageRange(current, totalPages) {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const pages = [1];
+  const left = Math.max(2, current - 1);
+  const right = Math.min(totalPages - 1, current + 1);
+  if (left > 2) pages.push("…");
+  for (let p = left; p <= right; p += 1) pages.push(p);
+  if (right < totalPages - 1) pages.push("…");
+  pages.push(totalPages);
+  return pages;
+}
+
+function renderPaginationBar(containerId, { page, pageSize, total, itemLabel = "items", onPageChange }) {
+  const container = $(containerId);
+  if (!container) return;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  if (total === 0) {
+    container.classList.add("hidden");
+    container.innerHTML = "";
+    return;
+  }
+
+  container.classList.remove("hidden");
+  const start = (page - 1) * pageSize + 1;
+  const end = Math.min(total, page * pageSize);
+
+  const info = document.createElement("div");
+  info.className = "pagination-info";
+  info.innerHTML = `Showing <strong class="mono">${start.toLocaleString("en-US")}–${end.toLocaleString("en-US")}</strong> of <strong class="mono">${total.toLocaleString("en-US")}</strong> ${escapeHtml(itemLabel)}`;
+
+  const controls = document.createElement("div");
+  controls.className = "pagination-controls";
+
+  if (totalPages > 1) {
+    const prevBtn = document.createElement("button");
+    prevBtn.type = "button";
+    prevBtn.className = "page-btn";
+    prevBtn.textContent = "← Prev";
+    prevBtn.disabled = page <= 1;
+    prevBtn.addEventListener("click", () => onPageChange(page - 1));
+    controls.appendChild(prevBtn);
+
+    for (const token of buildPageRange(page, totalPages)) {
+      if (token === "…") {
+        const span = document.createElement("span");
+        span.className = "page-ellipsis";
+        span.textContent = "…";
+        controls.appendChild(span);
+      } else {
+        const pBtn = document.createElement("button");
+        pBtn.type = "button";
+        pBtn.className = `page-btn${token === page ? " is-active" : ""}`;
+        pBtn.textContent = String(token);
+        pBtn.setAttribute("aria-label", `Page ${token}`);
+        if (token === page) pBtn.setAttribute("aria-current", "page");
+        pBtn.addEventListener("click", () => onPageChange(token));
+        controls.appendChild(pBtn);
+      }
+    }
+
+    const nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.className = "page-btn";
+    nextBtn.textContent = "Next →";
+    nextBtn.disabled = page >= totalPages;
+    nextBtn.addEventListener("click", () => onPageChange(page + 1));
+    controls.appendChild(nextBtn);
+  }
+
+  container.replaceChildren(info, controls);
+}
 
 let discountSelectedUsers = new Map();
 let discountEditingId = null;
@@ -208,19 +384,55 @@ function renderSettings(s) {
   renderModels();
 }
 
-function renderPayments(requests, pendingCount) {
+function renderPayments(requests = state.payments, pendingCount = state.paymentsPendingCount) {
   state.payments = requests || [];
-  $("metric-pending").textContent = String(pendingCount ?? 0);
-  $("metric-pending").style.color = pendingCount > 0 ? "var(--danger)" : "var(--ok)";
+  state.paymentsPendingCount = pendingCount ?? 0;
+  $("metric-pending").textContent = String(state.paymentsPendingCount);
+  $("metric-pending").style.color = state.paymentsPendingCount > 0 ? "var(--danger)" : "var(--ok)";
+  updateSidebarBadge("nav-badge-payments", state.paymentsPendingCount, {
+    alertWhenPositive: true,
+    hideWhenZero: true,
+  });
 
   const tbody = $("payments-tbody");
-  if (state.payments.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" class="empty-cell">No payment receipts submitted yet.</td></tr>`;
+  if (!tbody) return;
+  const q = ($("payments-search")?.value || "").trim().toLowerCase();
+  const statusFilter = ($("payments-status-filter")?.value || "all").trim().toLowerCase();
+
+  const filtered = state.payments.filter((r) => {
+    if (statusFilter !== "all" && String(r.status || "").toLowerCase() !== statusFilter) return false;
+    if (!q) return true;
+    return (
+      String(r.user_email || "").toLowerCase().includes(q) ||
+      String(r.reference || "").toLowerCase().includes(q) ||
+      String(r.intent_code || "").toLowerCase().includes(q) ||
+      String(r.plan_id || "").toLowerCase().includes(q)
+    );
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" class="empty-cell">${
+      state.payments.length === 0 ? "No payment receipts submitted yet." : "No matching payment receipts."
+    }</td></tr>`;
+    renderPaginationBar("payments-pagination", {
+      page: 1,
+      pageSize: state.ui.paymentsPageSize,
+      total: 0,
+      itemLabel: "receipts",
+      onPageChange: () => {},
+    });
     return;
   }
 
+  const pageSize = state.ui.paymentsPageSize;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  if (state.ui.paymentsPage > totalPages) state.ui.paymentsPage = totalPages;
+  if (state.ui.paymentsPage < 1) state.ui.paymentsPage = 1;
+  const startIdx = (state.ui.paymentsPage - 1) * pageSize;
+  const pageItems = filtered.slice(startIdx, startIdx + pageSize);
+
   tbody.innerHTML = "";
-  for (const r of state.payments) {
+  for (const r of pageItems) {
     const isWalletTopup = r.plan_id === "wallet-topup";
     const defaultCredit = isWalletTopup
       ? Math.max(1, Math.floor(Number(r.amount_myr) || 0))
@@ -333,6 +545,17 @@ function renderPayments(requests, pendingCount) {
 
     tbody.appendChild(tr);
   }
+
+  renderPaginationBar("payments-pagination", {
+    page: state.ui.paymentsPage,
+    pageSize,
+    total: filtered.length,
+    itemLabel: "receipts",
+    onPageChange: (nextPage) => {
+      state.ui.paymentsPage = nextPage;
+      renderPayments();
+    },
+  });
 }
 
 document.getElementById("sim-webhook-form")?.addEventListener("submit", async (e) => {
@@ -739,6 +962,52 @@ function getUserPlatformBucket(user) {
   return "unknown";
 }
 
+function fmtCompactTokens(n) {
+  const num = Number(n || 0);
+  if (num >= 1_000_000_000) return `${(num / 1_000_000_000).toFixed(2)}B`;
+  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(2)}M`;
+  if (num >= 1_000) return `${(num / 1_000).toFixed(1)}k`;
+  return String(num);
+}
+
+function getUserInitials(email) {
+  const clean = String(email || "").trim();
+  if (!clean || clean === "(no email)") return "?";
+  const local = clean.split("@")[0] || clean;
+  const parts = local.split(/[._-]+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return local.slice(0, 2).toUpperCase();
+}
+
+function renderUsersTierSummary(selectedTier) {
+  let paidAll = 0;
+  let ultra = 0;
+  let free = 0;
+  let banned = 0;
+  for (const u of state.users) {
+    if (u.banned) {
+      banned += 1;
+    } else if (u.is_ultra) {
+      ultra += 1;
+      paidAll += 1;
+    } else if (u.is_paid) {
+      paidAll += 1;
+    } else {
+      free += 1;
+    }
+  }
+  if ($("ukpi-total")) $("ukpi-total").textContent = state.users.length.toLocaleString("en-US");
+  if ($("ukpi-paid")) $("ukpi-paid").textContent = paidAll.toLocaleString("en-US");
+  if ($("ukpi-ultra")) $("ukpi-ultra").textContent = ultra.toLocaleString("en-US");
+  if ($("ukpi-free")) $("ukpi-free").textContent = free.toLocaleString("en-US");
+  if ($("ukpi-banned")) $("ukpi-banned").textContent = banned.toLocaleString("en-US");
+
+  document.querySelectorAll("[data-user-tier-card]").forEach((card) => {
+    const key = card.getAttribute("data-user-tier-card");
+    card.classList.toggle("is-active", key === selectedTier);
+  });
+}
+
 function renderUsersPlatformSummary(selectedPlatform) {
   const container = $("users-platform-summary");
   if (!container) return;
@@ -764,267 +1033,540 @@ function renderUsersPlatformSummary(selectedPlatform) {
     btn.addEventListener("click", () => {
       const sel = $("user-platform-filter");
       if (sel) sel.value = pill.key;
+      state.ui.usersPage = 1;
       renderUsers();
     });
     container.appendChild(btn);
   }
 }
 
-function renderUsers() {
-  const tbody = $("users-tbody");
-  const q = ($("user-search").value || "").trim().toLowerCase();
-  const platformFilter = ($("user-platform-filter")?.value || "").trim().toLowerCase();
-  renderUsersPlatformSummary(platformFilter);
+function sortUsersList(list, sortKey) {
+  const ts = (iso) => {
+    const n = iso ? Date.parse(iso) : 0;
+    return Number.isFinite(n) ? n : 0;
+  };
+  const copy = [...list];
+  switch (sortKey) {
+    case "oldest":
+      copy.sort((a, b) => ts(a.created_at) - ts(b.created_at));
+      break;
+    case "tokens_desc":
+      copy.sort((a, b) => Number(b.total_tokens_used || 0) - Number(a.total_tokens_used || 0));
+      break;
+    case "wallet_desc":
+      copy.sort((a, b) => Number(b.quota_wallet || 0) - Number(a.quota_wallet || 0));
+      break;
+    case "coins_desc":
+      copy.sort((a, b) => Number(b.wallet_credit || 0) - Number(a.wallet_credit || 0));
+      break;
+    case "pass_expiring": {
+      const exp = (u) => {
+        if (!u.is_paid) return Number.MAX_SAFE_INTEGER;
+        const iso = u.is_ultra ? (u.ultra_until || u.paid_until) : u.paid_until;
+        const t = ts(iso);
+        return t > 0 ? t : Number.MAX_SAFE_INTEGER;
+      };
+      copy.sort((a, b) => exp(a) - exp(b));
+      break;
+    }
+    case "email_asc":
+      copy.sort((a, b) => String(a.email || "").localeCompare(String(b.email || "")));
+      break;
+    case "newest":
+    default:
+      copy.sort((a, b) => ts(b.created_at) - ts(a.created_at));
+      break;
+  }
+  return copy;
+}
 
-  const list = state.users.filter((u) => {
-    const bucket = getUserPlatformBucket(u);
-    if (platformFilter && bucket !== platformFilter) return false;
-    if (!q) return true;
-    const platText = (u.signup_platform || "legacy").toLowerCase();
-    return (
-      u.email.toLowerCase().includes(q) ||
-      u.id.toLowerCase().includes(q) ||
-      platText.includes(q)
-    );
-  });
+function closeUserDrawer() {
+  state.ui.activeDrawerUserId = null;
+  $("user-drawer")?.classList.add("hidden");
+  $("user-drawer-backdrop")?.classList.add("hidden");
+  document.querySelectorAll("#users-tbody tr.is-selected").forEach((r) => r.classList.remove("is-selected"));
+}
 
-  $("metric-users").textContent = String(state.users.length);
-
-  if (list.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" class="empty-cell">${
-      state.users.length === 0 ? "No registered users yet." : "No matching users."
-    }</td></tr>`;
+function openUserDrawer(userId) {
+  const user = state.users.find((x) => x.id === userId);
+  if (!user) {
+    closeUserDrawer();
     return;
   }
+  state.ui.activeDrawerUserId = user.id;
+  $("user-drawer-backdrop")?.classList.remove("hidden");
+  $("user-drawer")?.classList.remove("hidden");
+  document.querySelectorAll("#users-tbody tr").forEach((r) => {
+    r.classList.toggle("is-selected", r.dataset.userId === user.id);
+  });
+  renderUserDrawer(user);
+}
 
-  tbody.innerHTML = "";
-  for (const u of list) {
-    const legacyBalVal = u.balance === null ? 6 : u.balance;
-    const walletVal = u.wallet_credit ?? 0;
-    const tierBadge = u.banned
-      ? `<span class="badge badge-banned">Banned</span>`
-      : u.is_ultra
-        ? `<span class="badge badge-active" style="background:rgba(168,85,247,0.18);color:#c084fc;border-color:rgba(168,85,247,0.4);">ULTRA</span>`
-        : u.is_paid
-          ? `<span class="badge badge-active">PAID</span>`
-          : `<span class="badge badge-zero">FREE</span>`;
-    const activeUntil = u.is_ultra ? (u.ultra_until || u.paid_until) : u.paid_until;
-    const passInfo = u.is_paid && activeUntil
-      ? `${u.is_ultra ? "Ultra" : "Paid"} until ${fmtShortDate(activeUntil)}`
-      : "No active pass";
-    const activeModelInfo = u.active_model
-      ? `<div class="mono">${escapeHtml(u.active_model)}</div><div class="hint">${fmtMinsLeft(u.pass_expires_at)}</div>`
-      : `<span class="hint">—</span>`;
-    const quotaWallet = Number(u.quota_wallet ?? 0);
-    const passRem = Number(u.pass_quota_remaining ?? 0);
-    const passTot = Number(u.pass_quota_total ?? 0);
-    const totalTokens = Number(u.total_tokens_used || 0);
-    const fmtTok = (n) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(2)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}k` : String(n));
-    const bundleInfo = u.is_paid && passTot > 0 ? `Pass: ${fmtTok(passRem)}/${fmtTok(passTot)} · ` : "";
-    const walletInfo = `${bundleInfo}Wallet: ${fmtTok(quotaWallet)} u`;
-    const totalTokenInfo = `${fmtTok(totalTokens)} lifetime`;
-    const joinedInfo = u.created_at ? `<div class="hint" style="margin-top:4px;">${escapeHtml(fmtShortDate(u.created_at))}</div>` : "";
+function renderUserDrawer(u) {
+  const avatarEl = $("drawer-user-avatar");
+  const emailEl = $("drawer-user-email");
+  const idEl = $("drawer-user-id");
+  const body = $("drawer-body");
+  if (!body) return;
 
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td>
-        <div class="user-email">${escapeHtml(u.email)}</div>
-        <div class="user-id">${escapeHtml(u.id)}</div>
-      </td>
-      <td>
-        <div>${formatPlatformBadge(u.signup_platform)}</div>
-        ${joinedInfo}
-      </td>
-      <td>
+  if (avatarEl) {
+    avatarEl.textContent = getUserInitials(u.email);
+    avatarEl.className = `user-avatar user-avatar-lg ${
+      u.banned ? "is-banned" : u.is_ultra ? "is-ultra" : u.is_paid ? "is-paid" : ""
+    }`;
+  }
+  if (emailEl) emailEl.textContent = u.email || "(no email)";
+  if (idEl) idEl.textContent = u.id;
+
+  const legacyBalVal = u.balance === null ? 6 : u.balance;
+  const walletVal = u.wallet_credit ?? 0;
+  const tierBadge = u.banned
+    ? `<span class="badge badge-banned">Banned</span>`
+    : u.is_ultra
+      ? `<span class="badge badge-ultra">ULTRA</span>`
+      : u.is_paid
+        ? `<span class="badge badge-active">PAID</span>`
+        : `<span class="badge badge-zero">FREE</span>`;
+  const activeUntil = u.is_ultra ? (u.ultra_until || u.paid_until) : u.paid_until;
+  const passInfo = u.is_paid && activeUntil
+    ? `${u.is_ultra ? "Ultra" : "Paid"} until ${fmtShortDate(activeUntil)}`
+    : "No active pass";
+  const quotaWallet = Number(u.quota_wallet ?? 0);
+  const passRem = Number(u.pass_quota_remaining ?? 0);
+  const passTot = Number(u.pass_quota_total ?? 0);
+  const passPct = passTot > 0 ? Math.max(0, Math.min(100, Math.round((passRem / passTot) * 100))) : 0;
+  const totalTokens = Number(u.total_tokens_used || 0);
+  const activeModelText = u.active_model
+    ? `${u.active_model}${fmtMinsLeft(u.pass_expires_at) ? ` (${fmtMinsLeft(u.pass_expires_at)})` : ""}`
+    : "None";
+
+  body.innerHTML = `
+    <div class="drawer-section">
+      <div class="drawer-section-head">
+        <h4>Account Snapshot</h4>
         <div>${tierBadge}</div>
-        <div class="hint">${escapeHtml(passInfo)}</div>
-        <div class="row-actions" style="margin-top:4px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm btn-ghost" data-pass-days="15" data-pass-tier="paid">+15d</button>
-          <button type="button" class="btn btn-sm btn-ghost" data-pass-days="30" data-pass-tier="paid">+30d</button>
-          <button type="button" class="btn btn-sm btn-ghost" data-pass-days="30" data-pass-tier="ultra" style="color:#c084fc;border-color:rgba(168,85,247,0.35);">+30d Ultra</button>
-          ${u.is_paid ? `<button type="button" class="btn btn-sm btn-danger-ghost" data-pass-days="0" data-pass-tier="paid">Revoke</button>` : ""}
+      </div>
+      <div class="drawer-stats-grid">
+        <div class="drawer-stat">
+          <span class="drawer-stat-label">Signup Platform</span>
+          <span class="drawer-stat-val">${formatPlatformBadge(u.signup_platform)}</span>
         </div>
-        <div class="row-actions" style="margin-top:6px;gap:4px;flex-wrap:wrap;">
-          <input type="number" min="1" step="1" value="7" class="input mono" data-custom-pass-val style="width:58px;height:28px;padding:0 6px;font-size:12px;" title="Custom duration" />
-          <select class="input" data-custom-pass-unit style="height:28px;padding:0 6px;font-size:12px;width:auto;">
+        <div class="drawer-stat">
+          <span class="drawer-stat-label">Joined</span>
+          <span class="drawer-stat-val mono">${escapeHtml(fmtShortDate(u.created_at))}</span>
+        </div>
+        <div class="drawer-stat">
+          <span class="drawer-stat-label">Last Sign-in</span>
+          <span class="drawer-stat-val mono">${escapeHtml(fmtShortDate(u.last_sign_in_at))}</span>
+        </div>
+        <div class="drawer-stat">
+          <span class="drawer-stat-label">Lifetime Tokens</span>
+          <span class="drawer-stat-val mono">${escapeHtml(fmtCompactTokens(totalTokens))}</span>
+        </div>
+        <div class="drawer-stat">
+          <span class="drawer-stat-label">Quota Wallet</span>
+          <span class="drawer-stat-val mono">${escapeHtml(fmtCompactTokens(quotaWallet))} u</span>
+        </div>
+        <div class="drawer-stat" style="grid-column: span 2;">
+          <span class="drawer-stat-label">Active Model</span>
+          <span class="drawer-stat-val mono" title="${escapeAttr(activeModelText)}">${escapeHtml(activeModelText)}</span>
+        </div>
+      </div>
+      ${
+        u.is_paid && passTot > 0
+          ? `<div style="display:flex;flex-direction:column;gap:5px;">
+               <div style="display:flex;justify-content:space-between;font-size:12px;">
+                 <span class="hint">Pass Bundle Quota</span>
+                 <span class="mono">${escapeHtml(fmtCompactTokens(passRem))} / ${escapeHtml(fmtCompactTokens(passTot))} (${passPct}%)</span>
+               </div>
+               <div class="quota-mini-bar" style="width:100%;height:7px;">
+                 <div class="quota-mini-bar-fill" style="width:${passPct}%;"></div>
+               </div>
+             </div>`
+          : ""
+      }
+    </div>
+
+    <div class="drawer-section">
+      <div class="drawer-section-head">
+        <h4>Pass Window</h4>
+        <span class="hint">${escapeHtml(passInfo)}</span>
+      </div>
+      <div class="drawer-pass-quick">
+        <button type="button" class="btn btn-sm btn-secondary" data-pass-days="15" data-pass-tier="paid">+15d Paid</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-pass-days="30" data-pass-tier="paid">+30d Paid</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-pass-days="30" data-pass-tier="ultra" style="color:#7e22ce;border-color:rgba(168,85,247,0.35);">+30d Ultra</button>
+      </div>
+      ${
+        u.is_paid
+          ? `<button type="button" class="btn btn-sm btn-danger-ghost" data-pass-days="0" data-pass-tier="paid" style="align-self:flex-start;">Revoke Active Pass</button>`
+          : ""
+      }
+      <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:8px;">
+        <span class="hint" style="font-weight:500;">Custom Pass Duration</span>
+        <div class="drawer-custom-pass">
+          <input type="number" min="1" step="1" value="7" class="input mono" data-custom-pass-val title="Custom duration" />
+          <select class="select" data-custom-pass-unit>
             <option value="hours">hrs</option>
             <option value="days" selected>days</option>
             <option value="weeks">wks</option>
             <option value="months">mos</option>
           </select>
-          <select class="input" data-custom-pass-tier style="height:28px;padding:0 6px;font-size:12px;width:auto;" title="Pass tier">
+          <select class="select" data-custom-pass-tier title="Pass tier">
             <option value="paid" selected>Paid</option>
             <option value="ultra">Ultra</option>
           </select>
-          <select class="input" data-custom-pass-mode style="height:28px;padding:0 6px;font-size:12px;width:auto;" title="Add to existing pass or set from now">
+          <select class="select" data-custom-pass-mode title="Add to existing pass or set from now">
             <option value="add" selected>Add</option>
             <option value="set">Set</option>
           </select>
-          <button type="button" class="btn btn-sm btn-secondary" data-custom-pass-apply>Grant</button>
         </div>
-      </td>
-      <td>
-        <div class="credits-cell" style="margin-bottom:4px;">
-          <span class="hint" style="width:42px;">Bal</span>
-          <input type="number" min="0" step="1" class="input mono credits-input" data-balance value="${legacyBalVal}" />
-        </div>
-        <div class="credits-cell">
-          <span class="hint" style="width:42px;">Coins</span>
-          <input type="number" min="0" step="1" class="input mono credits-input" data-wallet value="${walletVal}" />
-        </div>
-        <div class="hint mono" style="margin-top:4px;">${escapeHtml(walletInfo)} · ${escapeHtml(totalTokenInfo)}</div>
-      </td>
-      <td>${activeModelInfo}</td>
-      <td class="col-actions">
-        <div class="row-actions">
-          <button type="button" class="btn btn-sm btn-primary" data-save-user>Save</button>
-          <button type="button" class="btn btn-sm ${u.banned ? "btn-secondary" : "btn-danger-ghost"}" data-ban>
-            ${u.banned ? "Unban" : "Ban"}
-          </button>
-          <button type="button" class="btn btn-sm btn-danger-ghost" data-delete-user title="Permanently delete user">Delete</button>
-        </div>
-      </td>
-    `;
+        <button type="button" class="btn btn-sm btn-primary" data-custom-pass-apply style="align-self:flex-start;">Grant Custom Pass</button>
+      </div>
+    </div>
 
-    const balInput = tr.querySelector("[data-balance]");
-    const walletInput = tr.querySelector("[data-wallet]");
-    const saveBtn = tr.querySelector("[data-save-user]");
-    const banBtn = tr.querySelector("[data-ban]");
-    const delBtn = tr.querySelector("[data-delete-user]");
+    <div class="drawer-section">
+      <div class="drawer-section-head">
+        <h4>Credits &amp; Rewards</h4>
+        <span class="hint">Non-expiring balance</span>
+      </div>
+      <div class="drawer-credits-grid">
+        <div class="field">
+          <label for="drawer-balance">Legacy Balance</label>
+          <input id="drawer-balance" type="number" min="0" step="1" class="input mono" data-balance value="${legacyBalVal}" />
+        </div>
+        <div class="field">
+          <label for="drawer-wallet">Wallet Coins (Rewards)</label>
+          <input id="drawer-wallet" type="number" min="0" step="1" class="input mono" data-wallet value="${walletVal}" />
+        </div>
+      </div>
+      <button type="button" class="btn btn-sm btn-primary" data-save-user style="align-self:flex-start;">Save Credits</button>
+    </div>
 
-    tr.querySelectorAll("[data-pass-days]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const days = Number(btn.dataset.passDays);
-        const tier = btn.dataset.passTier === "ultra" ? "ultra" : "paid";
-        const tierLabel = tier === "ultra" ? "Ultra" : "Paid";
-        btn.disabled = true;
-        try {
-          const res = await api("/api/users", {
-            method: "POST",
-            body: JSON.stringify({ action: "set_pass", user_id: u.id, days, tier }),
-          });
-          if (days > 0 && res?.email && !res.email.ok) {
-            showToast(`Granted +${days}d ${tierLabel} pass to ${u.email}, but email not sent: ${res.email.error || "unknown error"}`, true);
-          } else {
-            showToast(days > 0 ? `Granted +${days}d ${tierLabel} pass to ${u.email}` : `Revoked pass for ${u.email}`);
-          }
-          await loadAll();
-        } catch (err) {
-          showToast(err.message, true);
-          btn.disabled = false;
-        }
-      });
-    });
+    <div class="drawer-section drawer-section-danger">
+      <div class="drawer-section-head">
+        <h4>Account Moderation</h4>
+        <span class="hint">${u.banned ? "Currently banned" : "Active account"}</span>
+      </div>
+      <div class="drawer-danger-actions">
+        <button type="button" class="btn btn-sm ${u.banned ? "btn-secondary" : "btn-danger-ghost"}" data-ban>
+          ${u.banned ? "Unban Account" : "Ban Account"}
+        </button>
+        <button type="button" class="btn btn-sm btn-danger-ghost" data-delete-user title="Permanently delete user">
+          Delete Permanently
+        </button>
+      </div>
+    </div>
+  `;
 
-    const customApplyBtn = tr.querySelector("[data-custom-pass-apply]");
-    customApplyBtn.addEventListener("click", async () => {
-      const val = Number(tr.querySelector("[data-custom-pass-val]").value);
-      const unit = tr.querySelector("[data-custom-pass-unit]").value;
-      const tier = tr.querySelector("[data-custom-pass-tier]").value === "ultra" ? "ultra" : "paid";
+  body.querySelectorAll("[data-pass-days]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const days = Number(btn.dataset.passDays);
+      const tier = btn.dataset.passTier === "ultra" ? "ultra" : "paid";
       const tierLabel = tier === "ultra" ? "Ultra" : "Paid";
-      const mode = tr.querySelector("[data-custom-pass-mode]").value;
-      if (!Number.isFinite(val) || val <= 0) {
-        showToast("Enter a positive duration.", true);
-        return;
-      }
-      customApplyBtn.disabled = true;
+      btn.disabled = true;
       try {
         const res = await api("/api/users", {
           method: "POST",
-          body: JSON.stringify({
-            action: "set_pass",
-            user_id: u.id,
-            duration_value: val,
-            duration_unit: unit,
-            tier,
-            mode,
-          }),
+          body: JSON.stringify({ action: "set_pass", user_id: u.id, days, tier }),
         });
-        if (res?.email && !res.email.ok) {
-          showToast(`Granted ${mode === "add" ? "+" : ""}${val} ${unit} ${tierLabel} pass, but email not sent: ${res.email.error || "unknown error"}`, true);
+        if (days > 0 && res?.email && !res.email.ok) {
+          showToast(`Granted +${days}d ${tierLabel} pass to ${u.email}, but email not sent: ${res.email.error || "unknown error"}`, true);
         } else {
-          showToast(`Granted ${mode === "add" ? "+" : ""}${val} ${unit} ${tierLabel} pass to ${u.email}`);
+          showToast(days > 0 ? `Granted +${days}d ${tierLabel} pass to ${u.email}` : `Revoked pass for ${u.email}`);
         }
         await loadAll();
       } catch (err) {
         showToast(err.message, true);
-        customApplyBtn.disabled = false;
+        btn.disabled = false;
       }
     });
+  });
 
-    saveBtn.addEventListener("click", async () => {
-      saveBtn.disabled = true;
-      try {
-        await api("/api/users", {
-          method: "POST",
-          body: JSON.stringify({
-            action: "update_credits",
-            user_id: u.id,
-            balance: Number(balInput.value) || 0,
-            wallet_credit: Number(walletInput.value) || 0,
-          }),
-        });
-        u.balance = Number(balInput.value) || 0;
-        u.wallet_credit = Number(walletInput.value) || 0;
-        showToast(`Updated credits for ${u.email}`);
-      } catch (err) {
-        showToast(err.message, true);
-      } finally {
-        saveBtn.disabled = false;
+  const customApplyBtn = body.querySelector("[data-custom-pass-apply]");
+  customApplyBtn?.addEventListener("click", async () => {
+    const val = Number(body.querySelector("[data-custom-pass-val]").value);
+    const unit = body.querySelector("[data-custom-pass-unit]").value;
+    const tier = body.querySelector("[data-custom-pass-tier]").value === "ultra" ? "ultra" : "paid";
+    const tierLabel = tier === "ultra" ? "Ultra" : "Paid";
+    const mode = body.querySelector("[data-custom-pass-mode]").value;
+    if (!Number.isFinite(val) || val <= 0) {
+      showToast("Enter a positive duration.", true);
+      return;
+    }
+    customApplyBtn.disabled = true;
+    try {
+      const res = await api("/api/users", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "set_pass",
+          user_id: u.id,
+          duration_value: val,
+          duration_unit: unit,
+          tier,
+          mode,
+        }),
+      });
+      if (res?.email && !res.email.ok) {
+        showToast(`Granted ${mode === "add" ? "+" : ""}${val} ${unit} ${tierLabel} pass, but email not sent: ${res.email.error || "unknown error"}`, true);
+      } else {
+        showToast(`Granted ${mode === "add" ? "+" : ""}${val} ${unit} ${tierLabel} pass to ${u.email}`);
       }
+      await loadAll();
+    } catch (err) {
+      showToast(err.message, true);
+      customApplyBtn.disabled = false;
+    }
+  });
+
+  const balInput = body.querySelector("[data-balance]");
+  const walletInput = body.querySelector("[data-wallet]");
+  const saveBtn = body.querySelector("[data-save-user]");
+  saveBtn?.addEventListener("click", async () => {
+    saveBtn.disabled = true;
+    try {
+      await api("/api/users", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "update_credits",
+          user_id: u.id,
+          balance: Number(balInput.value) || 0,
+          wallet_credit: Number(walletInput.value) || 0,
+        }),
+      });
+      u.balance = Number(balInput.value) || 0;
+      u.wallet_credit = Number(walletInput.value) || 0;
+      renderUsers();
+      showToast(`Updated credits for ${u.email}`);
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  const banBtn = body.querySelector("[data-ban]");
+  banBtn?.addEventListener("click", async () => {
+    const nextBanned = !u.banned;
+    banBtn.disabled = true;
+    try {
+      await api("/api/users", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "set_ban",
+          user_id: u.id,
+          banned: nextBanned,
+        }),
+      });
+      u.banned = nextBanned;
+      renderUsers();
+      renderUserDrawer(u);
+      showToast(nextBanned ? `Banned ${u.email}` : `Unbanned ${u.email}`);
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      banBtn.disabled = false;
+    }
+  });
+
+  const delBtn = body.querySelector("[data-delete-user]");
+  delBtn?.addEventListener("click", async () => {
+    if (!confirm(`Permanently delete ${u.email} (${u.id})? This cannot be undone.`)) return;
+    delBtn.disabled = true;
+    try {
+      await api("/api/users", {
+        method: "POST",
+        body: JSON.stringify({ action: "delete_user", user_id: u.id }),
+      });
+      state.users = state.users.filter((x) => x.id !== u.id);
+      closeUserDrawer();
+      renderUsers();
+      showToast(`Deleted ${u.email}`);
+    } catch (err) {
+      showToast(err.message, true);
+      delBtn.disabled = false;
+    }
+  });
+}
+
+function renderUsers() {
+  const tbody = $("users-tbody");
+  if (!tbody) return;
+  const q = ($("user-search")?.value || "").trim().toLowerCase();
+  const platformFilter = ($("user-platform-filter")?.value || "").trim().toLowerCase();
+  const tierFilter = ($("user-tier-filter")?.value || "all").trim().toLowerCase();
+  const sortKey = ($("user-sort")?.value || "newest").trim();
+  const pageSize = Math.max(10, Number($("user-page-size")?.value) || state.ui.usersPageSize || 25);
+  state.ui.usersPageSize = pageSize;
+
+  renderUsersTierSummary(tierFilter);
+  renderUsersPlatformSummary(platformFilter);
+
+  const filtered = state.users.filter((u) => {
+    const bucket = getUserPlatformBucket(u);
+    if (platformFilter && bucket !== platformFilter) return false;
+    if (tierFilter === "paid_all" && (!u.is_paid || u.banned)) return false;
+    if (tierFilter === "paid" && (!u.is_paid || u.is_ultra || u.banned)) return false;
+    if (tierFilter === "ultra" && (!u.is_ultra || u.banned)) return false;
+    if (tierFilter === "free" && (u.is_paid || u.banned)) return false;
+    if (tierFilter === "active_model" && !u.active_model) return false;
+    if (tierFilter === "banned" && !u.banned) return false;
+    if (!q) return true;
+    const platText = (u.signup_platform || "legacy").toLowerCase();
+    const modelText = (u.active_model || "").toLowerCase();
+    return (
+      u.email.toLowerCase().includes(q) ||
+      u.id.toLowerCase().includes(q) ||
+      platText.includes(q) ||
+      modelText.includes(q)
+    );
+  });
+
+  const sorted = sortUsersList(filtered, sortKey);
+
+  $("metric-users").textContent = String(state.users.length);
+  updateSidebarBadge("nav-badge-users", state.users.length);
+
+  if (sorted.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-cell">${
+      state.users.length === 0 ? "No registered users yet." : "No matching users for the current filters."
+    }</td></tr>`;
+    renderPaginationBar("users-pagination", {
+      page: 1,
+      pageSize,
+      total: 0,
+      itemLabel: "users",
+      onPageChange: () => {},
+    });
+    return;
+  }
+
+  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
+  if (state.ui.usersPage > totalPages) state.ui.usersPage = totalPages;
+  if (state.ui.usersPage < 1) state.ui.usersPage = 1;
+
+  const startIdx = (state.ui.usersPage - 1) * pageSize;
+  const pageItems = sorted.slice(startIdx, startIdx + pageSize);
+
+  const frag = document.createDocumentFragment();
+  for (const u of pageItems) {
+    const walletVal = u.wallet_credit ?? 0;
+    const tierBadge = u.banned
+      ? `<span class="badge badge-banned">Banned</span>`
+      : u.is_ultra
+        ? `<span class="badge badge-ultra">ULTRA</span>`
+        : u.is_paid
+          ? `<span class="badge badge-active">PAID</span>`
+          : `<span class="badge badge-zero">FREE</span>`;
+    const activeUntil = u.is_ultra ? (u.ultra_until || u.paid_until) : u.paid_until;
+    const passSub = u.is_paid && activeUntil
+      ? `until ${fmtShortDate(activeUntil)}`
+      : "No active pass";
+    const activeModelInfo = u.active_model
+      ? `<div class="mono" style="font-size:12px;">${escapeHtml(u.active_model)}</div><div class="hint">${escapeHtml(fmtMinsLeft(u.pass_expires_at))}</div>`
+      : `<span class="hint">—</span>`;
+    const quotaWallet = Number(u.quota_wallet ?? 0);
+    const passRem = Number(u.pass_quota_remaining ?? 0);
+    const passTot = Number(u.pass_quota_total ?? 0);
+    const passPct = passTot > 0 ? Math.max(0, Math.min(100, Math.round((passRem / passTot) * 100))) : 0;
+    const totalTokens = Number(u.total_tokens_used || 0);
+    const shortId = u.id.length > 14 ? `${u.id.slice(0, 8)}…${u.id.slice(-4)}` : u.id;
+    const avatarClass = u.banned ? "is-banned" : u.is_ultra ? "is-ultra" : u.is_paid ? "is-paid" : "";
+
+    const tr = document.createElement("tr");
+    tr.dataset.userId = u.id;
+    if (state.ui.activeDrawerUserId === u.id) tr.classList.add("is-selected");
+    tr.innerHTML = `
+      <td>
+        <div class="user-cell">
+          <span class="user-avatar ${avatarClass}" aria-hidden="true">${escapeHtml(getUserInitials(u.email))}</span>
+          <div class="user-cell-meta">
+            <div class="user-cell-email" title="${escapeAttr(u.email)}">${escapeHtml(u.email)}</div>
+            <div class="user-cell-id" title="${escapeAttr(u.id)}">${escapeHtml(shortId)}</div>
+          </div>
+        </div>
+      </td>
+      <td>
+        <div class="tier-cell">
+          <div>${tierBadge}</div>
+          <span class="hint">${escapeHtml(passSub)}</span>
+        </div>
+      </td>
+      <td>
+        <div>${formatPlatformBadge(u.signup_platform)}</div>
+        <div class="hint" style="margin-top:2px;">${escapeHtml(fmtShortDate(u.created_at))}</div>
+      </td>
+      <td>
+        <div class="quota-summary-cell">
+          <div class="quota-summary-main mono">${escapeHtml(fmtCompactTokens(quotaWallet))} u · ${walletVal} ${walletVal === 1 ? "coin" : "coins"}</div>
+          ${
+            u.is_paid && passTot > 0
+              ? `<div class="quota-mini-bar" title="Pass quota: ${escapeAttr(fmtCompactTokens(passRem))} / ${escapeAttr(fmtCompactTokens(passTot))}">
+                   <div class="quota-mini-bar-fill" style="width:${passPct}%;"></div>
+                 </div>`
+              : `<div class="hint mono">${escapeHtml(fmtCompactTokens(totalTokens))} lifetime</div>`
+          }
+        </div>
+      </td>
+      <td>${activeModelInfo}</td>
+      <td class="col-actions">
+        <button type="button" class="btn btn-sm btn-secondary" data-open-drawer>Manage</button>
+      </td>
+    `;
+
+    tr.addEventListener("click", (e) => {
+      if (e.target.closest("a, input, select")) return;
+      openUserDrawer(u.id);
     });
 
-    banBtn.addEventListener("click", async () => {
-      const nextBanned = !u.banned;
-      banBtn.disabled = true;
-      try {
-        await api("/api/users", {
-          method: "POST",
-          body: JSON.stringify({
-            action: "set_ban",
-            user_id: u.id,
-            banned: nextBanned,
-          }),
-        });
-        u.banned = nextBanned;
-        renderUsers();
-        showToast(nextBanned ? `Banned ${u.email}` : `Unbanned ${u.email}`);
-      } catch (err) {
-        showToast(err.message, true);
-      } finally {
-        banBtn.disabled = false;
-      }
-    });
+    frag.appendChild(tr);
+  }
+  tbody.replaceChildren(frag);
 
-    delBtn.addEventListener("click", async () => {
-      if (!confirm(`Permanently delete ${u.email} (${u.id})? This cannot be undone.`)) return;
-      delBtn.disabled = true;
-      try {
-        await api("/api/users", {
-          method: "POST",
-          body: JSON.stringify({ action: "delete_user", user_id: u.id }),
-        });
-        state.users = state.users.filter((x) => x.id !== u.id);
-        renderUsers();
-        showToast(`Deleted ${u.email}`);
-      } catch (err) {
-        showToast(err.message, true);
-        delBtn.disabled = false;
-      }
-    });
+  renderPaginationBar("users-pagination", {
+    page: state.ui.usersPage,
+    pageSize,
+    total: sorted.length,
+    itemLabel: "users",
+    onPageChange: (nextPage) => {
+      state.ui.usersPage = nextPage;
+      renderUsers();
+      $("users-table")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    },
+  });
 
-    tbody.appendChild(tr);
+  if (state.ui.activeDrawerUserId) {
+    const activeUser = state.users.find((x) => x.id === state.ui.activeDrawerUserId);
+    if (activeUser) renderUserDrawer(activeUser);
+    else closeUserDrawer();
   }
 }
 
-function renderDevices(devices) {
+function renderDevices(devices = state.devices) {
+  state.devices = devices || [];
   const tbody = $("devices-tbody");
-  if (!devices || devices.length === 0) {
+  if (!tbody) return;
+  if (state.devices.length === 0) {
     tbody.innerHTML = `<tr><td colspan="6" class="empty-cell">No device login sessions recorded.</td></tr>`;
+    renderPaginationBar("devices-pagination", {
+      page: 1,
+      pageSize: state.ui.devicesPageSize,
+      total: 0,
+      itemLabel: "device codes",
+      onPageChange: () => {},
+    });
     return;
   }
+
+  const pageSize = state.ui.devicesPageSize;
+  const totalPages = Math.max(1, Math.ceil(state.devices.length / pageSize));
+  if (state.ui.devicesPage > totalPages) state.ui.devicesPage = totalPages;
+  if (state.ui.devicesPage < 1) state.ui.devicesPage = 1;
+  const startIdx = (state.ui.devicesPage - 1) * pageSize;
+  const pageItems = state.devices.slice(startIdx, startIdx + pageSize);
+
   tbody.innerHTML = "";
-  for (const d of devices) {
+  for (const d of pageItems) {
     const expired = d.expires_at && Date.parse(d.expires_at) <= Date.now();
     const effectiveStatus = d.status === "pending" && expired ? "expired" : d.status;
     const badgeClass =
@@ -1068,6 +1610,17 @@ function renderDevices(devices) {
     }
     tbody.appendChild(tr);
   }
+
+  renderPaginationBar("devices-pagination", {
+    page: state.ui.devicesPage,
+    pageSize,
+    total: state.devices.length,
+    itemLabel: "device codes",
+    onPageChange: (nextPage) => {
+      state.ui.devicesPage = nextPage;
+      renderDevices();
+    },
+  });
 }
 
 function escapeHtml(str) {
@@ -1676,27 +2229,52 @@ async function loadPowerUsers() {
   return result;
 }
 
-function renderErrorReports(reports) {
+function renderErrorReports(reports = state.errorReports) {
   const tbody = $("error-reports-tbody");
   if (!tbody) return;
-  state.errorReports = reports;
-  const newCount = reports.filter((report) => report.status === "new").length;
+  state.errorReports = reports || [];
+  const newCount = state.errorReports.filter((report) => report.status === "new").length;
   const badge = $("error-report-count-badge");
   if (badge) badge.textContent = `${newCount} new`;
+  updateSidebarBadge("nav-badge-errors", newCount, {
+    alertWhenPositive: true,
+    hideWhenZero: true,
+  });
+
+  const filter = ($("error-reports-filter")?.value || "all").trim().toLowerCase();
+  const filtered = state.errorReports.filter((r) => {
+    if (filter === "new") return r.status === "new";
+    if (filter === "reviewed") return r.status !== "new";
+    return true;
+  });
 
   tbody.replaceChildren();
-  if (reports.length === 0) {
+  if (filtered.length === 0) {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
     cell.colSpan = 6;
     cell.className = "empty-cell";
-    cell.textContent = "No user error reports yet.";
+    cell.textContent = state.errorReports.length === 0 ? "No user error reports yet." : "No matching error reports.";
     row.appendChild(cell);
     tbody.appendChild(row);
+    renderPaginationBar("error-reports-pagination", {
+      page: 1,
+      pageSize: state.ui.errorReportsPageSize,
+      total: 0,
+      itemLabel: "reports",
+      onPageChange: () => {},
+    });
     return;
   }
 
-  for (const report of reports) {
+  const pageSize = state.ui.errorReportsPageSize;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  if (state.ui.errorReportsPage > totalPages) state.ui.errorReportsPage = totalPages;
+  if (state.ui.errorReportsPage < 1) state.ui.errorReportsPage = 1;
+  const startIdx = (state.ui.errorReportsPage - 1) * pageSize;
+  const pageItems = filtered.slice(startIdx, startIdx + pageSize);
+
+  for (const report of pageItems) {
     const row = document.createElement("tr");
     const received = document.createElement("td");
     received.textContent = report.created_at ? new Date(report.created_at).toLocaleString() : "—";
@@ -1756,6 +2334,17 @@ function renderErrorReports(reports) {
     row.append(received, platform, context, message, status, action);
     tbody.appendChild(row);
   }
+
+  renderPaginationBar("error-reports-pagination", {
+    page: state.ui.errorReportsPage,
+    pageSize,
+    total: filtered.length,
+    itemLabel: "reports",
+    onPageChange: (nextPage) => {
+      state.ui.errorReportsPage = nextPage;
+      renderErrorReports();
+    },
+  });
 }
 
 // Event bindings
@@ -2228,8 +2817,136 @@ if (fpSaveBudgetBtn) {
 $("fp-remaining-input")?.addEventListener("input", updateFreePoolBudgetPreview);
 $("fp-total-input")?.addEventListener("input", updateFreePoolBudgetPreview);
 
-$("user-search").addEventListener("input", renderUsers);
-$("user-platform-filter")?.addEventListener("change", renderUsers);
+$("user-search")?.addEventListener("input", () => {
+  state.ui.usersPage = 1;
+  renderUsers();
+});
+$("user-platform-filter")?.addEventListener("change", () => {
+  state.ui.usersPage = 1;
+  renderUsers();
+});
+$("user-tier-filter")?.addEventListener("change", () => {
+  state.ui.usersPage = 1;
+  renderUsers();
+});
+$("user-sort")?.addEventListener("change", () => {
+  state.ui.usersPage = 1;
+  renderUsers();
+});
+$("user-page-size")?.addEventListener("change", () => {
+  state.ui.usersPage = 1;
+  renderUsers();
+});
+document.querySelectorAll("[data-user-tier-card]").forEach((card) => {
+  card.addEventListener("click", () => {
+    const tier = card.getAttribute("data-user-tier-card") || "all";
+    if ($("user-tier-filter")) $("user-tier-filter").value = tier;
+    state.ui.usersPage = 1;
+    renderUsers();
+  });
+});
+
+// Payments, Error Reports & Waitlist filters
+$("payments-search")?.addEventListener("input", () => {
+  state.ui.paymentsPage = 1;
+  renderPayments();
+});
+$("payments-status-filter")?.addEventListener("change", () => {
+  state.ui.paymentsPage = 1;
+  renderPayments();
+});
+$("error-reports-filter")?.addEventListener("change", () => {
+  state.ui.errorReportsPage = 1;
+  renderErrorReports();
+});
+$("waitlist-search")?.addEventListener("input", () => {
+  state.ui.waitlistPage = 1;
+  renderWaitlist();
+});
+$("waitlist-status-filter")?.addEventListener("change", () => {
+  state.ui.waitlistPage = 1;
+  renderWaitlist();
+});
+
+// User Inspector Slide-Over Drawer
+$("drawer-close-btn")?.addEventListener("click", closeUserDrawer);
+$("user-drawer-backdrop")?.addEventListener("click", closeUserDrawer);
+$("drawer-copy-id")?.addEventListener("click", async () => {
+  const id = state.ui.activeDrawerUserId;
+  if (!id) return;
+  try {
+    await navigator.clipboard.writeText(id);
+    showToast("Copied user UUID");
+  } catch {
+    showToast("Could not copy UUID", true);
+  }
+});
+
+// Sidebar Navigation & Mobile Drawer
+document.querySelectorAll("[data-nav-view]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    switchView(btn.getAttribute("data-nav-view") || "overview");
+  });
+});
+document.querySelectorAll("[data-jump-view]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    switchView(btn.getAttribute("data-jump-view") || "overview");
+  });
+});
+$("sidebar-toggle-btn")?.addEventListener("click", () => {
+  const sidebar = $("app-sidebar");
+  const backdrop = $("sidebar-backdrop");
+  if (!sidebar) return;
+  const open = sidebar.classList.toggle("is-open");
+  backdrop?.classList.toggle("hidden", !open);
+  $("sidebar-toggle-btn")?.setAttribute("aria-expanded", open ? "true" : "false");
+});
+$("sidebar-backdrop")?.addEventListener("click", closeMobileSidebar);
+
+// Keyboard shortcuts: "/" focuses user search, "Escape" closes drawer/sidebar
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    if (state.ui.activeDrawerUserId) {
+      closeUserDrawer();
+      return;
+    }
+    closeMobileSidebar();
+    return;
+  }
+  if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const tag = (document.activeElement?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select" || document.activeElement?.isContentEditable) {
+      return;
+    }
+    if ($("app-main")?.classList.contains("hidden")) return;
+    e.preventDefault();
+    if (state.ui.activeView !== "users") {
+      switchView("users");
+    }
+    $("user-search")?.focus();
+    $("user-search")?.select();
+  }
+});
+
+window.addEventListener("hashchange", () => {
+  const hashView = window.location.hash.replace(/^#/, "").trim();
+  if (VIEW_META[hashView] && hashView !== state.ui.activeView) {
+    switchView(hashView, { pushHash: false });
+  }
+});
+
+// Restore initial view from hash or localStorage
+(() => {
+  const hashView = window.location.hash.replace(/^#/, "").trim();
+  let savedView = "";
+  try {
+    savedView = localStorage.getItem("openmi_admin_view") || "";
+  } catch {
+    savedView = "";
+  }
+  const initialView = VIEW_META[hashView] ? hashView : VIEW_META[savedView] ? savedView : "overview";
+  switchView(initialView, { pushHash: false });
+})();
 $("power-users-range")?.addEventListener("change", () => {
   const custom = $("power-users-range").value === "custom";
   $("power-users-custom-range").classList.toggle("hidden", !custom);
@@ -2498,29 +3215,53 @@ $("create-code-form")?.addEventListener("submit", async (e) => {
 
 $("refresh-codes-btn")?.addEventListener("click", () => loadAll());
 
-function renderWaitlist(entries) {
+function renderWaitlist(entries = state.waitlist) {
+  state.waitlist = entries || [];
   const tbody = $("waitlist-tbody");
   const badge = $("waitlist-count-badge");
   if (!tbody) return;
 
-  const activeCount = entries.filter((e) => e.status === "active").length;
+  const activeCount = state.waitlist.filter((e) => e.status === "active").length;
   if (badge) {
-    badge.textContent = `${activeCount} active / ${entries.length} total`;
+    badge.textContent = `${activeCount} active / ${state.waitlist.length} total`;
   }
+  updateSidebarBadge("nav-badge-waitlist", activeCount, { hideWhenZero: true });
+
+  const q = ($("waitlist-search")?.value || "").trim().toLowerCase();
+  const statusFilter = ($("waitlist-status-filter")?.value || "all").trim().toLowerCase();
+  const filtered = state.waitlist.filter((entry) => {
+    if (statusFilter !== "all" && String(entry.status || "").toLowerCase() !== statusFilter) return false;
+    if (!q) return true;
+    return String(entry.email || "").toLowerCase().includes(q);
+  });
 
   tbody.innerHTML = "";
-  if (!entries.length) {
+  if (!filtered.length) {
     const tr = document.createElement("tr");
     const td = document.createElement("td");
     td.colSpan = 5;
     td.className = "empty-cell";
-    td.textContent = "No Windows App waitlist signups yet.";
+    td.textContent = state.waitlist.length === 0 ? "No Windows App waitlist signups yet." : "No matching waitlist entries.";
     tr.appendChild(td);
     tbody.appendChild(tr);
+    renderPaginationBar("waitlist-pagination", {
+      page: 1,
+      pageSize: state.ui.waitlistPageSize,
+      total: 0,
+      itemLabel: "entries",
+      onPageChange: () => {},
+    });
     return;
   }
 
-  for (const entry of entries) {
+  const pageSize = state.ui.waitlistPageSize;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  if (state.ui.waitlistPage > totalPages) state.ui.waitlistPage = totalPages;
+  if (state.ui.waitlistPage < 1) state.ui.waitlistPage = 1;
+  const startIdx = (state.ui.waitlistPage - 1) * pageSize;
+  const pageItems = filtered.slice(startIdx, startIdx + pageSize);
+
+  for (const entry of pageItems) {
     const tr = document.createElement("tr");
 
     const tdEmail = document.createElement("td");
@@ -2577,6 +3318,17 @@ function renderWaitlist(entries) {
     tr.append(tdEmail, tdStatus, tdSource, tdCreated, tdActions);
     tbody.appendChild(tr);
   }
+
+  renderPaginationBar("waitlist-pagination", {
+    page: state.ui.waitlistPage,
+    pageSize,
+    total: filtered.length,
+    itemLabel: "entries",
+    onPageChange: (nextPage) => {
+      state.ui.waitlistPage = nextPage;
+      renderWaitlist();
+    },
+  });
 }
 
 $("refresh-waitlist-btn")?.addEventListener("click", () => loadAll());
@@ -2585,15 +3337,21 @@ bootAuth();
 
 // ── CLI Sponsors & Ads ─────────────────────────────────────────────────────
 function renderSponsors(sponsors) {
+  state.sponsors = sponsors || [];
+  const pendingSponsors = state.sponsors.filter((s) => s.status === "pending").length;
+  updateSidebarBadge("nav-badge-sponsors", pendingSponsors, {
+    alertWhenPositive: true,
+    hideWhenZero: true,
+  });
   const tbody = $("sponsors-tbody");
   if (!tbody) return;
-  if (!sponsors || sponsors.length === 0) {
+  if (state.sponsors.length === 0) {
     tbody.innerHTML = `<tr><td colspan="4" class="empty-cell">No sponsor submissions yet.</td></tr>`;
     return;
   }
 
   tbody.innerHTML = "";
-  for (const s of sponsors) {
+  for (const s of state.sponsors) {
     const badgeClass =
       s.status === "active"
         ? "badge-active"

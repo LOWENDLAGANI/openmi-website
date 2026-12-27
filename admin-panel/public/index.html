@@ -40,11 +40,16 @@
 
   <header class="topbar hidden" id="app-topbar">
     <div class="topbar-inner">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M54.3 11.2A37.5 38.8 0 1 0 54.3 88.8A37.5 38.8 0 1 0 54.3 11.2ZM54.3 23.4A21.7 26.6 0 1 1 54.3 76.6A21.7 26.6 0 1 1 54.3 23.4Z"/><rect x="8" y="36.2" width="78" height="13.8"/></svg></span>
-        <div>
-          <h1>Openmi Control</h1>
-          <p class="brand-sub" id="project-url">Connecting to Supabase…</p>
+      <div class="topbar-left">
+        <button type="button" class="btn-icon sidebar-toggle-btn" id="sidebar-toggle-btn" aria-label="Toggle navigation menu" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M54.3 11.2A37.5 38.8 0 1 0 54.3 88.8A37.5 38.8 0 1 0 54.3 11.2ZM54.3 23.4A21.7 26.6 0 1 1 54.3 76.6A21.7 26.6 0 1 1 54.3 23.4Z"/><rect x="8" y="36.2" width="78" height="13.8"/></svg></span>
+          <div>
+            <h1>Openmi Control</h1>
+            <p class="brand-sub" id="project-url">Connecting to Supabase…</p>
+          </div>
         </div>
       </div>
 
@@ -71,55 +76,128 @@
     </div>
   </header>
 
-  <main class="container hidden" id="app-main">
-    <div id="global-error" class="alert alert-error hidden" role="alert"></div>
-    <div id="captcha-disabled-banner" class="alert alert-warning hidden" role="status">
-      <div>
-        <strong>Website CAPTCHA is currently DISABLED.</strong>
-        Cloudflare Turnstile widgets and server-side verification are bypassed across the website (testing mode). Remember to re-enable it when finished.
-      </div>
-      <button type="button" class="btn btn-sm btn-primary" id="reenable-captcha-btn">Re-enable CAPTCHA</button>
-    </div>
+  <main class="app-shell hidden" id="app-main">
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden" aria-hidden="true"></div>
+    <aside class="sidebar" id="app-sidebar" aria-label="Admin sections">
+      <nav class="sidebar-nav">
+        <div class="nav-group">
+          <div class="nav-group-label">Monitor</div>
+          <button type="button" class="nav-item is-active" data-nav-view="overview">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+            <span class="nav-label">Overview &amp; Analytics</span>
+          </button>
+          <button type="button" class="nav-item" data-nav-view="users">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span class="nav-label">Users &amp; Passes</span>
+            <span class="nav-badge mono" id="nav-badge-users">—</span>
+          </button>
+        </div>
 
-    <section class="summary-strip" aria-label="Overview metrics">
-      <div class="metric">
-        <span class="metric-label">AI Service</span>
-        <strong class="metric-value" id="metric-ai">—</strong>
-      </div>
-      <div class="metric">
-        <span class="metric-label">API Key</span>
-        <strong class="metric-value mono" id="metric-key">—</strong>
-      </div>
-      <div class="metric">
-        <span class="metric-label">Pending Receipts</span>
-        <strong class="metric-value" id="metric-pending">—</strong>
-      </div>
-      <div class="metric">
-        <span class="metric-label">Registered Users</span>
-        <strong class="metric-value" id="metric-users">—</strong>
-      </div>
-    </section>
+        <div class="nav-group">
+          <div class="nav-group-label">Revenue</div>
+          <button type="button" class="nav-item" data-nav-view="billing">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+            <span class="nav-label">Payment Receipts</span>
+            <span class="nav-badge mono hidden" id="nav-badge-payments">0</span>
+          </button>
+          <button type="button" class="nav-item" data-nav-view="growth">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+            <span class="nav-label">Discounts &amp; Codes</span>
+          </button>
+          <button type="button" class="nav-item" data-nav-view="sponsors">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+            <span class="nav-label">Sponsors &amp; Ads</span>
+            <span class="nav-badge mono hidden" id="nav-badge-sponsors">0</span>
+          </button>
+        </div>
 
-    <section class="summary-strip" aria-label="30-day financial KPIs" style="margin-top:12px;">
-      <div class="metric">
-        <span class="metric-label">30-Day Gross Revenue</span>
-        <strong class="metric-value mono" id="metric-rev-30d">—</strong>
-      </div>
-      <div class="metric">
-        <span class="metric-label">Est. Upstream AI Spend (COGS)</span>
-        <strong class="metric-value mono" id="metric-cogs-30d">—</strong>
-      </div>
-      <div class="metric">
-        <span class="metric-label">Est. Gross Margin</span>
-        <strong class="metric-value mono" id="metric-margin-30d">—</strong>
-      </div>
-      <div class="metric">
-        <span class="metric-label">30-Day Quota Units</span>
-        <strong class="metric-value mono" id="metric-units-30d">—</strong>
-      </div>
-    </section>
+        <div class="nav-group">
+          <div class="nav-group-label">AI Engine</div>
+          <button type="button" class="nav-item" data-nav-view="models">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+            <span class="nav-label">Models &amp; Free Pool</span>
+          </button>
+          <button type="button" class="nav-item" data-nav-view="settings">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span class="nav-label">Provider &amp; Settings</span>
+          </button>
+        </div>
 
-    <section class="panel" id="analytics-panel" aria-labelledby="analytics-heading">
+        <div class="nav-group">
+          <div class="nav-group-label">Outreach &amp; Ops</div>
+          <button type="button" class="nav-item" data-nav-view="communications">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            <span class="nav-label">Broadcast &amp; Waitlist</span>
+            <span class="nav-badge mono hidden" id="nav-badge-waitlist">0</span>
+          </button>
+          <button type="button" class="nav-item" data-nav-view="system">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            <span class="nav-label">Errors &amp; System</span>
+            <span class="nav-badge mono hidden" id="nav-badge-errors">0</span>
+          </button>
+        </div>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="sidebar-shortcut">Press <kbd>/</kbd> to search users</div>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <div id="global-error" class="alert alert-error hidden" role="alert"></div>
+      <div id="captcha-disabled-banner" class="alert alert-warning hidden" role="status">
+        <div>
+          <strong>Website CAPTCHA is currently DISABLED.</strong>
+          Cloudflare Turnstile widgets and server-side verification are bypassed across the website (testing mode). Remember to re-enable it when finished.
+        </div>
+        <button type="button" class="btn btn-sm btn-primary" id="reenable-captcha-btn">Re-enable CAPTCHA</button>
+      </div>
+
+      <div class="view-header" id="view-header">
+        <div>
+          <h2 class="view-title" id="view-title">Overview &amp; Analytics</h2>
+          <p class="view-sub" id="view-sub">Live operational health, 30-day revenue, multi-platform telemetry, and top power users.</p>
+        </div>
+      </div>
+
+      <section class="summary-strip" data-view="overview" aria-label="Overview metrics">
+        <button type="button" class="metric metric-btn" data-jump-view="settings">
+          <span class="metric-label">AI Service</span>
+          <strong class="metric-value" id="metric-ai">—</strong>
+        </button>
+        <button type="button" class="metric metric-btn" data-jump-view="settings">
+          <span class="metric-label">API Key</span>
+          <strong class="metric-value mono" id="metric-key">—</strong>
+        </button>
+        <button type="button" class="metric metric-btn" data-jump-view="billing">
+          <span class="metric-label">Pending Receipts</span>
+          <strong class="metric-value" id="metric-pending">—</strong>
+        </button>
+        <button type="button" class="metric metric-btn" data-jump-view="users">
+          <span class="metric-label">Registered Users</span>
+          <strong class="metric-value" id="metric-users">—</strong>
+        </button>
+      </section>
+
+      <section class="summary-strip" data-view="overview" aria-label="30-day financial KPIs">
+        <div class="metric">
+          <span class="metric-label">30-Day Gross Revenue</span>
+          <strong class="metric-value mono" id="metric-rev-30d">—</strong>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Est. Upstream AI Spend (COGS)</span>
+          <strong class="metric-value mono" id="metric-cogs-30d">—</strong>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Est. Gross Margin</span>
+          <strong class="metric-value mono" id="metric-margin-30d">—</strong>
+        </div>
+        <div class="metric">
+          <span class="metric-label">30-Day Quota Units</span>
+          <strong class="metric-value mono" id="metric-units-30d">—</strong>
+        </div>
+      </section>
+
+      <section class="panel" id="analytics-panel" data-view="overview" aria-labelledby="analytics-heading">
       <div class="panel-head">
         <div>
           <h2 id="analytics-heading">Analytics &amp; Trackers</h2>
@@ -439,7 +517,7 @@
       </div>
     </section>
 
-    <section class="panel" aria-labelledby="diagnostics-heading">
+    <section class="panel hidden" data-view="system" aria-labelledby="diagnostics-heading">
       <div class="panel-head">
         <div>
           <h2 id="diagnostics-heading">Diagnostics &amp; Connectivity</h2>
@@ -506,7 +584,7 @@
       </div>
     </section>
 
-    <section class="panel" aria-labelledby="error-reports-heading">
+    <section class="panel hidden" data-view="system" aria-labelledby="error-reports-heading">
       <div class="panel-head">
         <div>
           <h2 id="error-reports-heading">User Error Reports</h2>
@@ -514,6 +592,11 @@
         </div>
         <div class="panel-head-actions">
           <span class="badge" id="error-report-count-badge">0 new</span>
+          <select id="error-reports-filter" class="select select-compact" aria-label="Filter error reports by status">
+            <option value="all">All reports</option>
+            <option value="new">New only</option>
+            <option value="reviewed">Reviewed</option>
+          </select>
           <button type="button" class="btn btn-secondary" id="refresh-error-reports-btn">Refresh Reports</button>
         </div>
       </div>
@@ -534,13 +617,24 @@
           </tbody>
         </table>
       </div>
+      <div id="error-reports-pagination" class="pagination-bar hidden"></div>
     </section>
 
-    <section class="panel" aria-labelledby="payments-heading">
+    <section class="panel hidden" data-view="billing" aria-labelledby="payments-heading">
       <div class="panel-head">
         <div>
           <h2 id="payments-heading">Payment Receipts Queue</h2>
           <p class="panel-desc">Verify Sociabuzz receipts uploaded on <code>/pay</code>. Approving stacks <code>paid_until</code> (+15d / +30d), credits the pass bundle or Quota units, and adds upfront Wallet Coins.</p>
+        </div>
+        <div class="panel-head-actions">
+          <input id="payments-search" type="search" class="input input-search" placeholder="Search email, ref, or code…" />
+          <select id="payments-status-filter" class="select select-compact" aria-label="Filter receipts by status">
+            <option value="all">All statuses</option>
+            <option value="pending">Pending only</option>
+            <option value="approved">Approved</option>
+            <option value="converted">Converted</option>
+            <option value="rejected">Rejected</option>
+          </select>
         </div>
       </div>
 
@@ -560,6 +654,7 @@
           </tbody>
         </table>
       </div>
+      <div id="payments-pagination" class="pagination-bar hidden"></div>
 
       <details style="margin-top:16px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2, rgba(255,255,255,0.02));">
         <summary style="cursor:pointer;font-weight:600;user-select:none;">Simulate SociaBuzz Webhook (Test Without Paying)</summary>
@@ -595,7 +690,7 @@
       </details>
     </section>
 
-    <section class="panel" id="discounts-panel" aria-labelledby="discounts-heading">
+    <section class="panel hidden" id="discounts-panel" data-view="growth" aria-labelledby="discounts-heading">
       <div class="panel-head">
         <div>
           <h2 id="discounts-heading">Pricing Discounts</h2>
@@ -691,7 +786,7 @@
       </div>
     </section>
 
-    <section class="panel" aria-labelledby="sponsors-heading">
+    <section class="panel hidden" data-view="sponsors" aria-labelledby="sponsors-heading">
       <div class="panel-head">
         <div>
           <h2 id="sponsors-heading">Sponsors &amp; Ads</h2>
@@ -725,7 +820,7 @@
       </div>
     </section>
 
-    <section class="panel" aria-labelledby="provider-heading">
+    <section class="panel hidden" data-view="settings" aria-labelledby="provider-heading">
       <div class="panel-head">
         <div>
           <h2 id="provider-heading">Provider, Billing &amp; Checkout</h2>
@@ -1010,7 +1105,7 @@
       <div id="test-result" class="inline-status hidden"></div>
     </section>
 
-    <section class="panel" aria-labelledby="models-heading">
+    <section class="panel hidden" data-view="models" aria-labelledby="models-heading">
       <div class="panel-head">
         <div>
           <h2 id="models-heading">Model Catalog &amp; Token Multipliers</h2>
@@ -1046,7 +1141,7 @@
       </div>
     </section>
 
-    <section class="panel" aria-labelledby="free-pool-heading" id="free-pool-panel">
+    <section class="panel hidden" data-view="models" aria-labelledby="free-pool-heading" id="free-pool-panel">
       <div class="panel-head">
         <div>
           <h2 id="free-pool-heading">Openmi Free · Pool Meter &amp; Rotating Models <span class="hint" id="free-pool-linked-label"></span></h2>
@@ -1150,7 +1245,7 @@
       </div>
     </section>
 
-    <section class="panel" aria-labelledby="power-users-heading">
+    <section class="panel" data-view="overview" aria-labelledby="power-users-heading">
       <div class="panel-head">
         <div>
           <h2 id="power-users-heading">Top 10 Power Users</h2>
@@ -1189,15 +1284,57 @@
       </div>
     </section>
 
-    <section class="panel" aria-labelledby="users-heading">
+    <section class="users-kpi-strip hidden" id="users-tier-cards" data-view="users" aria-label="User tier summary">
+      <button type="button" class="users-kpi-card is-active" data-user-tier-card="all">
+        <span class="metric-label">Total Users</span>
+        <strong class="metric-value mono" id="ukpi-total">—</strong>
+      </button>
+      <button type="button" class="users-kpi-card" data-user-tier-card="paid_all">
+        <span class="metric-label">Active Paid / Ultra</span>
+        <strong class="metric-value mono" id="ukpi-paid">—</strong>
+      </button>
+      <button type="button" class="users-kpi-card" data-user-tier-card="ultra">
+        <span class="metric-label">Ultra Pass</span>
+        <strong class="metric-value mono" id="ukpi-ultra">—</strong>
+      </button>
+      <button type="button" class="users-kpi-card" data-user-tier-card="free">
+        <span class="metric-label">Free Tier</span>
+        <strong class="metric-value mono" id="ukpi-free">—</strong>
+      </button>
+      <button type="button" class="users-kpi-card" data-user-tier-card="banned">
+        <span class="metric-label">Banned</span>
+        <strong class="metric-value mono" id="ukpi-banned">—</strong>
+      </button>
+    </section>
+
+    <section class="panel hidden" data-view="users" aria-labelledby="users-heading">
       <div class="panel-head">
         <div>
-          <h2 id="users-heading">Users, Passes &amp; Quota</h2>
-          <p class="panel-desc">Manage quota wallet, non-expiring Rewards, and Paid/Ultra pass windows (<code>paid_until</code>).</p>
+          <h2 id="users-heading">Users Directory</h2>
+          <p class="panel-desc">Search, filter, sort, and click any user row to manage passes, quota, rewards, or account status.</p>
         </div>
         <div class="panel-head-actions">
-          <input id="user-search" type="search" class="input input-search" placeholder="Filter by email, ID, or platform…" />
-          <select id="user-platform-filter" class="select" style="width:auto;" aria-label="Filter by signup platform">
+          <button type="button" class="btn btn-secondary" data-jump-view="communications">Global Email</button>
+          <button type="button" class="btn btn-primary" id="toggle-create-user-btn">+ New User</button>
+        </div>
+      </div>
+
+      <div class="users-toolbar">
+        <div class="search-field">
+          <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="user-search" type="search" class="input input-search-full" placeholder="Search email, ID, platform, model…" />
+        </div>
+        <div class="users-toolbar-controls">
+          <select id="user-tier-filter" class="select select-compact" aria-label="Filter by plan tier">
+            <option value="all">All tiers</option>
+            <option value="paid_all">Paid &amp; Ultra</option>
+            <option value="paid">Paid only</option>
+            <option value="ultra">Ultra only</option>
+            <option value="free">Free only</option>
+            <option value="active_model">Using model now</option>
+            <option value="banned">Banned</option>
+          </select>
+          <select id="user-platform-filter" class="select select-compact" aria-label="Filter by signup platform">
             <option value="">All platforms</option>
             <option value="website">Website</option>
             <option value="android">Android</option>
@@ -1205,8 +1342,20 @@
             <option value="other">Other</option>
             <option value="unknown">Legacy / Unknown</option>
           </select>
-          <a href="#broadcast-panel" class="btn btn-secondary">Global Email</a>
-          <button type="button" class="btn btn-secondary" id="toggle-create-user-btn">+ New User</button>
+          <select id="user-sort" class="select select-compact" aria-label="Sort users">
+            <option value="newest">Newest joined</option>
+            <option value="oldest">Oldest joined</option>
+            <option value="tokens_desc">Most tokens used</option>
+            <option value="wallet_desc">Highest quota wallet</option>
+            <option value="coins_desc">Highest coins</option>
+            <option value="pass_expiring">Pass expiring soon</option>
+            <option value="email_asc">Email A → Z</option>
+          </select>
+          <select id="user-page-size" class="select select-compact" aria-label="Users per page">
+            <option value="25" selected>25 / page</option>
+            <option value="50">50 / page</option>
+            <option value="100">100 / page</option>
+          </select>
         </div>
       </div>
 
@@ -1227,15 +1376,15 @@
       </div>
 
       <div class="table-wrap">
-        <table class="data-table" id="users-table">
+        <table class="data-table users-table-compact" id="users-table">
           <thead>
             <tr>
               <th>User</th>
+              <th>Tier &amp; Pass</th>
               <th>Platform</th>
-              <th>Pass Window</th>
-              <th>Quota / Rewards</th>
+              <th>Quota &amp; Rewards</th>
               <th>Active Model</th>
-              <th class="col-actions">Actions</th>
+              <th class="col-actions">Manage</th>
             </tr>
           </thead>
           <tbody id="users-tbody">
@@ -1243,9 +1392,10 @@
           </tbody>
         </table>
       </div>
+      <div id="users-pagination" class="pagination-bar hidden"></div>
     </section>
 
-    <section class="panel" id="broadcast-panel" aria-labelledby="broadcast-heading">
+    <section class="panel hidden" id="broadcast-panel" data-view="communications" aria-labelledby="broadcast-heading">
       <div class="panel-head">
         <div>
           <h2 id="broadcast-heading">Global Email Broadcast &amp; Compensation</h2>
@@ -1408,7 +1558,7 @@
       </form>
     </section>
 
-    <section class="panel" aria-labelledby="codes-heading">
+    <section class="panel hidden" data-view="growth" aria-labelledby="codes-heading">
       <div class="panel-head">
         <div>
           <h2 id="codes-heading">Rewards Giveaway Codes</h2>
@@ -1480,7 +1630,7 @@
       </div>
     </section>
 
-    <section class="panel" aria-labelledby="devices-heading">
+    <section class="panel hidden" data-view="system" aria-labelledby="devices-heading">
       <div class="panel-head">
         <div>
           <h2 id="devices-heading">Device Login Codes</h2>
@@ -1508,9 +1658,10 @@
           </tbody>
         </table>
       </div>
+      <div id="devices-pagination" class="pagination-bar hidden"></div>
     </section>
 
-    <section class="panel" aria-labelledby="waitlist-heading">
+    <section class="panel hidden" data-view="communications" aria-labelledby="waitlist-heading">
       <div class="panel-head">
         <div>
           <h2 id="waitlist-heading">Windows App Waitlist</h2>
@@ -1518,6 +1669,12 @@
         </div>
         <div class="panel-head-actions">
           <span class="badge" id="waitlist-count-badge">0 active</span>
+          <input id="waitlist-search" type="search" class="input input-search" placeholder="Search waitlist email…" />
+          <select id="waitlist-status-filter" class="select select-compact" aria-label="Filter waitlist by status">
+            <option value="all">All statuses</option>
+            <option value="active">Active only</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
           <button type="button" class="btn btn-secondary" id="refresh-waitlist-btn">Refresh Waitlist</button>
         </div>
       </div>
@@ -1538,8 +1695,30 @@
           </tbody>
         </table>
       </div>
+      <div id="waitlist-pagination" class="pagination-bar hidden"></div>
     </section>
+    </div>
   </main>
+
+  <div id="user-drawer-backdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+  <aside id="user-drawer" class="user-drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-user-email">
+    <div class="drawer-head">
+      <div class="drawer-head-identity">
+        <span class="user-avatar user-avatar-lg" id="drawer-user-avatar">?</span>
+        <div class="drawer-head-text">
+          <h3 id="drawer-user-email" class="drawer-title">—</h3>
+          <div class="drawer-id-row">
+            <span id="drawer-user-id" class="mono drawer-id">—</span>
+            <button type="button" class="btn btn-xs btn-ghost" id="drawer-copy-id" title="Copy user UUID">Copy ID</button>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="btn-icon drawer-close-btn" id="drawer-close-btn" aria-label="Close user inspector">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div id="drawer-body" class="drawer-body"></div>
+  </aside>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
