@@ -255,7 +255,7 @@
     const copyBtn = e.target && e.target.closest ? e.target.closest("[data-copy]") : null;
     if (copyBtn) {
       const cmd = copyBtn.getAttribute("data-copy") || "";
-      if (/npm install|\/install(?:\.sh)?\b|install\.ps1|cargo install|pkg install/i.test(cmd)) {
+      if (/npm install|install\.sh|install\.ps1|cargo install|pkg install/i.test(cmd)) {
         const target_platform = /pkg install/i.test(cmd) ? "termux" : "cli";
         track("download_click", { target_platform, platform: target_platform, method: "copy_command" });
       }
