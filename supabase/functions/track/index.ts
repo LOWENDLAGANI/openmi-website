@@ -39,6 +39,7 @@ const TRACK_RATE_LIMIT = 60;
 const TRACK_RATE_WINDOW_SEC = 60;
 const ERROR_REPORT_RATE_LIMIT = 10;
 const ERROR_REPORT_RATE_WINDOW_SEC = 60 * 60;
+const ERROR_REPORT_DAILY_CAP = 30;
 const MAX_ERROR_MESSAGE_LENGTH = 1400;
 const MAX_ERROR_PROPS_BYTES = 3500;
 const ALLOWED_ERROR_REPORT_PLATFORMS = new Set(["website", "cli", "android", "desktop"]);
@@ -52,6 +53,19 @@ function cleanReportText(value: unknown, maxLength: number): string {
     .replace(/\b(password|token|api[_-]?key)\s*([=:])\s*[^\s,;]+/gi, "$1$2[redacted]")
     .trim();
   return new TextDecoder().decode(new TextEncoder().encode(cleaned).slice(0, maxLength));
+}
+
+const NON_BUG_ERROR_PATTERNS = [
+  /\b(quota\s*(exhausted|exceeded|depleted|reached|limit|used|denied)|out of quota|no quota|insufficient\s*(quota|credits?|balance|coins?|tokens?|funds?)|not enough\s*(credits?|coins?|quota|balance)|daily\s*(token\s*)?limit|monthly\s*limit|usage\s*limit|token\s*limit|starter[_\s-]?quota|claim[_\s-]?starter|free\s*tier|paid[_\s-]?only|ultra[_\s-]?only|upgrade\s*(required|to\s+|your\s+plan)|plan\s*(required|limit)|pass\s*expired|subscription\s*expired|payment\s*required|http\s*402)\b/i,
+  /\b(rate[_\s-]?limit(?:ed|ing)?|too many requests|slow[_\s-]?down|queue[_\s-]?timeout|queue wait timed out|concurrency[_\s-]?limit|high traffic|try again in\s+\d|cooldown|http\s*429)\b/i,
+  /\b(not[_\s-]?signed[_\s-]?in|please sign in|sign in to|log in to|login\s*(required|denied|expired)|session\s*(has\s*)?expired|invalid\s*(login|credentials?|email|password|otp|code|token|voucher|discount)|wrong\s*password|incorrect\s*password|email not confirmed|already\s*(registered|exists)|account\s*(already|banned|suspended|disabled|locked)|user\s*banned|banned|suspended|unauthorized|forbidden|access\s*denied|admin access denied|passphrase|oauth[_\s-]?state[_\s-]?expired|data\s*consent|consent\s*required|accept[_\s-]?data[_\s-]?consent|version[_\s-]?outdated|update\s*required|minimum required version|outdated\s*(version|client|app|cli)|device\s*code\s*expired|authorization\s*denied|http\s*(401|403|426))\b/i,
+  /\b(aborted|aborterror|user\s*cancell?ed|cancell?ed\s*by\s*user|request\s*(was\s*)?aborted|rejected\s*by\s*user|permission\s*denied\s*by\s*user|nothing to undo|no assistant messages|leave shell mode|unknown command|doesn't support images|does not support images|enter a valid|enter a url|please enter|is required|required field|must be at least|voucher\s*expired|discount\s*expired|file\s*too\s*large|image\s*too\s*large|payload\s*too\s*large|http\s*413|no internet|offline|you are offline)\b/i,
+];
+
+function isIntentionalNonBugError(message: string, context = ""): boolean {
+  const combined = `${context} ${message}`.trim();
+  if (combined.length < 3) return true;
+  return NON_BUG_ERROR_PATTERNS.some((pattern) => pattern.test(combined));
 }
 
 function cleanShort(value: unknown, maxLength: number): string {
@@ -381,11 +395,38 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "invalid_error_report" }, 400, undefined, req);
     }
 
+    const context = cleanReportText(props.context, MAX_PROPS_KEY_LENGTH * 4);
+    if (isIntentionalNonBugError(message, context)) {
+      return jsonResponse({ ok: true, notified: false, ignored: true }, 202, undefined, req);
+    }
+
+    // Send only once for the same error on the same platform.
+    const { data: existingReport } = await admin
+      .from("error_reports")
+      .select("id")
+      .eq("platform", platform)
+      .eq("message", message)
+      .limit(1)
+      .maybeSingle();
+    if (existingReport?.id) {
+      return jsonResponse({ ok: true, notified: false, ignored: true, deduplicated: true }, 202, undefined, req);
+    }
+
+    // Cap total new error reports per 24 hours to prevent notification floods.
+    const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const { count: dailyCount } = await admin
+      .from("error_reports")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", since24h);
+    if ((dailyCount ?? 0) >= ERROR_REPORT_DAILY_CAP) {
+      return jsonResponse({ ok: true, notified: false, ignored: true, capped: true }, 202, undefined, req);
+    }
+
     const report = {
       platform,
       message,
       path: path === "/" ? "" : path.split(/[?#]/, 1)[0].slice(0, 256),
-      context: cleanReportText(props.context, MAX_PROPS_KEY_LENGTH * 4),
+      context,
       app_version: cleanReportText(props.app_version, 40),
       created_at: new Date().toISOString(),
     };

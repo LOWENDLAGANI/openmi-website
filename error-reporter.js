@@ -1,5 +1,8 @@
 (function () {
   const TRACK_ENDPOINT = "https://umjlmqeghfrfpduhkits.supabase.co/functions/v1/track";
+  const MAX_SESSION_REPORTS = 3;
+  const TOAST_DURATION_MS = 3000;
+  const STORAGE_KEY = "om_reported_errors";
   const ERROR_SELECTORS = [
     '[role="alert"]',
     ".status-msg.is-error",
@@ -10,21 +13,81 @@
     "#error-message",
   ].join(",");
 
+  const NON_BUG_ERROR_PATTERNS = [
+    /\b(quota\s*(exhausted|exceeded|depleted|reached|limit|used|denied)|out of quota|no quota|insufficient\s*(quota|credits?|balance|coins?|tokens?|funds?)|not enough\s*(credits?|coins?|quota|balance)|daily\s*(token\s*)?limit|monthly\s*limit|usage\s*limit|token\s*limit|starter[_\s-]?quota|claim[_\s-]?starter|free\s*tier|paid[_\s-]?only|ultra[_\s-]?only|upgrade\s*(required|to\s+|your\s+plan)|plan\s*(required|limit)|pass\s*expired|subscription\s*expired|payment\s*required|http\s*402)\b/i,
+    /\b(rate[_\s-]?limit(?:ed|ing)?|too many requests|slow[_\s-]?down|queue[_\s-]?timeout|queue wait timed out|concurrency[_\s-]?limit|high traffic|try again in\s+\d|cooldown|http\s*429)\b/i,
+    /\b(not[_\s-]?signed[_\s-]?in|please sign in|sign in to|log in to|login\s*(required|denied|expired)|session\s*(has\s*)?expired|invalid\s*(login|credentials?|email|password|otp|code|token|voucher|discount)|wrong\s*password|incorrect\s*password|email not confirmed|already\s*(registered|exists)|account\s*(already|banned|suspended|disabled|locked)|user\s*banned|banned|suspended|unauthorized|forbidden|access\s*denied|admin access denied|passphrase|oauth[_\s-]?state[_\s-]?expired|data\s*consent|consent\s*required|accept[_\s-]?data[_\s-]?consent|version[_\s-]?outdated|update\s*required|minimum required version|outdated\s*(version|client|app|cli)|device\s*code\s*expired|authorization\s*denied|http\s*(401|403|426))\b/i,
+    /\b(aborted|aborterror|user\s*cancell?ed|cancell?ed\s*by\s*user|request\s*(was\s*)?aborted|rejected\s*by\s*user|permission\s*denied\s*by\s*user|nothing to undo|no assistant messages|leave shell mode|unknown command|doesn't support images|does not support images|enter a valid|enter a url|please enter|is required|required field|must be at least|voucher\s*expired|discount\s*expired|file\s*too\s*large|image\s*too\s*large|payload\s*too\s*large|http\s*413|no internet|offline|you are offline)\b/i,
+  ];
+
+  const reported = new Set();
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || "[]");
+    if (Array.isArray(saved)) saved.forEach((k) => { if (typeof k === "string") reported.add(k); });
+  } catch {
+    // Ignore storage access errors.
+  }
+  let toastTimer = null;
+
+  function persistReported() {
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(reported)));
+    } catch {
+      // Ignore storage access errors.
+    }
+  }
+
+  function isReportableBugError(message, context) {
+    const cleanMsg = String(message || "").trim();
+    if (cleanMsg.length < 3) return false;
+    const combined = `${String(context || "")} ${cleanMsg}`;
+    return !NON_BUG_ERROR_PATTERNS.some((pattern) => pattern.test(combined));
+  }
+
   function reportText(element) {
-    const copy = element.cloneNode(true);
-    copy.querySelectorAll(".om-error-report").forEach((button) => button.remove());
-    return String(copy.textContent || "").trim().slice(0, 500);
+    return String(element.textContent || "").trim().slice(0, 500);
   }
 
   function visible(element) {
     if (!element.isConnected || element.hidden) return false;
+    if (element.id === "om-report-toast") return false;
     const style = window.getComputedStyle(element);
     return style.display !== "none" && style.visibility !== "hidden" && element.getClientRects().length > 0;
   }
 
-  async function sendReport(button, message, context) {
-    button.disabled = true;
-    button.textContent = "Sending…";
+  function showSubtleToast(text) {
+    let toast = document.getElementById("om-report-toast");
+    if (!toast) {
+      toast = document.createElement("div");
+      toast.id = "om-report-toast";
+      toast.className = "om-report-toast";
+      toast.setAttribute("role", "status");
+      toast.setAttribute("aria-live", "polite");
+      toast.addEventListener("click", () => {
+        toast.classList.remove("is-visible");
+      });
+      document.body.appendChild(toast);
+    }
+    toast.textContent = text;
+    toast.classList.add("is-visible");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.classList.remove("is-visible");
+    }, TOAST_DURATION_MS);
+  }
+
+  async function autoReport(message, context) {
+    const safeMessage = String(message || "").trim().slice(0, 500);
+    const safeContext = String(context || "page error").trim().slice(0, 96);
+    if (!isReportableBugError(safeMessage, safeContext)) return;
+    if (reported.size >= MAX_SESSION_REPORTS) return;
+
+    const key = safeMessage.toLowerCase();
+    if (reported.has(key)) return;
+
+    reported.add(key);
+    persistReported();
+
     try {
       const response = await fetch(TRACK_ENDPOINT, {
         method: "POST",
@@ -34,62 +97,31 @@
           path: window.location.pathname || "/",
           props: {
             platform: "website",
-            message,
-            context: String(context || "page error").slice(0, 96),
+            message: safeMessage,
+            context: safeContext,
             app_version: "website",
           },
         }),
         keepalive: true,
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const result = await response.json();
-      button.textContent = "Sent";
-      button.title = result.notified
-        ? "Report sent to Openmi."
-        : "Report saved, but operator email notification was not delivered.";
-      button.classList.add("is-sent");
+      if (!response.ok) return;
+      const result = await response.json().catch(() => ({}));
+      if (result && result.ok && !result.ignored) {
+        showSubtleToast("Error reported automatically");
+      }
     } catch {
-      button.disabled = false;
-      button.textContent = "Retry";
-      button.title = "Could not send the report. Tap to try again.";
+      // Silent best-effort reporting.
     }
-  }
-
-  function addReportButton(element, context = "page error") {
-    if (element.classList.contains("status-msg") && !element.classList.contains("is-error")) return;
-    if (!visible(element) || element.querySelector(".om-error-report")) return;
-    const message = reportText(element);
-    if (!message) return;
-
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "om-error-report";
-    button.textContent = "Report";
-    button.setAttribute("aria-label", "Send this error report to Openmi");
-    button.title = "Send this error text and page name to Openmi. No chat prompts or stack traces are included.";
-    button.addEventListener("click", () => sendReport(button, message, context));
-    element.appendChild(button);
   }
 
   function scanErrors() {
     document.querySelectorAll(ERROR_SELECTORS).forEach((element) => {
-      addReportButton(element, element.id || element.className || "page error");
+      if (element.classList.contains("status-msg") && !element.classList.contains("is-error")) return;
+      if (!visible(element)) return;
+      const message = reportText(element);
+      if (!message) return;
+      void autoReport(message, element.id || element.className || "page error");
     });
-  }
-
-  function showRuntimeError(message, context) {
-    let surface = document.getElementById("om-runtime-error");
-    if (!surface) {
-      surface = document.createElement("div");
-      surface.id = "om-runtime-error";
-      surface.className = "om-runtime-error";
-      surface.setAttribute("role", "alert");
-      document.body.appendChild(surface);
-    }
-    const text = document.createElement("span");
-    text.textContent = String(message || "Unexpected application error").slice(0, 1400);
-    surface.replaceChildren(text);
-    addReportButton(surface, context);
   }
 
   const style = document.createElement("link");
@@ -106,10 +138,11 @@
   });
 
   window.addEventListener("error", (event) => {
-    if (event.message) showRuntimeError(event.message, "JavaScript runtime");
+    if (event.message) void autoReport(event.message, "JavaScript runtime");
   });
   window.addEventListener("unhandledrejection", (event) => {
     const reason = event.reason;
-    showRuntimeError(reason instanceof Error ? reason.message : String(reason || "Unhandled promise rejection"), "Unhandled promise rejection");
+    const msg = reason instanceof Error ? reason.message : String(reason || "Unhandled promise rejection");
+    void autoReport(msg, "Unhandled promise rejection");
   });
 })();
