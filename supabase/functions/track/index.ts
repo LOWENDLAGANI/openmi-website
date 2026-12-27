@@ -310,7 +310,9 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405, undefined, req);
 
   const clientIp = getClientIp(req);
-  const rl = await checkRateLimit("track", clientIp, TRACK_RATE_LIMIT, TRACK_RATE_WINDOW_SEC);
+  const rl = await checkRateLimit("track", clientIp, TRACK_RATE_LIMIT, TRACK_RATE_WINDOW_SEC, {
+    localOnly: true,
+  });
   if (!rl.allowed) {
     return jsonResponse(
       {

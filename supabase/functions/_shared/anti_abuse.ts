@@ -547,11 +547,11 @@ function expandIpv6(ip: string): string[] | null {
 export async function verifyTurnstileToken(
   token: string,
   clientIp: string | null,
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; error?: string; degraded?: boolean }> {
   const secret = (Deno.env.get("TURNSTILE_SECRET_KEY") ?? "").trim();
   if (!secret) {
-    console.warn("[anti_abuse] TURNSTILE_SECRET_KEY is not configured; failing closed.");
-    return { ok: false, error: "captcha_misconfigured" };
+    console.warn("[anti_abuse] TURNSTILE_SECRET_KEY is not configured; failing open.");
+    return { ok: true, degraded: true };
   }
   const cleanToken = token.trim();
   if (!cleanToken) {
@@ -571,7 +571,8 @@ export async function verifyTurnstileToken(
       signal: AbortSignal.timeout(5000),
     });
     if (!resp.ok) {
-      return { ok: false, error: "captcha_verify_unavailable" };
+      console.warn("[anti_abuse] Turnstile siteverify returned HTTP", resp.status, "— failing open.");
+      return { ok: true, degraded: true };
     }
     const json = (await resp.json()) as { success?: boolean; "error-codes"?: string[] };
     if (json.success === true) {
@@ -584,7 +585,7 @@ export async function verifyTurnstileToken(
         : "captcha_failed",
     };
   } catch (err) {
-    console.error("[anti_abuse] Turnstile verification failed:", err);
-    return { ok: false, error: "captcha_verify_unavailable" };
+    console.warn("[anti_abuse] Turnstile verification unavailable — failing open:", err);
+    return { ok: true, degraded: true };
   }
 }

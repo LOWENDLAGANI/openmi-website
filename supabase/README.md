@@ -28,6 +28,6 @@ This directory contains the SQL migrations, Row-Level Security (RLS) policies, S
 
 ## Security Invariants
 
-1. **Fail-closed rate limiting:** `_shared/rate_limit.ts` fails closed if secrets are missing or Upstash is unreachable. Local development bypasses require explicit `RATE_LIMIT_BYPASS_DEV=true`.
+1. **Fail-open hybrid rate limiting:** `_shared/rate_limit.ts` always enforces a per-isolate in-memory limit as a fast L1 guard and automatic fallback, and syncs distributed counts to Upstash Redis in a single atomic `EVAL` when configured and healthy. If Upstash is missing, unreachable, or over quota, it trips a 60s circuit breaker and fails open to the local in-memory limiter (high-volume `track` funnel analytics stays local-only). Local development bypasses require explicit `RATE_LIMIT_BYPASS_DEV=true`.
 2. **Strict CORS:** `_shared/cors.ts` restricts `Access-Control-Allow-Origin` to `https://www.openmi.space` (and `https://openmi.space`, plus optional `CORS_ALLOWED_ORIGINS` for dev/preview). Never use `*`.
 3. **JWT gateway check:** New Edge Functions MUST leave `verify_jwt = true` unless they explicitly expose an unauthenticated route and call `verifyAuthenticatedUser()` on every authenticated route.

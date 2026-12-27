@@ -1,9 +1,26 @@
-// Lightweight Upstash Redis REST helper for Admin Panel Vercel API routes.
-// Uses UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN when configured.
+// Hybrid in-memory + optional Upstash Redis REST helper for Admin Panel Vercel API routes.
+// Uses UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN when configured and healthy.
+// Always fails open to bounded in-memory lockout and session revocation when Upstash is
+// unconfigured, unreachable, timed out, or over quota, with a short circuit breaker to
+// avoid repeated latency spikes and unnecessary Redis commands.
 
-const REDIS_TIMEOUT_MS = 2500;
+const REDIS_TIMEOUT_MS = 2000;
+const REDIS_CIRCUIT_COOLDOWN_MS = 60_000;
 const ADMIN_MAX_FAILURES = 5;
 const ADMIN_LOCKOUT_SECS = 900; // 15 minutes
+const LOCAL_MAX_ENTRIES = 2000;
+
+const localLoginState = new Map();
+const localRevokedNonces = new Map();
+let localRevokedBeforeMs = 0;
+let redisCircuitOpenUntilMs = 0;
+
+export function _resetLocalUpstashStateForTests() {
+  localLoginState.clear();
+  localRevokedNonces.clear();
+  localRevokedBeforeMs = 0;
+  redisCircuitOpenUntilMs = 0;
+}
 
 function getUpstashSettings() {
   const url = String(process.env.UPSTASH_REDIS_REST_URL || "").trim().replace(/\/+$/, "");
@@ -15,6 +32,58 @@ function getUpstashSettings() {
 function getUpstashConfig() {
   const cfg = getUpstashSettings();
   return cfg?.url && cfg.token ? cfg : null;
+}
+
+function isRedisAvailable() {
+  return Boolean(getUpstashConfig()) && Date.now() >= redisCircuitOpenUntilMs;
+}
+
+function tripRedisCircuit() {
+  redisCircuitOpenUntilMs = Date.now() + REDIS_CIRCUIT_COOLDOWN_MS;
+}
+
+function pruneMapByExpiry(map, nowMs, getExpiry) {
+  if (map.size < LOCAL_MAX_ENTRIES) return;
+  for (const [k, v] of map) {
+    if (getExpiry(v) <= nowMs) map.delete(k);
+  }
+  while (map.size >= LOCAL_MAX_ENTRIES) {
+    const oldest = map.keys().next().value;
+    if (oldest === undefined) break;
+    map.delete(oldest);
+  }
+}
+
+function getLocalLoginLockRetrySecs(key, nowMs) {
+  const entry = localLoginState.get(key);
+  if (!entry) return 0;
+  if (entry.lockedUntilMs > nowMs) {
+    return Math.max(1, Math.ceil((entry.lockedUntilMs - nowMs) / 1000));
+  }
+  if (entry.expiresAtMs <= nowMs) {
+    localLoginState.delete(key);
+  }
+  return 0;
+}
+
+function recordLocalLoginAttempt(key, nowMs) {
+  pruneMapByExpiry(localLoginState, nowMs, (e) => Math.max(e.lockedUntilMs, e.expiresAtMs));
+  const existing = localLoginState.get(key);
+  const count = existing && existing.expiresAtMs > nowMs ? existing.count : 0;
+  const nextCount = count + 1;
+  if (nextCount >= ADMIN_MAX_FAILURES) {
+    localLoginState.set(key, {
+      count: 0,
+      lockedUntilMs: nowMs + ADMIN_LOCKOUT_SECS * 1000,
+      expiresAtMs: nowMs + ADMIN_LOCKOUT_SECS * 1000,
+    });
+  } else {
+    localLoginState.set(key, {
+      count: nextCount,
+      lockedUntilMs: 0,
+      expiresAtMs: nowMs + ADMIN_LOCKOUT_SECS * 1000,
+    });
+  }
 }
 
 export function getRequestIp(req) {
@@ -37,10 +106,9 @@ export function getRequestIp(req) {
 
 async function redisCommand(command) {
   const cfg = getUpstashConfig();
-  if (!cfg?.url || !cfg.token) {
-    console.warn("[admin:_upstash] UPSTASH_REDIS_REST_URL/TOKEN not configured; lockout and session revocation degraded.");
-    return undefined;
-  }
+  if (!cfg?.url || !cfg.token) return undefined;
+  if (Date.now() < redisCircuitOpenUntilMs) return undefined;
+
   try {
     const resp = await fetch(cfg.url, {
       method: "POST",
@@ -52,17 +120,20 @@ async function redisCommand(command) {
       signal: AbortSignal.timeout(REDIS_TIMEOUT_MS),
     });
     if (!resp.ok) {
-      console.error("[admin:_upstash] Upstash HTTP", resp.status);
+      console.warn("[admin:_upstash] Upstash HTTP", resp.status, "— falling back to local state");
+      tripRedisCircuit();
       return undefined;
     }
     const json = await resp.json();
     if (json && Object.hasOwn(json, "error")) {
-      console.error("[admin:_upstash] Upstash error:", json.error);
+      console.warn("[admin:_upstash] Upstash error:", json.error, "— falling back to local state");
+      tripRedisCircuit();
       return undefined;
     }
     return json?.result;
   } catch (err) {
-    console.error("[admin:_upstash] Upstash request failed:", err);
+    console.warn("[admin:_upstash] Upstash request failed:", err, "— falling back to local state");
+    tripRedisCircuit();
     return undefined;
   }
 }
@@ -91,60 +162,115 @@ return 0
 `;
 
 export async function reserveAdminLoginAttempt(ip) {
-  // Fail closed when Upstash is not configured so production logins never
-  // accept attempts without a working brute-force lockout. For local dev,
-  // configure UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN.
-  if (!getUpstashConfig()) return { status: "unavailable" };
-  if (!ip || ip === "unknown") return { status: "unavailable" };
-  const result = await redisCommand([
-    "EVAL", RESERVE_ADMIN_LOGIN_ATTEMPT, 2,
-    `openmi:admin:lock:${ip}`, `openmi:admin:fail:${ip}`,
-    ADMIN_MAX_FAILURES, ADMIN_LOCKOUT_SECS,
-  ]);
-  if (result === 0) return { status: "allowed" };
-  if (Number.isSafeInteger(result) && result > 0) {
-    return { status: "locked", retryAfterSecs: result };
+  const key = ip && ip !== "unknown" ? ip : "unknown";
+  const nowMs = Date.now();
+
+  // Check local in-memory lockout first so already-locked IPs are blocked
+  // immediately without spending an Upstash Redis command.
+  const localRetry = getLocalLoginLockRetrySecs(key, nowMs);
+  if (localRetry > 0) {
+    return { status: "locked", retryAfterSecs: localRetry };
   }
-  return { status: "unavailable" };
+
+  if (key !== "unknown" && isRedisAvailable()) {
+    const result = await redisCommand([
+      "EVAL", RESERVE_ADMIN_LOGIN_ATTEMPT, 2,
+      `openmi:admin:lock:${key}`, `openmi:admin:fail:${key}`,
+      ADMIN_MAX_FAILURES, ADMIN_LOCKOUT_SECS,
+    ]);
+    if (result === 0) {
+      recordLocalLoginAttempt(key, nowMs);
+      return { status: "allowed" };
+    }
+    if (Number.isSafeInteger(result) && result > 0) {
+      localLoginState.set(key, {
+        count: 0,
+        lockedUntilMs: nowMs + result * 1000,
+        expiresAtMs: nowMs + result * 1000,
+      });
+      return { status: "locked", retryAfterSecs: result };
+    }
+  }
+
+  // Fail open to the in-memory brute-force lockout when Upstash is unconfigured or unavailable.
+  recordLocalLoginAttempt(key, nowMs);
+  return { status: "allowed" };
 }
 
 export async function clearAdminLoginFailures(ip) {
-  if (!ip || ip === "unknown" || !getUpstashConfig()) return;
-  await redisCommand(["DEL", `openmi:admin:fail:${ip}`, `openmi:admin:lock:${ip}`]);
+  const key = ip && ip !== "unknown" ? ip : "unknown";
+  localLoginState.delete(key);
+  if (key === "unknown" || !isRedisAvailable()) return;
+  await redisCommand(["DEL", `openmi:admin:fail:${key}`, `openmi:admin:lock:${key}`]);
 }
 
 export async function revokeAdminSessionNonce(nonce, ttlSecs = 12 * 60 * 60) {
-  if (!nonce || !getUpstashConfig()) return false;
+  if (!nonce) return true;
   const boundedTtl = Math.max(60, Math.min(24 * 60 * 60, Math.ceil(ttlSecs)));
-  const res = await redisCommand(["SET", `openmi:admin:revoked:${nonce}`, "1", "EX", boundedTtl]);
-  return res === "OK";
+  const nowMs = Date.now();
+  pruneMapByExpiry(localRevokedNonces, nowMs, (exp) => exp);
+  localRevokedNonces.set(nonce, nowMs + boundedTtl * 1000);
+
+  if (isRedisAvailable()) {
+    await redisCommand(["SET", `openmi:admin:revoked:${nonce}`, "1", "EX", boundedTtl]);
+  }
+  return true;
 }
 
 export async function revokeAllAdminSessions() {
-  if (!getUpstashConfig()) return false;
-  const nowMs = String(Date.now());
-  const res = await redisCommand(["SET", "openmi:admin:revoked_before", nowMs]);
-  return res === "OK";
+  const nowMs = Date.now();
+  localRevokedBeforeMs = Math.max(localRevokedBeforeMs, nowMs);
+  if (isRedisAvailable()) {
+    await redisCommand(["SET", "openmi:admin:revoked_before", String(nowMs)]);
+  }
+  return true;
 }
 
-// null means revocation could not be checked; false requires a successful
-// lookup (unless both Redis settings are intentionally absent).
+// Checks local revocation state first, then Upstash in a single MGET call.
+// Fails open (returns false) if Upstash is unconfigured or unreachable so
+// Redis outages never lock admins out of the panel.
 export async function isAdminSessionRevoked(nonce, issuedAtMs) {
-  if (!getUpstashConfig()) return false;
-  const revoked = await redisCommand(["GET", `openmi:admin:revoked:${nonce}`]);
-  if (revoked === "1") return true;
-  if (revoked !== null) return null;
+  const nowMs = Date.now();
+  const localNonceExp = localRevokedNonces.get(nonce);
+  if (localNonceExp !== undefined) {
+    if (localNonceExp > nowMs) return true;
+    localRevokedNonces.delete(nonce);
+  }
+  if (localRevokedBeforeMs > 0 && issuedAtMs <= localRevokedBeforeMs) {
+    return true;
+  }
 
-  const raw = await redisCommand(["GET", "openmi:admin:revoked_before"]);
-  if (raw === null) return false;
-  if (typeof raw !== "string" || !/^\d+$/.test(raw)) return null;
-  const revokedBefore = Number(raw);
-  if (!Number.isSafeInteger(revokedBefore) || revokedBefore <= 0) return null;
-  return issuedAtMs <= revokedBefore;
+  if (!isRedisAvailable()) return false;
+
+  const res = await redisCommand([
+    "MGET",
+    `openmi:admin:revoked:${nonce}`,
+    "openmi:admin:revoked_before",
+  ]);
+  if (!Array.isArray(res) || res.length < 2) {
+    // Upstash unavailable or unexpected reply — fail open using local state.
+    return false;
+  }
+
+  const [revoked, rawBefore] = res;
+  if (revoked === "1") {
+    pruneMapByExpiry(localRevokedNonces, nowMs, (exp) => exp);
+    localRevokedNonces.set(nonce, nowMs + 12 * 60 * 60 * 1000);
+    return true;
+  }
+
+  if (typeof rawBefore === "string" && /^\d+$/.test(rawBefore)) {
+    const revokedBefore = Number(rawBefore);
+    if (Number.isSafeInteger(revokedBefore) && revokedBefore > 0) {
+      localRevokedBeforeMs = Math.max(localRevokedBeforeMs, revokedBefore);
+      return issuedAtMs <= revokedBefore;
+    }
+  }
+  return false;
 }
 
 export async function clearUserCooldown(userId) {
-  if (!userId || !getUpstashConfig()) return;
+  if (!userId || !isRedisAvailable()) return;
   await redisCommand([
     "DEL",
     `openmi:rl:cooldown:${userId}`,
@@ -194,7 +320,7 @@ return out
 `;
 
 export async function getProviderQueueSnapshot() {
-  if (!getUpstashConfig()) return null;
+  if (!isRedisAvailable()) return null;
   const rows = await redisCommand(["EVAL", QUEUE_SNAPSHOT_LUA, 1, "openmi:q:pools", Date.now()]);
   if (!Array.isArray(rows)) return null;
   return rows
