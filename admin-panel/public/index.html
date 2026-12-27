@@ -990,6 +990,25 @@
         </div>
 
         <div class="field field-span-2">
+          <label>Thinking / Reasoning Access by Tier</label>
+          <div style="display:flex;flex-wrap:wrap;gap:18px;margin-top:6px;">
+            <label style="display:inline-flex;align-items:center;gap:8px;font-weight:600;">
+              <input id="free-thinking-enabled" type="checkbox" checked />
+              Allow Thinking — Free Tier
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:8px;font-weight:600;">
+              <input id="paid-thinking-enabled" type="checkbox" checked />
+              Allow Thinking — Paid Tier
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:8px;font-weight:600;">
+              <input id="ultra-thinking-enabled" type="checkbox" checked />
+              Allow Thinking — Ultra Tier
+            </label>
+          </div>
+          <span class="field-help">Uncheck a tier to disable thinking on managed Openmi Cloud requests for that tier — <code>/functions/v1/chat</code> automatically sends <code>reasoning_effort: "none"</code> and falls back to <code>"low"</code> if the model rejects <code>"none"</code>. BYOK requests are unaffected.</span>
+        </div>
+
+        <div class="field field-span-2">
           <label style="display:inline-flex;align-items:center;gap:8px;font-weight:600;">
             <input id="queue-enabled" type="checkbox" checked />
             Enable Per-Provider Priority Queue (Ultra &gt; Paid &gt; Free + AIMD 429 Throttling)

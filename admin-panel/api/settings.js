@@ -217,6 +217,9 @@ function formatSettings(row, supabaseUrl) {
     paid_max_input_tokens: typeof row?.paid_max_input_tokens === "number" ? row.paid_max_input_tokens : 180000,
     free_max_output_tokens: typeof row?.free_max_output_tokens === "number" ? row.free_max_output_tokens : 8192,
     paid_max_output_tokens: typeof row?.paid_max_output_tokens === "number" ? row.paid_max_output_tokens : 16384,
+    free_thinking_enabled: row?.free_thinking_enabled !== false,
+    paid_thinking_enabled: row?.paid_thinking_enabled !== false,
+    ultra_thinking_enabled: row?.ultra_thinking_enabled !== false,
     ip_chat_rpm: typeof row?.ip_chat_rpm === "number" ? row.ip_chat_rpm : 90,
     global_chat_rpm: typeof row?.global_chat_rpm === "number" ? row.global_chat_rpm : 600,
     global_daily_token_limit:
@@ -562,6 +565,11 @@ export default async function handler(req, res) {
             return sendJson(res, 400, { error: `${field} must be >= 256` });
           }
           patch[field] = Math.floor(v);
+        }
+      }
+      for (const field of ["free_thinking_enabled", "paid_thinking_enabled", "ultra_thinking_enabled"]) {
+        if (typeof body[field] === "boolean") {
+          patch[field] = body[field];
         }
       }
       if (body.queue_enabled !== undefined) {

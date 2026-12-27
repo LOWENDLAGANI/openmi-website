@@ -346,6 +346,9 @@ function renderSettings(s) {
   $("paid-max-input-tokens").value = s.paid_max_input_tokens ?? 180000;
   $("free-max-output-tokens").value = s.free_max_output_tokens ?? 8192;
   $("paid-max-output-tokens").value = s.paid_max_output_tokens ?? 16384;
+  $("free-thinking-enabled").checked = s.free_thinking_enabled !== false;
+  $("paid-thinking-enabled").checked = s.paid_thinking_enabled !== false;
+  $("ultra-thinking-enabled").checked = s.ultra_thinking_enabled !== false;
   $("ip-chat-rpm").value = s.ip_chat_rpm ?? 90;
   $("global-chat-rpm").value = s.global_chat_rpm ?? 600;
   $("global-daily-token-limit").value = s.global_daily_token_limit ?? 20000000;
@@ -2456,6 +2459,9 @@ $("save-provider-btn").addEventListener("click", async () => {
       paid_max_input_tokens: Number($("paid-max-input-tokens").value),
       free_max_output_tokens: Number($("free-max-output-tokens").value),
       paid_max_output_tokens: Number($("paid-max-output-tokens").value),
+      free_thinking_enabled: $("free-thinking-enabled").checked,
+      paid_thinking_enabled: $("paid-thinking-enabled").checked,
+      ultra_thinking_enabled: $("ultra-thinking-enabled").checked,
       ip_chat_rpm: Number($("ip-chat-rpm").value),
       global_chat_rpm: Number($("global-chat-rpm").value),
       global_daily_token_limit: Number($("global-daily-token-limit").value),
