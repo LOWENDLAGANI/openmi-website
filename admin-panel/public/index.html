@@ -1400,7 +1400,7 @@
         <div>
           <h2 id="broadcast-heading">Global Email Broadcast &amp; Compensation</h2>
           <p class="panel-desc">
-            Send an announcement, apology, or invite-back email to your signed-up users via Resend, with optional click-to-claim compensation (Wallet Coins, Permanent Tokens, or Paid/Ultra Pass days) delivered as a unique claim button inside each email.
+            Send an announcement, apology, or invite-back email to your users via Resend — either as batched transactional emails (with per-user click-to-claim compensation links) or as a native Resend Broadcast to a Resend Segment (with built-in unsubscribe, drafts, and scheduling).
           </p>
         </div>
         <div class="panel-head-actions">
@@ -1412,8 +1412,85 @@
       <div id="bc-env-warning" class="bc-banner bc-banner-warn hidden"></div>
 
       <form id="broadcast-form" class="bc-form" novalidate>
+        <div class="bc-mode-switch" role="tablist" aria-label="Broadcast delivery mode">
+          <button type="button" class="bc-mode-btn active" id="bc-mode-batch" data-bc-mode="batch" role="tab" aria-selected="true">
+            <strong>Batched Emails</strong>
+            <span>Per-user claim links &amp; <code>{{email}}</code></span>
+          </button>
+          <button type="button" class="bc-mode-btn" id="bc-mode-resend" data-bc-mode="resend_broadcast" role="tab" aria-selected="false">
+            <strong>Resend Broadcast</strong>
+            <span>Resend Segments, unsubscribe, drafts &amp; scheduling</span>
+          </button>
+        </div>
+
+        <div id="bc-resend-box" class="bc-resend-box hidden">
+          <div class="bc-comp-head">
+            <strong>Resend Broadcast Target &amp; Delivery</strong>
+            <button type="button" class="btn btn-sm btn-secondary" id="bc-resend-refresh-btn">Refresh Resend Data</button>
+          </div>
+          <div id="bc-resend-error" class="bc-banner bc-banner-warn hidden" style="margin-top:0;margin-bottom:10px;"></div>
+
+          <div class="bc-grid-2">
+            <div class="field">
+              <label for="bc-resend-segment">Target Resend Segment</label>
+              <select id="bc-resend-segment" class="select">
+                <option value="">Loading Resend segments…</option>
+              </select>
+              <span class="field-help">Broadcasts are sent to all subscribed contacts in this Resend Segment.</span>
+            </div>
+
+            <div class="field">
+              <label for="bc-resend-new-segment-name">Create New Resend Segment</label>
+              <div class="bc-inline-row">
+                <input id="bc-resend-new-segment-name" type="text" class="input" maxlength="120" placeholder="e.g. Openmi All Users" autocomplete="off" />
+                <button type="button" class="btn btn-secondary" id="bc-resend-create-segment-btn">+ Create</button>
+              </div>
+              <span class="field-help">Creates a new Segment directly in your Resend account.</span>
+            </div>
+          </div>
+
+          <div class="bc-resend-sync-row">
+            <div class="field" style="flex:1;min-width:220px;">
+              <label for="bc-sync-audience">Sync Supabase Users into Selected Segment</label>
+              <select id="bc-sync-audience" class="select">
+                <option value="all">All signed-up users</option>
+                <option value="free">Free users only</option>
+                <option value="paid">Active Paid Pass users</option>
+                <option value="ultra">Active Ultra Pass users</option>
+                <option value="unconfirmed">Unconfirmed email sign-ups</option>
+                <option value="waitlist">Active Waitlist entries</option>
+                <option value="all_and_waitlist">All signed-up users + Active Waitlist</option>
+              </select>
+              <span class="field-help">Adds users to the selected Resend Segment while preserving existing unsubscribe preferences.</span>
+            </div>
+            <button type="button" class="btn btn-secondary" id="bc-resend-sync-btn">Sync Users to Segment</button>
+          </div>
+
+          <div class="bc-grid-3" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:12px;">
+            <div class="field">
+              <label for="bc-resend-name">Broadcast Name (internal, optional)</label>
+              <input id="bc-resend-name" type="text" class="input" maxlength="120" placeholder="Defaults to Subject" />
+            </div>
+
+            <div class="field">
+              <label for="bc-resend-send-mode">Delivery Timing</label>
+              <select id="bc-resend-send-mode" class="select">
+                <option value="send">Send immediately</option>
+                <option value="draft">Save as Draft in Resend</option>
+                <option value="schedule">Schedule for later</option>
+              </select>
+            </div>
+
+            <div class="field hidden" id="bc-resend-schedule-field">
+              <label for="bc-resend-scheduled-at">Schedule Date &amp; Time (local)</label>
+              <input id="bc-resend-scheduled-at" type="datetime-local" class="input mono" />
+              <span class="field-help">Converted to UTC ISO-8601 when sent to Resend.</span>
+            </div>
+          </div>
+        </div>
+
         <div class="bc-grid-2">
-          <div class="field">
+          <div class="field" id="bc-audience-field">
             <label for="bc-audience">Target Audience (banned users always excluded)</label>
             <select id="bc-audience" class="select">
               <option value="all">All signed-up users</option>
@@ -1454,7 +1531,7 @@
         <div class="field">
           <label for="bc-message">Message Body</label>
           <textarea id="bc-message" class="input bc-textarea" rows="7" placeholder="Write your message here. Separate paragraphs with blank lines. You can optionally use {{email}} to insert the recipient's email address." required></textarea>
-          <span class="field-help">Blank lines become paragraphs. HTML is escaped safely and wrapped in the Openmi branded email layout.</span>
+          <span class="field-help" id="bc-message-help">Blank lines become paragraphs. HTML is escaped safely and wrapped in the Openmi branded email layout.</span>
         </div>
 
         <div class="bc-grid-2">
@@ -1468,7 +1545,11 @@
           </div>
         </div>
 
-        <div class="bc-comp-box">
+        <div id="bc-resend-comp-note" class="bc-banner bc-banner-info hidden">
+          Resend Broadcasts send one shared template to your selected Segment with an automatic <code>{{{RESEND_UNSUBSCRIBE_URL}}}</code> footer. Per-user unique compensation claim links are only available in <strong>Batched Emails</strong> mode (you can still share a Rewards Giveaway Code in your message).
+        </div>
+
+        <div class="bc-comp-box" id="bc-comp-box">
           <div class="bc-comp-head">
             <strong>Optional Click-to-Claim Compensation</strong>
             <span class="hint">Leave all at 0 to send an email without a compensation claim button.</span>
@@ -1519,7 +1600,7 @@
 
         <div class="bc-test-row">
           <div class="field" style="flex:1;min-width:220px;">
-            <label for="bc-test-email">Send a Test Email First (creates a real test claim link if compensation is set)</label>
+            <label for="bc-test-email" id="bc-test-email-label">Send a Test Email First (creates a real test claim link if compensation is set)</label>
             <input id="bc-test-email" type="email" class="input mono" placeholder="you@example.com" autocomplete="off" />
           </div>
           <button type="button" class="btn btn-secondary" id="bc-test-btn">Send Test Email</button>
@@ -1554,6 +1635,29 @@
         <div id="bc-preview-box" class="bc-preview-box hidden">
           <div class="bc-preview-meta" id="bc-preview-meta"></div>
           <iframe id="bc-preview-frame" class="bc-preview-frame" sandbox="" title="Broadcast email preview"></iframe>
+        </div>
+
+        <div id="bc-resend-history-box" class="bc-resend-history-box hidden">
+          <div class="bc-comp-head" style="margin-bottom:10px;">
+            <strong>Recent Resend Broadcasts</strong>
+            <button type="button" class="btn btn-sm btn-secondary" id="bc-resend-history-refresh-btn">Refresh List</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Name / ID</th>
+                  <th>Segment</th>
+                  <th>Status</th>
+                  <th>Created / Scheduled / Sent</th>
+                  <th style="text-align:right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="bc-resend-history-tbody">
+                <tr><td colspan="5" class="empty-cell">Switch to Resend Broadcast mode to load recent broadcasts.</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </form>
     </section>

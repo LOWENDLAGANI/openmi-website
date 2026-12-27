@@ -587,6 +587,8 @@ export function buildBroadcastEmail({
   ctaUrl,
   compensation,
   recipientEmail,
+  includeUnsubscribe = false,
+  unsubscribeUrl = "{{{RESEND_UNSUBSCRIBE_URL}}}",
 }) {
   const cleanSubject = String(subject || "").replace(/[\r\n]+/g, " ").trim();
   const cleanHeading = String(heading || "").replace(/[\r\n]+/g, " ").trim() || cleanSubject;
@@ -596,6 +598,9 @@ export function buildBroadcastEmail({
     : rawMessage;
   const safeCtaUrl = sanitizeHttpUrl(ctaUrl);
   const safeCtaLabel = String(ctaLabel || "").trim() || (safeCtaUrl ? "Open Openmi" : "");
+  const resolvedUnsubscribeUrl = includeUnsubscribe
+    ? String(unsubscribeUrl || "{{{RESEND_UNSUBSCRIBE_URL}}}").trim()
+    : "";
 
   const coins = Math.max(0, Math.floor(Number(compensation?.coins) || 0));
   const tokens = Math.max(0, Math.floor(Number(compensation?.tokens) || 0));
@@ -636,6 +641,9 @@ export function buildBroadcastEmail({
   textParts.push(
     "Need help? Reply to this email, contact support@openmi.space, or visit https://www.openmi.space/support.\n— The Openmi Team",
   );
+  if (resolvedUnsubscribeUrl) {
+    textParts.push(`Unsubscribe: ${resolvedUnsubscribeUrl}`);
+  }
   const text = textParts.filter(Boolean).join("\n\n");
 
   const paragraphs = personalizedMessage
@@ -672,6 +680,12 @@ export function buildBroadcastEmail({
       </div>`
     : "";
 
+  const unsubscribeHtml = resolvedUnsubscribeUrl
+    ? `<p style="margin:10px 0 0;font-size:11.5px;color:#8b8b95;line-height:1.5;">
+          Don't want to receive announcements like this? <a href="${escapeHtml(resolvedUnsubscribeUrl)}" style="color:#6e6e77;text-decoration:underline;">Unsubscribe</a>.
+        </p>`
+    : "";
+
   const html = `
   <div style="background:#f5f5f7;padding:28px 14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,sans-serif;color:#141417;line-height:1.6;">
     <div style="max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e7e7ec;border-radius:16px;overflow:hidden;box-shadow:0 6px 24px rgba(20,20,23,0.06);">
@@ -689,6 +703,7 @@ export function buildBroadcastEmail({
         <p style="margin:0;font-size:12px;color:#6e6e77;line-height:1.55;">
           Sent to registered Openmi users. Need help or have feedback? Contact <a href="mailto:support@openmi.space" style="color:#9d174d;text-decoration:none;font-weight:600;">support@openmi.space</a> or visit <a href="https://www.openmi.space/support" style="color:#9d174d;text-decoration:none;font-weight:600;">openmi.space/support</a>.
         </p>
+        ${unsubscribeHtml}
       </div>
     </div>
   </div>`.trim();
@@ -787,4 +802,268 @@ export async function sendBatchEmails(messages, { pauseMs = 0 } = {}) {
   }
   return { ok: failed === 0, sent, failed, errors };
 }
+
+async function resendApiRequest(path, { method = "GET", body } = {}) {
+  const apiKey = String(process.env.RESEND_API_KEY || "").trim();
+  if (!apiKey) {
+    return {
+      ok: false,
+      status: 503,
+      data: null,
+      error: "RESEND_API_KEY not configured on admin-panel",
+    };
+  }
+
+  const headers = { Authorization: `Bearer ${apiKey}` };
+  const init = { method, headers };
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(body);
+  }
+
+  try {
+    const resp = await fetch(`https://api.resend.com${path}`, init);
+    let data = null;
+    try {
+      data = await resp.json();
+    } catch {
+      // ignore empty or non-JSON response bodies
+    }
+    if (!resp.ok) {
+      const detail = data?.message || data?.error || `HTTP ${resp.status}`;
+      const retryAfterSec = Number(resp.headers?.get?.("retry-after"));
+      return {
+        ok: false,
+        status: resp.status,
+        data,
+        error: detail,
+        retryAfterMs: Number.isFinite(retryAfterSec) && retryAfterSec > 0 ? retryAfterSec * 1000 : 0,
+      };
+    }
+    return { ok: true, status: resp.status, data, error: "" };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      data: null,
+      error: err?.message || String(err),
+    };
+  }
+}
+
+export async function listResendSegments(limit = 100) {
+  const safeLimit = Math.max(1, Math.min(100, Math.floor(Number(limit) || 100)));
+  const res = await resendApiRequest(`/segments?limit=${safeLimit}`);
+  if (!res.ok) {
+    return { ok: false, status: res.status, segments: [], error: res.error };
+  }
+  const raw = Array.isArray(res.data?.data) ? res.data.data : [];
+  const segments = raw
+    .filter((s) => s && s.id)
+    .map((s) => ({
+      id: String(s.id),
+      name: String(s.name || s.id),
+      created_at: s.created_at ? String(s.created_at) : "",
+    }));
+  return { ok: true, status: res.status, segments };
+}
+
+export async function createResendSegment(name) {
+  const cleanName = String(name || "").replace(/[\r\n]+/g, " ").trim().slice(0, 120);
+  if (!cleanName) {
+    return { ok: false, status: 400, segment: null, error: "Segment name is required." };
+  }
+  const res = await resendApiRequest("/segments", {
+    method: "POST",
+    body: { name: cleanName },
+  });
+  if (!res.ok) {
+    return { ok: false, status: res.status, segment: null, error: res.error };
+  }
+  return {
+    ok: true,
+    status: res.status,
+    segment: {
+      id: String(res.data?.id || ""),
+      name: String(res.data?.name || cleanName),
+      created_at: new Date().toISOString(),
+    },
+  };
+}
+
+export async function syncContactsToResendSegment(segmentId, emails, { pauseMs = 550 } = {}) {
+  const cleanSegmentId = String(segmentId || "").trim();
+  if (!cleanSegmentId) {
+    return { ok: false, synced: 0, failed: emails?.length || 0, errors: [{ email: "*", error: "Segment ID is required." }] };
+  }
+  if (!Array.isArray(emails) || emails.length === 0) {
+    return { ok: true, synced: 0, failed: 0, errors: [] };
+  }
+
+  let synced = 0;
+  let failed = 0;
+  const errors = [];
+
+  for (let i = 0; i < emails.length; i++) {
+    const email = String(emails[i] || "").trim();
+    if (!isValidEmailAddress(email)) {
+      failed++;
+      errors.push({ email: email || "(empty)", error: "Invalid email address" });
+      continue;
+    }
+
+    let res = await resendApiRequest("/contacts", {
+      method: "POST",
+      body: {
+        email,
+        segments: [{ id: cleanSegmentId }],
+      },
+    });
+
+    if (!res.ok && res.status === 429) {
+      const waitMs = Math.min(2000, Math.max(600, res.retryAfterMs || 1000));
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+      res = await resendApiRequest("/contacts", {
+        method: "POST",
+        body: {
+          email,
+          segments: [{ id: cleanSegmentId }],
+        },
+      });
+    }
+
+    // If the contact already exists and POST /contacts returns conflict, attach to segment directly
+    // so we preserve the contact's existing unsubscribed status.
+    if (!res.ok && (res.status === 409 || /already exists/i.test(res.error))) {
+      res = await resendApiRequest(
+        `/contacts/${encodeURIComponent(email)}/segments/${encodeURIComponent(cleanSegmentId)}`,
+        { method: "POST" },
+      );
+    }
+
+    if (res.ok) {
+      synced++;
+    } else {
+      failed++;
+      errors.push({ email, error: res.error || "Sync failed" });
+      // Stop early on auth errors (invalid/restricted API key)
+      if (res.status === 401 || res.status === 403) {
+        const remaining = emails.length - i - 1;
+        failed += remaining;
+        break;
+      }
+    }
+
+    if (pauseMs > 0 && i < emails.length - 1) {
+      await new Promise((resolve) => setTimeout(resolve, pauseMs));
+    }
+  }
+
+  return { ok: failed === 0, synced, failed, errors };
+}
+
+export async function listResendBroadcasts(limit = 30) {
+  const safeLimit = Math.max(1, Math.min(100, Math.floor(Number(limit) || 30)));
+  const res = await resendApiRequest(`/broadcasts?limit=${safeLimit}`);
+  if (!res.ok) {
+    return { ok: false, status: res.status, broadcasts: [], error: res.error };
+  }
+  const raw = Array.isArray(res.data?.data) ? res.data.data : [];
+  const broadcasts = raw
+    .filter((b) => b && b.id)
+    .map((b) => ({
+      id: String(b.id),
+      segment_id: String(b.segment_id || b.audience_id || ""),
+      name: String(b.name || ""),
+      status: String(b.status || "draft"),
+      created_at: b.created_at ? String(b.created_at) : "",
+      scheduled_at: b.scheduled_at ? String(b.scheduled_at) : "",
+      sent_at: b.sent_at ? String(b.sent_at) : "",
+    }));
+  return { ok: true, status: res.status, broadcasts };
+}
+
+export async function createResendBroadcast({
+  segmentId,
+  from,
+  subject,
+  replyTo,
+  html,
+  text,
+  name,
+  send = false,
+  scheduledAt = "",
+}) {
+  const cleanSegmentId = String(segmentId || "").trim();
+  if (!cleanSegmentId) {
+    return { ok: false, status: 400, id: "", error: "Resend Segment is required." };
+  }
+  const sender =
+    (from && isValidFromAddress(from) ? String(from).trim() : "") || getDefaultBroadcastFrom();
+
+  const payload = {
+    segment_id: cleanSegmentId,
+    from: sender,
+    subject: String(subject || "").trim(),
+    html: String(html || ""),
+    text: String(text || ""),
+  };
+  if (name && String(name).trim()) {
+    payload.name = String(name).replace(/[\r\n]+/g, " ").trim().slice(0, 120);
+  }
+  if (replyTo && isValidEmailAddress(replyTo)) {
+    payload.reply_to = String(replyTo).trim();
+  }
+  if (send) {
+    payload.send = true;
+    if (scheduledAt && String(scheduledAt).trim()) {
+      payload.scheduled_at = String(scheduledAt).trim();
+    }
+  }
+
+  const res = await resendApiRequest("/broadcasts", {
+    method: "POST",
+    body: payload,
+  });
+  if (!res.ok) {
+    return { ok: false, status: res.status, id: "", data: res.data, error: res.error };
+  }
+  return {
+    ok: true,
+    status: res.status,
+    id: String(res.data?.id || ""),
+    data: res.data,
+  };
+}
+
+export async function sendResendBroadcast(broadcastId, { scheduledAt = "" } = {}) {
+  const cleanId = String(broadcastId || "").trim();
+  if (!cleanId) {
+    return { ok: false, status: 400, id: "", error: "Broadcast ID is required." };
+  }
+  const body = scheduledAt && String(scheduledAt).trim() ? { scheduled_at: String(scheduledAt).trim() } : {};
+  const res = await resendApiRequest(`/broadcasts/${encodeURIComponent(cleanId)}/send`, {
+    method: "POST",
+    body,
+  });
+  if (!res.ok) {
+    return { ok: false, status: res.status, id: cleanId, error: res.error };
+  }
+  return { ok: true, status: res.status, id: String(res.data?.id || cleanId), data: res.data };
+}
+
+export async function deleteResendBroadcast(broadcastId) {
+  const cleanId = String(broadcastId || "").trim();
+  if (!cleanId) {
+    return { ok: false, status: 400, id: "", error: "Broadcast ID is required." };
+  }
+  const res = await resendApiRequest(`/broadcasts/${encodeURIComponent(cleanId)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    return { ok: false, status: res.status, id: cleanId, error: res.error };
+  }
+  return { ok: true, status: res.status, id: String(res.data?.id || cleanId), data: res.data };
+}
+
 

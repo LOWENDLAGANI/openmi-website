@@ -2,11 +2,18 @@ import crypto from "node:crypto";
 import { readBody, requireAdminAuth, sendJson, supabaseFetch } from "./_supabase.js";
 import {
   buildBroadcastEmail,
+  createResendBroadcast,
+  createResendSegment,
+  deleteResendBroadcast,
   getDefaultBroadcastFrom,
   isValidEmailAddress,
   isValidFromAddress,
+  listResendBroadcasts,
+  listResendSegments,
   sendBatchEmails,
+  sendResendBroadcast,
   sendUserEmail,
+  syncContactsToResendSegment,
 } from "./_email.js";
 
 const VALID_AUDIENCES = new Set([
@@ -20,6 +27,8 @@ const VALID_AUDIENCES = new Set([
 ]);
 
 const MAX_BATCH_SIZE = 50;
+const MAX_SYNC_BATCH_SIZE = 20;
+const RESEND_ID_RE = /^[A-Za-z0-9_-]{4,128}$/;
 const CLAIM_BASE_URL = "https://www.openmi.space/claim";
 
 function isCurrentlyBanned(user) {
@@ -296,10 +305,164 @@ export default async function handler(req, res) {
     const body = await readBody(req);
     const action = String(body.action || "preview").trim().toLowerCase();
 
+    if (action === "resend_meta") {
+      if (!String(process.env.RESEND_API_KEY || "").trim()) {
+        return sendJson(res, 200, {
+          ok: false,
+          resend_configured: false,
+          segments: [],
+          broadcasts: [],
+          error: "RESEND_API_KEY is not configured on admin-panel.",
+        });
+      }
+      const [segRes, bcRes] = await Promise.all([
+        listResendSegments(100),
+        listResendBroadcasts(30),
+      ]);
+      const restrictedHint =
+        segRes.status === 401 || segRes.status === 403 || bcRes.status === 401 || bcRes.status === 403
+          ? " Make sure RESEND_API_KEY is a full-access Resend key (sending-only keys cannot access Segments or Broadcasts)."
+          : "";
+      return sendJson(res, 200, {
+        ok: segRes.ok && bcRes.ok,
+        resend_configured: true,
+        segments: segRes.segments || [],
+        broadcasts: bcRes.broadcasts || [],
+        segments_error: segRes.ok ? "" : `${segRes.error || "Failed to load segments"}${restrictedHint}`,
+        broadcasts_error: bcRes.ok ? "" : `${bcRes.error || "Failed to load broadcasts"}${restrictedHint}`,
+      });
+    }
+
+    if (action === "resend_create_segment") {
+      if (!String(process.env.RESEND_API_KEY || "").trim()) {
+        return sendJson(res, 503, { error: "RESEND_API_KEY is not configured on admin-panel." });
+      }
+      const name = String(body.name || "").replace(/[\r\n]+/g, " ").trim();
+      if (!name || name.length > 120) {
+        return sendJson(res, 400, { error: "Segment name is required (max 120 characters)." });
+      }
+      const created = await createResendSegment(name);
+      if (!created.ok) {
+        return sendJson(res, created.status >= 400 && created.status < 600 ? created.status : 502, {
+          error: created.error || "Failed to create Resend segment.",
+        });
+      }
+      return sendJson(res, 200, { ok: true, segment: created.segment });
+    }
+
+    if (action === "audience_recipients") {
+      const audience = String(body.audience || "all").trim().toLowerCase();
+      if (!VALID_AUDIENCES.has(audience)) {
+        return sendJson(res, 400, { error: `Unknown audience: ${audience}` });
+      }
+      const dataset = await loadAudienceDataset();
+      const matched = selectRecipientsForAudience(dataset, audience);
+      const emails = matched.map((r) => r.email);
+      return sendJson(res, 200, {
+        ok: true,
+        audience,
+        total: emails.length,
+        emails,
+      });
+    }
+
+    if (action === "resend_sync_contacts") {
+      if (!String(process.env.RESEND_API_KEY || "").trim()) {
+        return sendJson(res, 503, { error: "RESEND_API_KEY is not configured on admin-panel." });
+      }
+      const segmentId = String(body.segment_id || "").trim();
+      if (!RESEND_ID_RE.test(segmentId)) {
+        return sendJson(res, 400, { error: "Select a valid Resend Segment first." });
+      }
+      const rawEmails = Array.isArray(body.emails)
+        ? body.emails
+        : Array.isArray(body.recipients)
+          ? body.recipients.map((r) => r?.email)
+          : [];
+      if (rawEmails.length === 0) {
+        return sendJson(res, 400, { error: "No emails provided to sync." });
+      }
+      if (rawEmails.length > MAX_SYNC_BATCH_SIZE) {
+        return sendJson(res, 400, { error: `Sync batch size exceeds limit of ${MAX_SYNC_BATCH_SIZE}.` });
+      }
+      const seen = new Set();
+      const validEmails = [];
+      for (const raw of rawEmails) {
+        const email = String(raw || "").trim();
+        if (!isValidEmailAddress(email)) continue;
+        const key = email.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        validEmails.push(email);
+      }
+      const pauseMs = Number.isFinite(Number(body.pause_ms))
+        ? Math.max(0, Math.min(2000, Math.floor(Number(body.pause_ms))))
+        : 550;
+      const syncRes = await syncContactsToResendSegment(segmentId, validEmails, { pauseMs });
+      return sendJson(res, 200, {
+        ok: syncRes.ok,
+        segment_id: segmentId,
+        attempted: validEmails.length,
+        synced: syncRes.synced,
+        failed: syncRes.failed,
+        errors: syncRes.errors,
+      });
+    }
+
+    if (action === "resend_broadcast_send") {
+      if (!String(process.env.RESEND_API_KEY || "").trim()) {
+        return sendJson(res, 503, { error: "RESEND_API_KEY is not configured on admin-panel." });
+      }
+      const broadcastId = String(body.broadcast_id || "").trim();
+      if (!RESEND_ID_RE.test(broadcastId)) {
+        return sendJson(res, 400, { error: "Invalid Resend broadcast ID." });
+      }
+      const rawScheduled = String(body.scheduled_at || "").trim();
+      let scheduledAt = "";
+      if (rawScheduled) {
+        const parsedMs = Date.parse(rawScheduled);
+        if (!Number.isFinite(parsedMs) || parsedMs <= Date.now()) {
+          return sendJson(res, 400, { error: "Scheduled time must be a valid future date/time." });
+        }
+        scheduledAt = new Date(parsedMs).toISOString();
+      }
+      const sent = await sendResendBroadcast(broadcastId, { scheduledAt });
+      if (!sent.ok) {
+        return sendJson(res, sent.status >= 400 && sent.status < 600 ? sent.status : 502, {
+          error: sent.error || "Failed to send Resend broadcast.",
+        });
+      }
+      return sendJson(res, 200, {
+        ok: true,
+        id: sent.id,
+        scheduled_at: scheduledAt || null,
+      });
+    }
+
+    if (action === "resend_broadcast_delete") {
+      if (!String(process.env.RESEND_API_KEY || "").trim()) {
+        return sendJson(res, 503, { error: "RESEND_API_KEY is not configured on admin-panel." });
+      }
+      const broadcastId = String(body.broadcast_id || "").trim();
+      if (!RESEND_ID_RE.test(broadcastId)) {
+        return sendJson(res, 400, { error: "Invalid Resend broadcast ID." });
+      }
+      const deleted = await deleteResendBroadcast(broadcastId);
+      if (!deleted.ok) {
+        return sendJson(res, deleted.status >= 400 && deleted.status < 600 ? deleted.status : 502, {
+          error: deleted.error || "Failed to delete Resend broadcast.",
+        });
+      }
+      return sendJson(res, 200, { ok: true, id: deleted.id });
+    }
+
     const parsed = validateBroadcastInput(body);
     if (parsed.error) {
       return sendJson(res, 400, { error: parsed.error });
     }
+
+    const isResendBroadcastMode =
+      String(body.delivery_mode || "").trim().toLowerCase() === "resend_broadcast";
 
     if (action === "test") {
       const testEmail = String(body.test_email || "").trim();
@@ -308,7 +471,7 @@ export default async function handler(req, res) {
       }
       let compForEmail = null;
       let claimCreated = false;
-      if (parsed.compensation.enabled) {
+      if (!isResendBroadcastMode && parsed.compensation.enabled) {
         const campaignId = `test-${Date.now()}`;
         const created = await createCompensationClaimsBatch(
           [{ email: testEmail, user_id: null }],
@@ -330,7 +493,9 @@ export default async function handler(req, res) {
         ctaLabel: parsed.ctaLabel,
         ctaUrl: parsed.ctaUrl,
         compensation: compForEmail,
-        recipientEmail: testEmail,
+        recipientEmail: isResendBroadcastMode ? "" : testEmail,
+        includeUnsubscribe: isResendBroadcastMode,
+        unsubscribeUrl: "https://www.openmi.space/settings",
       });
       const sendRes = await sendUserEmail({
         to: testEmail,
@@ -357,6 +522,27 @@ export default async function handler(req, res) {
     }
 
     if (action === "preview") {
+      if (isResendBroadcastMode) {
+        const preview = buildBroadcastEmail({
+          subject: parsed.subject,
+          heading: parsed.heading,
+          message: parsed.message,
+          ctaLabel: parsed.ctaLabel,
+          ctaUrl: parsed.ctaUrl,
+          compensation: null,
+          recipientEmail: "",
+          includeUnsubscribe: true,
+          unsubscribeUrl: "#unsubscribe",
+        });
+        return sendJson(res, 200, {
+          ok: true,
+          delivery_mode: "resend_broadcast",
+          segment_id: String(body.segment_id || "").trim(),
+          from: parsed.from,
+          preview,
+        });
+      }
+
       const audience = String(body.audience || "all").trim().toLowerCase();
       if (!VALID_AUDIENCES.has(audience)) {
         return sendJson(res, 400, { error: `Unknown audience: ${audience}` });
@@ -394,6 +580,74 @@ export default async function handler(req, res) {
         sample_emails: recipients.slice(0, 10).map((r) => r.email),
         recipients,
         preview,
+      });
+    }
+
+    if (action === "resend_broadcast_create") {
+      if (!String(process.env.RESEND_API_KEY || "").trim()) {
+        return sendJson(res, 503, { error: "RESEND_API_KEY is not configured on admin-panel." });
+      }
+      const segmentId = String(body.segment_id || "").trim();
+      if (!RESEND_ID_RE.test(segmentId)) {
+        return sendJson(res, 400, { error: "Select a valid Resend Segment first." });
+      }
+      const sendMode = String(body.send_mode || "send").trim().toLowerCase();
+      if (sendMode !== "send" && sendMode !== "draft" && sendMode !== "schedule") {
+        return sendJson(res, 400, { error: `Invalid send_mode: ${sendMode}` });
+      }
+
+      let scheduledAt = "";
+      if (sendMode === "schedule") {
+        const rawScheduled = String(body.scheduled_at || "").trim();
+        const parsedMs = Date.parse(rawScheduled);
+        if (!rawScheduled || !Number.isFinite(parsedMs) || parsedMs <= Date.now()) {
+          return sendJson(res, 400, { error: "Please choose a valid future date and time to schedule." });
+        }
+        scheduledAt = new Date(parsedMs).toISOString();
+      }
+
+      const broadcastName =
+        String(body.broadcast_name || "").replace(/[\r\n]+/g, " ").trim().slice(0, 120) ||
+        parsed.subject.slice(0, 120);
+
+      const rendered = buildBroadcastEmail({
+        subject: parsed.subject,
+        heading: parsed.heading,
+        message: parsed.message,
+        ctaLabel: parsed.ctaLabel,
+        ctaUrl: parsed.ctaUrl,
+        compensation: null,
+        recipientEmail: "",
+        includeUnsubscribe: true,
+        unsubscribeUrl: "{{{RESEND_UNSUBSCRIBE_URL}}}",
+      });
+
+      const created = await createResendBroadcast({
+        segmentId,
+        from: parsed.from,
+        subject: rendered.subject,
+        replyTo: parsed.replyTo || undefined,
+        html: rendered.html,
+        text: rendered.text,
+        name: broadcastName,
+        send: sendMode === "send" || sendMode === "schedule",
+        scheduledAt,
+      });
+
+      if (!created.ok) {
+        return sendJson(res, created.status >= 400 && created.status < 600 ? created.status : 502, {
+          error: created.error || "Failed to create Resend broadcast.",
+        });
+      }
+
+      return sendJson(res, 200, {
+        ok: true,
+        id: created.id,
+        segment_id: segmentId,
+        name: broadcastName,
+        send_mode: sendMode,
+        status: sendMode === "draft" ? "draft" : sendMode === "schedule" ? "scheduled" : "queued",
+        scheduled_at: scheduledAt || null,
       });
     }
 

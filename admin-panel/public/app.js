@@ -3518,6 +3518,10 @@ const BC_AUDIENCE_LABELS = {
 
 const bcState = {
   meta: null,
+  deliveryMode: "batch", // "batch" | "resend_broadcast"
+  resendLoaded: false,
+  resendSegments: [],
+  resendBroadcasts: [],
   pendingSnapshot: null,
   sending: false,
   stopRequested: false,
@@ -3525,12 +3529,14 @@ const bcState = {
 
 function renderBroadcastMeta(meta) {
   bcState.meta = meta;
-  const select = $("bc-audience");
-  if (select && meta?.counts) {
-    for (const opt of select.options) {
-      const base = BC_AUDIENCE_LABELS[opt.value] || opt.value;
-      const count = meta.counts[opt.value];
-      opt.textContent = typeof count === "number" ? `${base} (${count.toLocaleString("en-US")})` : base;
+  for (const selectId of ["bc-audience", "bc-sync-audience"]) {
+    const select = $(selectId);
+    if (select && meta?.counts) {
+      for (const opt of select.options) {
+        const base = BC_AUDIENCE_LABELS[opt.value] || opt.value;
+        const count = meta.counts[opt.value];
+        opt.textContent = typeof count === "number" ? `${base} (${count.toLocaleString("en-US")})` : base;
+      }
     }
   }
   const fromInput = $("bc-from");
@@ -3569,6 +3575,171 @@ function updateBroadcastAudienceSummary() {
   summaryEl.textContent = `${n.toLocaleString("en-US")} recipient${n === 1 ? "" : "s"} in "${label}" (banned users excluded).`;
 }
 
+function getSelectedResendSegmentLabel() {
+  const segId = $("bc-resend-segment")?.value || "";
+  const seg = bcState.resendSegments.find((s) => s.id === segId);
+  return seg ? `${seg.name} (${seg.id.slice(0, 8)}…)` : segId || "(none)";
+}
+
+function updateResendPrimaryButtonLabel() {
+  const prepareBtn = $("bc-prepare-send-btn");
+  const previewBtn = $("bc-preview-btn");
+  const scheduleField = $("bc-resend-schedule-field");
+  if (bcState.deliveryMode !== "resend_broadcast") {
+    if (prepareBtn) prepareBtn.textContent = "Review & Send Broadcast…";
+    if (previewBtn) previewBtn.textContent = "Preview Email & Recipients";
+    scheduleField?.classList.add("hidden");
+    return;
+  }
+  if (previewBtn) previewBtn.textContent = "Preview Broadcast Email";
+  const sendMode = $("bc-resend-send-mode")?.value || "send";
+  scheduleField?.classList.toggle("hidden", sendMode !== "schedule");
+  if (!prepareBtn) return;
+  if (sendMode === "draft") {
+    prepareBtn.textContent = "Save Draft in Resend";
+  } else if (sendMode === "schedule") {
+    prepareBtn.textContent = "Review & Schedule Broadcast…";
+  } else {
+    prepareBtn.textContent = "Review & Send Resend Broadcast…";
+  }
+}
+
+function setBroadcastDeliveryMode(mode) {
+  const next = mode === "resend_broadcast" ? "resend_broadcast" : "batch";
+  bcState.deliveryMode = next;
+  hideBroadcastConfirm();
+
+  const isResend = next === "resend_broadcast";
+  $("bc-mode-batch")?.classList.toggle("active", !isResend);
+  $("bc-mode-batch")?.setAttribute("aria-selected", String(!isResend));
+  $("bc-mode-resend")?.classList.toggle("active", isResend);
+  $("bc-mode-resend")?.setAttribute("aria-selected", String(isResend));
+
+  $("bc-resend-box")?.classList.toggle("hidden", !isResend);
+  $("bc-resend-comp-note")?.classList.toggle("hidden", !isResend);
+  $("bc-resend-history-box")?.classList.toggle("hidden", !isResend);
+  $("bc-audience-field")?.classList.toggle("hidden", isResend);
+  $("bc-comp-box")?.classList.toggle("hidden", isResend);
+
+  const msgHelp = $("bc-message-help");
+  if (msgHelp) {
+    msgHelp.innerHTML = isResend
+      ? "Blank lines become paragraphs. HTML is escaped safely and wrapped in the Openmi layout with an automatic <code>{{{RESEND_UNSUBSCRIBE_URL}}}</code> footer."
+      : "Blank lines become paragraphs. HTML is escaped safely and wrapped in the Openmi branded email layout.";
+  }
+  const testLabel = $("bc-test-email-label");
+  if (testLabel) {
+    testLabel.textContent = isResend
+      ? "Send a Test Email First (sends a single preview email with unsubscribe footer)"
+      : "Send a Test Email First (creates a real test claim link if compensation is set)";
+  }
+
+  updateResendPrimaryButtonLabel();
+
+  if (isResend && !bcState.resendLoaded) {
+    loadResendBroadcastMeta().catch(() => {});
+  }
+}
+
+function renderResendSegmentsDropdown(selectedId = "") {
+  const select = $("bc-resend-segment");
+  if (!select) return;
+  const prev = selectedId || select.value;
+  select.innerHTML = "";
+  if (!bcState.resendSegments.length) {
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "No segments found — create one on the right";
+    select.appendChild(opt);
+    return;
+  }
+  for (const seg of bcState.resendSegments) {
+    const opt = document.createElement("option");
+    opt.value = seg.id;
+    opt.textContent = `${seg.name} (${seg.id.slice(0, 8)}…)`;
+    select.appendChild(opt);
+  }
+  if (prev && bcState.resendSegments.some((s) => s.id === prev)) {
+    select.value = prev;
+  }
+}
+
+function formatBroadcastTimestamp(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return d.toLocaleString();
+}
+
+function renderResendBroadcastHistory() {
+  const tbody = $("bc-resend-history-tbody");
+  if (!tbody) return;
+  const rows = bcState.resendBroadcasts || [];
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="5" class="empty-cell">No Resend Broadcasts found yet.</td></tr>`;
+    return;
+  }
+  const segMap = new Map((bcState.resendSegments || []).map((s) => [s.id, s.name]));
+  tbody.innerHTML = rows
+    .map((b) => {
+      const status = String(b.status || "draft").toLowerCase();
+      const badgeClass =
+        status === "sent"
+          ? "pill pill-green"
+          : status === "queued" || status === "sending" || status === "scheduled"
+            ? "pill pill-blue"
+            : "pill";
+      const segName = segMap.get(b.segment_id) || (b.segment_id ? `${b.segment_id.slice(0, 8)}…` : "—");
+      const timeLines = [];
+      if (b.sent_at) timeLines.push(`Sent: ${formatBroadcastTimestamp(b.sent_at)}`);
+      else if (b.scheduled_at) timeLines.push(`Scheduled: ${formatBroadcastTimestamp(b.scheduled_at)}`);
+      if (b.created_at) timeLines.push(`Created: ${formatBroadcastTimestamp(b.created_at)}`);
+      const isDraft = status === "draft";
+      const actionsHtml = isDraft
+        ? `<div style="display:flex;gap:6px;justify-content:flex-end;">
+            <button type="button" class="btn btn-sm btn-primary bc-resend-row-send" data-id="${escapeHtml(b.id)}" data-name="${escapeHtml(b.name || b.id)}">Send Now</button>
+            <button type="button" class="btn btn-sm btn-danger-ghost bc-resend-row-delete" data-id="${escapeHtml(b.id)}" data-name="${escapeHtml(b.name || b.id)}">Delete</button>
+          </div>`
+        : `<span class="hint">—</span>`;
+      return `
+        <tr>
+          <td>
+            <div style="font-weight:600;">${escapeHtml(b.name || "(Untitled)")}</div>
+            <div class="hint mono" style="font-size:11px;">${escapeHtml(b.id)}</div>
+          </td>
+          <td>${escapeHtml(segName)}</td>
+          <td><span class="${badgeClass}">${escapeHtml(status)}</span></td>
+          <td style="font-size:12px;">${timeLines.map((l) => `<div>${escapeHtml(l)}</div>`).join("") || "—"}</td>
+          <td style="text-align:right;">${actionsHtml}</td>
+        </tr>
+      `;
+    })
+    .join("");
+}
+
+async function loadResendBroadcastMeta(selectedSegmentId = "") {
+  const errEl = $("bc-resend-error");
+  if (errEl) {
+    errEl.classList.add("hidden");
+    errEl.textContent = "";
+  }
+  const data = await api("/api/broadcast", {
+    method: "POST",
+    body: JSON.stringify({ action: "resend_meta" }),
+  });
+  bcState.resendLoaded = true;
+  bcState.resendSegments = Array.isArray(data.segments) ? data.segments : [];
+  bcState.resendBroadcasts = Array.isArray(data.broadcasts) ? data.broadcasts : [];
+  renderResendSegmentsDropdown(selectedSegmentId);
+  renderResendBroadcastHistory();
+  const errMessages = [data.error, data.segments_error, data.broadcasts_error].filter(Boolean);
+  if (errEl && errMessages.length) {
+    errEl.textContent = errMessages.join(" · ");
+    errEl.classList.remove("hidden");
+  }
+  return data;
+}
+
 function formatCompTokens(n) {
   const num = Math.max(0, Math.floor(Number(n) || 0));
   if (num >= 1_000_000 && num % 1_000_000 === 0) return `${num / 1_000_000}M`;
@@ -3580,7 +3751,20 @@ function formatCompTokens(n) {
 function readBroadcastFormPayload() {
   const rawExpires = String($("bc-comp-expires-days")?.value ?? "").trim();
   const parsedExpires = rawExpires === "" ? 0 : Math.max(0, Math.min(365, Math.floor(Number(rawExpires) || 0)));
+  const rawScheduledLocal = $("bc-resend-scheduled-at")?.value.trim() || "";
+  let scheduledIso = "";
+  if (rawScheduledLocal) {
+    const d = new Date(rawScheduledLocal);
+    if (!Number.isNaN(d.getTime())) {
+      scheduledIso = d.toISOString();
+    }
+  }
   return {
+    delivery_mode: bcState.deliveryMode,
+    segment_id: $("bc-resend-segment")?.value.trim() || "",
+    broadcast_name: $("bc-resend-name")?.value.trim() || "",
+    send_mode: $("bc-resend-send-mode")?.value || "send",
+    scheduled_at: scheduledIso,
     audience: $("bc-audience")?.value || "all",
     from: $("bc-from")?.value.trim() || "",
     reply_to: $("bc-reply-to")?.value.trim() || "",
@@ -3597,6 +3781,226 @@ function readBroadcastFormPayload() {
     comp_note: $("bc-comp-note")?.value.trim() || "",
   };
 }
+
+document.querySelectorAll(".bc-mode-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (bcState.sending) return;
+    setBroadcastDeliveryMode(btn.dataset.bcMode);
+  });
+});
+
+$("bc-resend-send-mode")?.addEventListener("change", () => {
+  updateResendPrimaryButtonLabel();
+  hideBroadcastConfirm();
+});
+
+$("bc-resend-segment")?.addEventListener("change", () => hideBroadcastConfirm());
+
+$("bc-resend-refresh-btn")?.addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    await loadResendBroadcastMeta();
+    showToast("Resend segments and broadcasts refreshed");
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("bc-resend-history-refresh-btn")?.addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    await loadResendBroadcastMeta();
+    showToast("Resend broadcasts refreshed");
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("bc-resend-create-segment-btn")?.addEventListener("click", async (e) => {
+  const input = $("bc-resend-new-segment-name");
+  const name = input?.value.trim() || "";
+  if (!name) {
+    showToast("Enter a segment name first", true);
+    input?.focus();
+    return;
+  }
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    const res = await api("/api/broadcast", {
+      method: "POST",
+      body: JSON.stringify({ action: "resend_create_segment", name }),
+    });
+    if (input) input.value = "";
+    const newId = res.segment?.id || "";
+    await loadResendBroadcastMeta(newId);
+    showToast(`Created Resend segment "${res.segment?.name || name}"`);
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("bc-resend-sync-btn")?.addEventListener("click", async (e) => {
+  if (bcState.sending) return;
+  const segmentId = $("bc-resend-segment")?.value.trim() || "";
+  if (!segmentId) {
+    showToast("Select or create a Resend Segment first", true);
+    return;
+  }
+  const audience = $("bc-sync-audience")?.value || "all";
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  bcState.sending = true;
+  bcState.stopRequested = false;
+
+  const progressBox = $("bc-progress-box");
+  const progressBar = $("bc-progress-bar");
+  const progressLabel = $("bc-progress-label");
+  const progressStats = $("bc-progress-stats");
+  const progressErrors = $("bc-progress-errors");
+  const stopBtn = $("bc-stop-btn");
+  const prepareBtn = $("bc-prepare-send-btn");
+
+  progressBox?.classList.remove("hidden");
+  stopBtn?.classList.remove("hidden");
+  if (prepareBtn) prepareBtn.disabled = true;
+  if (progressErrors) {
+    progressErrors.classList.add("hidden");
+    progressErrors.textContent = "";
+  }
+
+  try {
+    if (progressLabel) progressLabel.textContent = "Loading Supabase recipients to sync…";
+    if (progressBar) progressBar.style.width = "0%";
+    if (progressStats) progressStats.textContent = "";
+
+    const listRes = await api("/api/broadcast", {
+      method: "POST",
+      body: JSON.stringify({ action: "audience_recipients", audience }),
+    });
+    const emails = Array.isArray(listRes.emails) ? listRes.emails : [];
+    const total = emails.length;
+    if (!total) {
+      if (progressLabel) progressLabel.textContent = "No recipients found to sync.";
+      showToast("No matching recipients found for this audience", true);
+      return;
+    }
+
+    const SYNC_CHUNK = 15;
+    let processed = 0;
+    let totalSynced = 0;
+    let totalFailed = 0;
+    const allErrorLines = [];
+
+    const updateSyncProgress = (labelText) => {
+      const pct = total > 0 ? Math.min(100, Math.round((processed / total) * 100)) : 100;
+      if (progressBar) progressBar.style.width = `${pct}%`;
+      if (progressLabel) progressLabel.textContent = labelText;
+      if (progressStats) {
+        progressStats.textContent = `Processed ${processed}/${total} (${pct}%) · Synced ${totalSynced} · Failed ${totalFailed}`;
+      }
+      if (progressErrors && allErrorLines.length) {
+        progressErrors.textContent = allErrorLines.join("\n");
+        progressErrors.classList.remove("hidden");
+      }
+    };
+
+    const totalBatches = Math.ceil(total / SYNC_CHUNK);
+    for (let i = 0; i < total; i += SYNC_CHUNK) {
+      if (bcState.stopRequested) break;
+      const chunk = emails.slice(i, i + SYNC_CHUNK);
+      const batchNum = Math.floor(i / SYNC_CHUNK) + 1;
+      updateSyncProgress(`Syncing contacts batch ${batchNum} of ${totalBatches} to Resend…`);
+
+      try {
+        const res = await api("/api/broadcast", {
+          method: "POST",
+          body: JSON.stringify({
+            action: "resend_sync_contacts",
+            segment_id: segmentId,
+            emails: chunk,
+          }),
+        });
+        processed += chunk.length;
+        totalSynced += Number(res.synced || 0);
+        totalFailed += Number(res.failed || 0);
+        for (const errItem of res.errors || []) {
+          allErrorLines.push(`[sync] ${errItem.email}: ${errItem.error}`);
+        }
+      } catch (chunkErr) {
+        processed += chunk.length;
+        totalFailed += chunk.length;
+        allErrorLines.push(`[sync batch ${batchNum}] ${chunkErr.message}`);
+      }
+      updateSyncProgress(`Syncing contacts batch ${batchNum} of ${totalBatches} to Resend…`);
+    }
+
+    const doneLabel = bcState.stopRequested
+      ? `Sync stopped (${totalSynced} synced, ${totalFailed} failed)`
+      : totalFailed === 0
+        ? `Contact sync complete! Synced ${totalSynced} contact${totalSynced === 1 ? "" : "s"} to Resend Segment.`
+        : `Contact sync finished with errors (${totalSynced} synced, ${totalFailed} failed).`;
+    updateSyncProgress(doneLabel);
+    showToast(doneLabel, totalFailed > 0);
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    bcState.sending = false;
+    bcState.stopRequested = false;
+    btn.disabled = false;
+    stopBtn?.classList.add("hidden");
+    if (prepareBtn) prepareBtn.disabled = false;
+  }
+});
+
+$("bc-resend-history-tbody")?.addEventListener("click", async (e) => {
+  const sendBtn = e.target.closest(".bc-resend-row-send");
+  if (sendBtn) {
+    const id = sendBtn.dataset.id;
+    const name = sendBtn.dataset.name || id;
+    if (!window.confirm(`Send Resend Broadcast draft "${name}" immediately to its segment?`)) return;
+    sendBtn.disabled = true;
+    try {
+      await api("/api/broadcast", {
+        method: "POST",
+        body: JSON.stringify({ action: "resend_broadcast_send", broadcast_id: id }),
+      });
+      showToast(`Resend broadcast "${name}" queued for delivery`);
+      await loadResendBroadcastMeta();
+    } catch (err) {
+      showToast(err.message, true);
+      sendBtn.disabled = false;
+    }
+    return;
+  }
+
+  const delBtn = e.target.closest(".bc-resend-row-delete");
+  if (delBtn) {
+    const id = delBtn.dataset.id;
+    const name = delBtn.dataset.name || id;
+    if (!window.confirm(`Delete Resend Broadcast draft "${name}"? This cannot be undone.`)) return;
+    delBtn.disabled = true;
+    try {
+      await api("/api/broadcast", {
+        method: "POST",
+        body: JSON.stringify({ action: "resend_broadcast_delete", broadcast_id: id }),
+      });
+      showToast(`Deleted Resend broadcast draft "${name}"`);
+      await loadResendBroadcastMeta();
+    } catch (err) {
+      showToast(err.message, true);
+      delBtn.disabled = false;
+    }
+  }
+});
 
 document.querySelectorAll(".bc-token-preset").forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -3615,15 +4019,23 @@ function renderBroadcastPreview(data) {
   const frame = $("bc-preview-frame");
   if (!box || !metaEl || !frame) return;
 
-  const sampleList = Array.isArray(data.sample_emails) && data.sample_emails.length
-    ? data.sample_emails.map((e) => escapeHtml(e)).join(", ") + (data.total > data.sample_emails.length ? `, … (+${data.total - data.sample_emails.length} more)` : "")
-    : "No matching recipients";
+  if (data.delivery_mode === "resend_broadcast") {
+    metaEl.innerHTML = `
+      <div><strong>Mode:</strong> Resend Broadcast &nbsp;&middot;&nbsp; <strong>Segment:</strong> ${escapeHtml(getSelectedResendSegmentLabel())}</div>
+      <div><strong>From:</strong> <code>${escapeHtml(data.from || "")}</code> &nbsp;&middot;&nbsp; <strong>Subject:</strong> ${escapeHtml(data.preview?.subject || "")}</div>
+      <div style="margin-top:4px;"><strong>Unsubscribe:</strong> Automatic <code>{{{RESEND_UNSUBSCRIBE_URL}}}</code> footer included.</div>
+    `;
+  } else {
+    const sampleList = Array.isArray(data.sample_emails) && data.sample_emails.length
+      ? data.sample_emails.map((e) => escapeHtml(e)).join(", ") + (data.total > data.sample_emails.length ? `, … (+${data.total - data.sample_emails.length} more)` : "")
+      : "No matching recipients";
 
-  metaEl.innerHTML = `
-    <div><strong>From:</strong> <code>${escapeHtml(data.from || "")}</code> &nbsp;&middot;&nbsp; <strong>Subject:</strong> ${escapeHtml(data.preview?.subject || "")}</div>
-    <div><strong>Recipients:</strong> ${Number(data.total || 0).toLocaleString("en-US")} total (${Number(data.with_account_count || 0).toLocaleString("en-US")} with Openmi accounts${data.waitlist_only_count ? `, ${Number(data.waitlist_only_count).toLocaleString("en-US")} waitlist-only` : ""})</div>
-    <div style="margin-top:4px;"><strong>Sample:</strong> <span class="mono">${sampleList}</span></div>
-  `;
+    metaEl.innerHTML = `
+      <div><strong>From:</strong> <code>${escapeHtml(data.from || "")}</code> &nbsp;&middot;&nbsp; <strong>Subject:</strong> ${escapeHtml(data.preview?.subject || "")}</div>
+      <div><strong>Recipients:</strong> ${Number(data.total || 0).toLocaleString("en-US")} total (${Number(data.with_account_count || 0).toLocaleString("en-US")} with Openmi accounts${data.waitlist_only_count ? `, ${Number(data.waitlist_only_count).toLocaleString("en-US")} waitlist-only` : ""})</div>
+      <div style="margin-top:4px;"><strong>Sample:</strong> <span class="mono">${sampleList}</span></div>
+    `;
+  }
   frame.srcdoc = data.preview?.html || "";
   box.classList.remove("hidden");
 }
@@ -3646,7 +4058,10 @@ $("bc-refresh-btn")?.addEventListener("click", async () => {
   try {
     const meta = await api("/api/broadcast");
     renderBroadcastMeta(meta);
-    showToast("Broadcast audience counts refreshed");
+    if (bcState.deliveryMode === "resend_broadcast") {
+      await loadResendBroadcastMeta();
+    }
+    showToast("Broadcast counts refreshed");
   } catch (err) {
     showToast(err.message, true);
   }
@@ -3715,7 +4130,11 @@ $("bc-preview-btn")?.addEventListener("click", async (e) => {
       body: JSON.stringify({ ...payload, action: "preview" }),
     });
     renderBroadcastPreview(data);
-    showToast(`Preview ready (${data.total} recipient${data.total === 1 ? "" : "s"})`);
+    showToast(
+      data.delivery_mode === "resend_broadcast"
+        ? "Resend Broadcast preview ready"
+        : `Preview ready (${data.total} recipient${data.total === 1 ? "" : "s"})`,
+    );
   } catch (err) {
     showToast(err.message, true);
   } finally {
@@ -3729,6 +4148,64 @@ $("bc-prepare-send-btn")?.addEventListener("click", async (e) => {
   btn.disabled = true;
   try {
     const payload = readBroadcastFormPayload();
+
+    if (bcState.deliveryMode === "resend_broadcast") {
+      if (!payload.segment_id) {
+        showToast("Select or create a Resend Segment first", true);
+        return;
+      }
+      if (payload.send_mode === "schedule" && !payload.scheduled_at) {
+        showToast("Pick a future date and time to schedule the broadcast", true);
+        $("bc-resend-scheduled-at")?.focus();
+        return;
+      }
+
+      const data = await api("/api/broadcast", {
+        method: "POST",
+        body: JSON.stringify({ ...payload, action: "preview" }),
+      });
+      renderBroadcastPreview(data);
+
+      // Saving a Draft doesn't send any emails, so execute immediately without typing SEND
+      if (payload.send_mode === "draft") {
+        const created = await api("/api/broadcast", {
+          method: "POST",
+          body: JSON.stringify({ ...payload, action: "resend_broadcast_create" }),
+        });
+        showToast(`Saved draft "${created.name || payload.subject}" in Resend (${created.id.slice(0, 8)}…)`);
+        await loadResendBroadcastMeta(payload.segment_id);
+        return;
+      }
+
+      bcState.pendingSnapshot = {
+        deliveryMode: "resend_broadcast",
+        payload,
+        from: data.from,
+        segmentLabel: getSelectedResendSegmentLabel(),
+      };
+
+      const timingText =
+        payload.send_mode === "schedule"
+          ? ` scheduled for <strong>${escapeHtml(formatBroadcastTimestamp(payload.scheduled_at))}</strong>`
+          : " <strong>immediately</strong>";
+
+      const summaryEl = $("bc-confirm-summary");
+      if (summaryEl) {
+        summaryEl.innerHTML = `You are about to send a Resend Broadcast <strong>"${escapeHtml(payload.subject)}"</strong> from <code>${escapeHtml(data.from)}</code> to Resend Segment <strong>${escapeHtml(getSelectedResendSegmentLabel())}</strong>${timingText}. Type <code>SEND</code> below to confirm.`;
+      }
+      const input = $("bc-confirm-input");
+      if (input) input.value = "";
+      const confirmBtn = $("bc-confirm-send-btn");
+      if (confirmBtn) {
+        confirmBtn.disabled = true;
+        confirmBtn.textContent =
+          payload.send_mode === "schedule" ? "Confirm & Schedule Broadcast" : "Confirm & Send Now";
+      }
+      $("bc-confirm-box")?.classList.remove("hidden");
+      input?.focus();
+      return;
+    }
+
     const data = await api("/api/broadcast", {
       method: "POST",
       body: JSON.stringify({ ...payload, action: "preview" }),
@@ -3740,6 +4217,7 @@ $("bc-prepare-send-btn")?.addEventListener("click", async (e) => {
     }
 
     bcState.pendingSnapshot = {
+      deliveryMode: "batch",
       payload,
       campaignId: data.campaign_id || "",
       recipients: data.recipients || [],
@@ -3767,7 +4245,10 @@ $("bc-prepare-send-btn")?.addEventListener("click", async (e) => {
     const input = $("bc-confirm-input");
     if (input) input.value = "";
     const confirmBtn = $("bc-confirm-send-btn");
-    if (confirmBtn) confirmBtn.disabled = true;
+    if (confirmBtn) {
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = "Confirm & Send Now";
+    }
     $("bc-confirm-box")?.classList.remove("hidden");
     input?.focus();
   } catch (err) {
@@ -3806,6 +4287,31 @@ $("bc-confirm-send-btn")?.addEventListener("click", async () => {
   const progressErrors = $("bc-progress-errors");
   const stopBtn = $("bc-stop-btn");
   const prepareBtn = $("bc-prepare-send-btn");
+
+  if (snap.deliveryMode === "resend_broadcast") {
+    if (prepareBtn) prepareBtn.disabled = true;
+    try {
+      const created = await api("/api/broadcast", {
+        method: "POST",
+        body: JSON.stringify({
+          ...snap.payload,
+          action: "resend_broadcast_create",
+        }),
+      });
+      const verb =
+        created.status === "scheduled"
+          ? `scheduled for ${formatBroadcastTimestamp(created.scheduled_at)}`
+          : "queued for delivery";
+      showToast(`Resend Broadcast "${created.name || snap.payload.subject}" ${verb} (${created.id.slice(0, 8)}…)`);
+      await loadResendBroadcastMeta(snap.payload.segment_id);
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      bcState.sending = false;
+      if (prepareBtn) prepareBtn.disabled = false;
+    }
+    return;
+  }
 
   progressBox?.classList.remove("hidden");
   stopBtn?.classList.remove("hidden");
