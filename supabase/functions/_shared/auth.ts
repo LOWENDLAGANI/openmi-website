@@ -93,24 +93,13 @@ export async function getUserTierStatus(
   }
 
   if (!row) {
-    const { data: settingsRow } = await admin
-      .from("app_settings")
-      .select("free_starter_quota")
-      .eq("id", 1)
-      .maybeSingle();
-    const starterQuota = Math.max(
-      0,
-      typeof settingsRow?.free_starter_quota === "number"
-        ? settingsRow.free_starter_quota
-        : DEFAULT_FREE_STARTER_QUOTA,
-    );
-
     await admin.from("user_credits").upsert(
       {
         user_id: userId,
         plan: "free",
-        quota_wallet: starterQuota,
-        starter_quota_granted: true,
+        quota_wallet: 0,
+        starter_quota_granted: false,
+        starter_quota_status: "unclaimed",
         updated_at: new Date().toISOString(),
       },
       { onConflict: "user_id", ignoreDuplicates: true },
@@ -127,7 +116,7 @@ export async function getUserTierStatus(
     row = (refetched as Record<string, unknown> | null) ?? {
       paid_until: null,
       ultra_until: null,
-      quota_wallet: starterQuota,
+      quota_wallet: 0,
       pass_quota_remaining: 0,
     };
   }

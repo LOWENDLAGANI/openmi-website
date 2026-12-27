@@ -12,14 +12,29 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5VfWWlMRio4X-dCfq8IZnw_oYPbh6db
 const CREDITS_ENDPOINT = `${SUPABASE_URL}/functions/v1/credits`;
 const MODELS_ENDPOINT = `${SUPABASE_URL}/functions/v1/models`;
 const REDEEM_ENDPOINT = `${SUPABASE_URL}/functions/v1/redeem`;
+const CLAIM_STARTER_ENDPOINT = `${SUPABASE_URL}/functions/v1/claim-starter`;
 const REFERRALS_ENDPOINT = `${SUPABASE_URL}/functions/v1/referrals`;
 const QUICK_LOGIN_ISSUE_ENDPOINT = `${SUPABASE_URL}/functions/v1/quick-login/issue`;
 const DISCOUNTS_ENDPOINT = `${SUPABASE_URL}/functions/v1/discounts`;
 const REF_STORAGE_KEY = "openmi_pending_ref_code";
+const DEVICE_ID_STORAGE_KEY = "openmi_client_device_id";
+const CLAIM_PLATFORM_STORAGE_KEY = "openmi_claim_platform";
 
 // Preserve legacy `/?code=XXXX-XXXX` device-login links by forwarding directly to `/verify`,
 // while leaving Supabase OAuth PKCE `?code=<uuid>` callbacks untouched for supabase-js.
 const initialParams = new URLSearchParams(window.location.search);
+const initialDeviceId = (initialParams.get("device_id") || "").trim();
+if (initialDeviceId.length >= 8 && initialDeviceId.length <= 256) {
+  try {
+    sessionStorage.setItem(DEVICE_ID_STORAGE_KEY, initialDeviceId);
+  } catch (_) {}
+}
+const initialPlatform = (initialParams.get("platform") || "").trim().toLowerCase();
+if (["web", "android", "desktop", "cli"].includes(initialPlatform)) {
+  try {
+    sessionStorage.setItem(CLAIM_PLATFORM_STORAGE_KEY, initialPlatform);
+  } catch (_) {}
+}
 const initialCode = (initialParams.get("code") || "").trim();
 if (/^[A-Z0-9]{4}-?[A-Z0-9]{4}$/i.test(initialCode)) {
   window.location.replace(`/verify${window.location.search}`);
@@ -284,9 +299,128 @@ function renderCredits(c) {
   $("dashboard-skeleton")?.classList.add("hidden");
   $("usage-section")?.classList.remove("hidden");
   $("sidebar-account")?.classList.remove("hidden");
+  renderStarterClaimCard(c, starterLabel);
   mountTurnstile("turnstile-redeem");
 
   renderModels();
+}
+
+function starterDenialExplanation(reason) {
+  switch (reason) {
+    case "disposable_email":
+      return "Your account is active, but disposable/temporary email addresses are not eligible for free starter tokens. You can still use Openmi with your own API key (BYOK) or upgrade to Pro.";
+    case "email_already_claimed":
+    case "oauth_already_claimed":
+      return "Your account is active, but free starter tokens were already claimed with this email or linked account. You can still use Openmi with your own API key (BYOK) or upgrade to Pro.";
+    case "device_limit_reached":
+      return "Your account is active, but free starter tokens have already been claimed on this device. You can still use Openmi with your own API key (BYOK) or upgrade to Pro.";
+    case "ip_limit_reached":
+      return "Your account is active, but too many free starter token claims were recently made from this network. You can still use Openmi with your own API key (BYOK) or upgrade to Pro.";
+    default:
+      return "Your account is active, but free starter tokens could not be granted for this account. You can still use Openmi with your own API key (BYOK) or upgrade to Pro.";
+  }
+}
+
+function renderStarterClaimCard(c, starterLabel) {
+  const card = $("starter-claim-card");
+  if (!card) return;
+  const granted = Boolean(c.starter_quota_granted) || c.starter_quota_status === "granted";
+  if (granted) {
+    card.classList.add("hidden");
+    return;
+  }
+
+  const status = String(c.starter_quota_status || "unclaimed");
+  const titleEl = $("starter-claim-title");
+  const badgeEl = $("starter-claim-badge");
+  const descEl = $("starter-claim-desc");
+  const claimActions = $("starter-claim-actions");
+  const deniedActions = $("starter-denied-actions");
+  const tsEl = $("turnstile-starter");
+  const btn = $("btn-claim-starter");
+
+  card.classList.remove("hidden");
+
+  if (status === "denied") {
+    if (titleEl) titleEl.textContent = "Starter Tokens Unavailable";
+    if (badgeEl) {
+      badgeEl.textContent = "BYOK / Pro";
+      badgeEl.className = "badge badge-free";
+    }
+    if (descEl) {
+      descEl.style.color = "var(--ink-muted)";
+      descEl.textContent = starterDenialExplanation(String(c.starter_quota_denied_reason || ""));
+    }
+    claimActions?.classList.add("hidden");
+    deniedActions?.classList.remove("hidden");
+    if (tsEl) tsEl.style.display = "none";
+    return;
+  }
+
+  if (titleEl) titleEl.textContent = `Claim Your ${starterLabel} Free Starter Tokens`;
+  if (badgeEl) {
+    badgeEl.textContent = "One-time";
+    badgeEl.className = "badge badge-paid";
+  }
+  if (descEl) {
+    descEl.style.color = "var(--ink-muted)";
+    descEl.textContent = `Complete the quick verification check below to unlock your one-time ${starterLabel} free starter tokens.`;
+  }
+  if (btn) btn.textContent = `Claim ${starterLabel} Tokens`;
+  claimActions?.classList.remove("hidden");
+  deniedActions?.classList.add("hidden");
+  if (tsEl) tsEl.style.display = "";
+  mountTurnstile("turnstile-starter");
+}
+
+async function computeWebDeviceId() {
+  try {
+    const passed = sessionStorage.getItem(DEVICE_ID_STORAGE_KEY);
+    if (passed && passed.length >= 8) return passed;
+  } catch (_) {}
+
+  // Derive a stable hardware/browser fingerprint so incognito sessions on the
+  // same device still map to the same device_id hash on the server.
+  let webglRenderer = "";
+  try {
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+    if (gl) {
+      const ext = gl.getExtension("WEBGL_debug_renderer_info");
+      if (ext) {
+        webglRenderer = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "");
+      }
+    }
+  } catch (_) {}
+
+  const signals = [
+    navigator.platform || "",
+    navigator.hardwareConcurrency || "",
+    navigator.deviceMemory || "",
+    screen.width || "",
+    screen.height || "",
+    screen.colorDepth || "",
+    Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+    webglRenderer,
+  ].join("|");
+
+  try {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`openmi-web-v1:${signals}`));
+    const hex = Array.from(new Uint8Array(buf))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    return `web:${hex}`;
+  } catch (_) {
+    let fallback = "";
+    try {
+      fallback = localStorage.getItem(DEVICE_ID_STORAGE_KEY) || "";
+      if (!fallback) {
+        fallback = `web:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+        localStorage.setItem(DEVICE_ID_STORAGE_KEY, fallback);
+      }
+    } catch (_) {}
+    return fallback;
+  }
 }
 
 function renderModels() {
@@ -826,6 +960,92 @@ $("redeem-form")?.addEventListener("submit", async (e) => {
     resetTurnstile("turnstile-redeem");
     btn.disabled = false;
     btn.textContent = "Redeem";
+  }
+});
+
+$("btn-claim-starter")?.addEventListener("click", async () => {
+  if (!currentSession) return;
+  const btn = $("btn-claim-starter");
+  const descEl = $("starter-claim-desc");
+  const originalLabel = btn?.textContent || "Claim Free Tokens";
+
+  const captchaRequired = await fetchCaptchaEnabled();
+  const tsToken = captchaRequired ? getTurnstileToken("turnstile-starter") : "";
+  if (captchaRequired && !tsToken) {
+    mountTurnstile("turnstile-starter");
+    if (descEl) {
+      descEl.style.color = "var(--danger)";
+      descEl.textContent = "Please complete the verification check below, then click Claim again.";
+    }
+    return;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Verifying…";
+  }
+  if (descEl) {
+    descEl.style.color = "var(--ink-muted)";
+    descEl.textContent = "Checking eligibility and unlocking your starter tokens…";
+  }
+
+  try {
+    const deviceId = await computeWebDeviceId();
+    let platform = "web";
+    try {
+      const savedPlatform = sessionStorage.getItem(CLAIM_PLATFORM_STORAGE_KEY);
+      if (savedPlatform && ["web", "android", "desktop", "cli"].includes(savedPlatform)) {
+        platform = savedPlatform;
+      }
+    } catch (_) {}
+
+    const resp = await fetch(CLAIM_STARTER_ENDPOINT, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${currentSession.access_token}`,
+      },
+      body: JSON.stringify({
+        turnstile_token: tsToken,
+        device_id: deviceId,
+        platform,
+      }),
+    });
+    const data = await resp.json().catch(() => ({}));
+
+    if (data.status === "denied") {
+      if (currentCredits) {
+        currentCredits.starter_quota_status = "denied";
+        currentCredits.starter_quota_denied_reason = data.reason || "ineligible";
+      }
+      renderStarterClaimCard(currentCredits || {
+        starter_quota_granted: false,
+        starter_quota_status: "denied",
+        starter_quota_denied_reason: data.reason || "ineligible",
+      }, "2M");
+      return;
+    }
+
+    if (!resp.ok) {
+      throw new Error(data.message || data.error || `HTTP ${resp.status}`);
+    }
+
+    if (descEl) {
+      descEl.style.color = "var(--ok)";
+      descEl.textContent = data.message || "Starter tokens added to your account!";
+    }
+    await loadDashboard();
+  } catch (err) {
+    if (descEl) {
+      descEl.style.color = "var(--danger)";
+      descEl.textContent = err.message || "Could not claim starter tokens right now.";
+    }
+  } finally {
+    resetTurnstile("turnstile-starter");
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = originalLabel;
+    }
   }
 });
 

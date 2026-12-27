@@ -145,6 +145,28 @@
           </div>
         </section>
 
+        <section class="pass-strip hidden" id="starter-claim-card" style="border-color:var(--border-strong);flex-direction:column;align-items:stretch;gap:12px;" aria-labelledby="starter-claim-title">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+            <div class="pass-strip-left">
+              <div class="pass-strip-title">
+                <span id="starter-claim-title">Claim Your Free Starter Tokens</span>
+                <span class="badge badge-paid" id="starter-claim-badge">One-time</span>
+              </div>
+              <div class="pass-strip-sub" id="starter-claim-desc">
+                Complete the quick verification check below to unlock your one-time free starter tokens.
+              </div>
+            </div>
+            <div id="starter-claim-actions" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-claim-starter">Claim Free Tokens</button>
+            </div>
+            <div id="starter-denied-actions" class="hidden" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <a href="/provider" class="btn btn-secondary btn-sm">Use BYOK (Free)</a>
+              <a href="/pay" class="btn btn-primary btn-sm">Upgrade to Pro</a>
+            </div>
+          </div>
+          <div id="turnstile-starter" style="width:100%;"></div>
+        </section>
+
         <div class="metrics-grid">
           <article class="metric-card">
             <div class="metric-head">

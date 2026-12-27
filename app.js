@@ -371,7 +371,7 @@ $("email-form").addEventListener("submit", async (e) => {
       } else {
         resetTurnstile("turnstile-auth");
         showStatus(
-          "Account created! Open your inbox (check spam too) and click the confirmation link to activate your 2M free starter tokens.",
+          "Account created! Open your inbox (check spam too), click the confirmation link, then claim your 2M free starter tokens on your dashboard.",
           "ok",
         );
       }

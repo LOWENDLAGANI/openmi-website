@@ -16,6 +16,9 @@ verify_jwt = true
 [functions.claim-compensation]
 verify_jwt = true
 
+[functions.claim-starter]
+verify_jwt = true
+
 # Mixed public + authenticated functions: each enforces `verifyAuthenticatedUser()` in code.
 # - quick-login: POST /exchange is public (one-time code + IP rate limit + Origin check).
 [functions.quick-login]

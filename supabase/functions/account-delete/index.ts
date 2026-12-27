@@ -13,6 +13,11 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import { jsonResponse, optionsResponse } from "../_shared/cors.ts";
 import { verifyAuthenticatedUser } from "../_shared/auth.ts";
 import { checkRateLimit } from "../_shared/rate_limit.ts";
+import {
+  canonicalizeEmail,
+  extractPrimaryOAuthIdentity,
+  sha256Hex,
+} from "../_shared/anti_abuse.ts";
 
 function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
@@ -151,7 +156,37 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  // 4. Delete Supabase Auth user (cascades linked Postgres rows)
+  // 3b. Preserve hashed starter-quota tombstone if this user already claimed free starter tokens
+  //     so deleting and re-registering with the same email or OAuth account cannot re-claim.
+  if (normalizedEmail) {
+    try {
+      const { data: creditRow } = await admin
+        .from("user_credits")
+        .select("starter_quota_granted")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (creditRow?.starter_quota_granted) {
+        const emailHash = await sha256Hex(canonicalizeEmail(normalizedEmail));
+        const oauthIdentity = extractPrimaryOAuthIdentity(auth.user);
+        const oauthHash = oauthIdentity ? await sha256Hex(oauthIdentity) : null;
+        await admin
+          .from("starter_quota_claims")
+          .insert({
+            user_id: null,
+            email_hash: emailHash,
+            oauth_identity_hash: oauthHash,
+            platform: "web",
+            granted_units: 0,
+            status: "granted",
+            denial_reason: null,
+          });
+      }
+    } catch {
+      // Unique index conflict means tombstone already exists; non-fatal.
+    }
+  }
+
+  // 4. Delete Supabase Auth user (cascades linked Postgres rows; starter_quota_claims survives via ON DELETE SET NULL)
   const { error: deleteErr } = await admin.auth.admin.deleteUser(userId);
   if (deleteErr) {
     return jsonResponse(

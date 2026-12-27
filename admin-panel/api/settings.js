@@ -185,6 +185,16 @@ function formatSettings(row, supabaseUrl) {
     llm_default_model: row?.llm_default_model || "openai/gpt-4o-mini",
     credit_cost: typeof row?.credit_cost === "number" ? row.credit_cost : 3,
     free_starter_quota: typeof row?.free_starter_quota === "number" ? row.free_starter_quota : 2000000,
+    starter_max_claims_per_device:
+      typeof row?.starter_max_claims_per_device === "number" ? row.starter_max_claims_per_device : 1,
+    starter_max_claims_per_ip:
+      typeof row?.starter_max_claims_per_ip === "number" ? row.starter_max_claims_per_ip : 2,
+    starter_max_claims_per_subnet:
+      typeof row?.starter_max_claims_per_subnet === "number" ? row.starter_max_claims_per_subnet : 5,
+    starter_ip_window_hours:
+      typeof row?.starter_ip_window_hours === "number" ? row.starter_ip_window_hours : 168,
+    starter_require_turnstile: row?.starter_require_turnstile !== false,
+    starter_block_disposable_emails: row?.starter_block_disposable_emails !== false,
     pass_15_quota: typeof row?.pass_15_quota === "number" ? row.pass_15_quota : 25000000,
     pass_30_quota: typeof row?.pass_30_quota === "number" ? row.pass_30_quota : 50000000,
     ultra_30_quota: typeof row?.ultra_30_quota === "number" ? row.ultra_30_quota : 200000000,
@@ -379,6 +389,24 @@ export default async function handler(req, res) {
       const patch = { updated_at: new Date().toISOString() };
       if (typeof body.ai_enabled === "boolean") patch.ai_enabled = body.ai_enabled;
       if (typeof body.captcha_enabled === "boolean") patch.captcha_enabled = body.captcha_enabled;
+      if (typeof body.starter_require_turnstile === "boolean") {
+        patch.starter_require_turnstile = body.starter_require_turnstile;
+      }
+      if (typeof body.starter_block_disposable_emails === "boolean") {
+        patch.starter_block_disposable_emails = body.starter_block_disposable_emails;
+      }
+      for (const key of [
+        "starter_max_claims_per_device",
+        "starter_max_claims_per_ip",
+        "starter_max_claims_per_subnet",
+        "starter_ip_window_hours",
+      ]) {
+        if (body[key] !== undefined) {
+          const v = Math.floor(Number(body[key]) || 0);
+          if (v < 1) return sendJson(res, 400, { error: `${key} must be >= 1` });
+          patch[key] = v;
+        }
+      }
       if (typeof body.topup_paused === "boolean") patch.topup_paused = body.topup_paused;
       if (typeof body.paygate_enabled === "boolean") {
         patch.paygate_enabled = body.paygate_enabled;
