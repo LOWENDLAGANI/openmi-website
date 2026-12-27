@@ -1,6 +1,9 @@
+import waitlist from "./_waitlist.js";
 import { readBody, requireAdminAuth, sendJson, supabaseFetch } from "./_supabase.js";
 
 export default async function handler(req, res) {
+  // Vercel Hobby caps deployments at 12 functions; /api/waitlist is rewritten here.
+  if (req.query?.resource === "waitlist") return waitlist(req, res);
   try {
     if (!(await requireAdminAuth(req, res))) return;
     if (req.method === "GET") {

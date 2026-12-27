@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import auth from "../api/auth.js";
-import waitlist from "../api/waitlist.js";
+import waitlist from "../api/_waitlist.js";
 
 async function request(handler, method, headers = {}, body) {
   headers = { "x-forwarded-for": "203.0.113.20", ...headers };

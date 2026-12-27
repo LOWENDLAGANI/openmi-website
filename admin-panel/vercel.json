@@ -8,6 +8,9 @@
       "maxDuration": 60
     }
   },
+  "rewrites": [
+    { "source": "/api/waitlist", "destination": "/api/devices?resource=waitlist" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
