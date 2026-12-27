@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta name="theme-color" content="#f8f6f1" />
-  <meta name="description" content="Download Openmi for Android (APK) or Terminal CLI (npm, curl, PowerShell, Termux, Cargo), or open read-only Web Repo Chat with no install." />
-  <title>Download Openmi | Android, Terminal CLI, Web</title>
+  <meta name="description" content="Download Openmi for Windows Desktop (.exe) or Android (APK), or open read-only Web Repo Chat with no install." />
+  <title>Download Openmi | Windows Desktop, Android, Web</title>
   <link rel="canonical" href="https://www.openmi.space/download" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -228,7 +228,32 @@
         </div>
 
         <div class="dl-grid">
-          <!-- 1. Android App -->
+          <!-- 1. Windows Desktop App -->
+          <article class="dl-card" id="desktop">
+            <div class="dl-card-head">
+              <h2>Windows Desktop</h2>
+              <span class="dl-badge is-available"><span data-openmi-desktop-version>v1.0.0</span></span>
+            </div>
+            <p class="dl-desc">Standalone local-first Windows coding agent with PathGuard sandboxing, live reviewable diffs, exact-byte <code>/undo</code>, MCP servers, local BYOK, and Openmi Cloud.</p>
+            <div class="dl-actions">
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-hero">Download for Windows (.exe)</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Releases</a>
+            </div>
+            <details style="background:var(--surface-subtle);border:1px solid var(--border);border-radius:6px;padding:10px 12px;font-size:13px;color:var(--ink-secondary);">
+              <summary style="cursor:pointer;font-weight:600;color:var(--ink);">Install steps</summary>
+              <ol style="margin:8px 0 0;padding-left:18px;line-height:1.6;">
+                <li>Download <code>Openmi-Desktop-Setup-*-x64.exe</code> from Releases.</li>
+                <li>Run the installer (adds optional <strong>Open with Openmi</strong> folder context menu).</li>
+                <li>Pick a project folder and sign in to Openmi Cloud or configure local BYOK in Settings.</li>
+              </ol>
+            </details>
+            <div class="dl-links">
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases" target="_blank" rel="noopener noreferrer">Notes</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop" target="_blank" rel="noopener noreferrer">GitHub</a>
+            </div>
+          </article>
+
+          <!-- 2. Android App -->
           <article class="dl-card" id="android">
             <div class="dl-card-head">
               <h2>Android</h2>

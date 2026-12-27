@@ -1,6 +1,7 @@
 (function () {
   const DEFAULT_VERSION = "0.4.0";
   const DEFAULT_ANDROID_VERSION = "1.7.2";
+  const DEFAULT_DESKTOP_VERSION = "1.0.0";
   const THEME_STORAGE_KEY = "openmi_landing_theme";
 
   // Apply persisted dark mode immediately before paint to keep theme synced across all pages
@@ -189,7 +190,7 @@
     return `v${clean || DEFAULT_VERSION}`;
   }
 
-  function applyVersion(versionText, androidVersionText) {
+  function applyVersion(versionText, androidVersionText, desktopVersionText) {
     const label = formatVersion(versionText);
     document.querySelectorAll("[data-openmi-version]").forEach((el) => {
       el.textContent = label;
@@ -198,6 +199,12 @@
       const androidLabel = formatVersion(androidVersionText);
       document.querySelectorAll("[data-openmi-android-version]").forEach((el) => {
         el.textContent = androidLabel;
+      });
+    }
+    if (desktopVersionText) {
+      const desktopLabel = formatVersion(desktopVersionText);
+      document.querySelectorAll("[data-openmi-desktop-version]").forEach((el) => {
+        el.textContent = desktopLabel;
       });
     }
   }
@@ -238,10 +245,11 @@
     fetch("/version.json", { cache: "no-cache" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data && (data.cli || data.version || data.android)) {
+        if (data && (data.cli || data.version || data.android || data.desktop)) {
           applyVersion(
             data.cli || data.version || DEFAULT_VERSION,
             data.android || DEFAULT_ANDROID_VERSION,
+            data.desktop || DEFAULT_DESKTOP_VERSION,
           );
         }
       })

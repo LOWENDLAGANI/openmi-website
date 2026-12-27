@@ -57,26 +57,29 @@ const fallbackVersions = existsSync(versionFile)
   : { version: "0.3.27", cli: "0.3.27", android: "1.4.7" };
 
 const skipGithubFetch = (process.env.SKIP_GITHUB_VERSION_FETCH || "").trim().toLowerCase() === "true";
-const [liveCli, liveAndroid] = skipGithubFetch
-  ? [null, null]
+const [liveCli, liveAndroid, liveDesktop] = skipGithubFetch
+  ? [null, null, null]
   : await Promise.all([
       fetchLatestReleaseVersion("LOWENDLAGANI/Openmi-cli"),
       fetchLatestReleaseVersion("LOWENDLAGANI/Openmi-Android"),
+      fetchLatestReleaseVersion("LOWENDLAGANI/Openmi-Desktop"),
     ]);
 
 const resolvedCli = liveCli || fallbackVersions.cli || fallbackVersions.version;
 const resolvedAndroid = liveAndroid || fallbackVersions.android;
+const resolvedDesktop = liveDesktop || fallbackVersions.desktop || "1.0.0";
 const resolvedStarterTokens = fallbackVersions.starter_tokens || "2M";
 
 const generatedVersionPayload = {
   version: resolvedCli,
   cli: resolvedCli,
   android: resolvedAndroid,
+  desktop: resolvedDesktop,
   starter_tokens: resolvedStarterTokens,
 };
 writeFileSync(join(distDir, "version.json"), `${JSON.stringify(generatedVersionPayload, null, 2)}\n`, "utf8");
 console.log(
-  `Generated dist/version.json (cli=${resolvedCli}${liveCli ? " [github]" : " [fallback]"}, android=${resolvedAndroid}${liveAndroid ? " [github]" : " [fallback]"})`,
+  `Generated dist/version.json (cli=${resolvedCli}${liveCli ? " [github]" : " [fallback]"}, android=${resolvedAndroid}${liveAndroid ? " [github]" : " [fallback]"}, desktop=${resolvedDesktop}${liveDesktop ? " [github]" : " [fallback]"})`,
 );
 
 const distNavPath = join(distDir, "nav.js");
@@ -92,6 +95,12 @@ if (existsSync(distNavPath)) {
     navSrc = navSrc.replace(
       /const DEFAULT_ANDROID_VERSION = "[^"]+";/,
       `const DEFAULT_ANDROID_VERSION = ${JSON.stringify(String(resolvedAndroid))};`,
+    );
+  }
+  if (resolvedDesktop) {
+    navSrc = navSrc.replace(
+      /const DEFAULT_DESKTOP_VERSION = "[^"]+";/,
+      `const DEFAULT_DESKTOP_VERSION = ${JSON.stringify(String(resolvedDesktop))};`,
     );
   }
   writeFileSync(distNavPath, navSrc, "utf8");
