@@ -37,6 +37,10 @@ const VIEW_META = {
     title: "Users & Passes",
     sub: "Search, filter, sort, and inspect accounts without endless scrolling.",
   },
+  abuse: {
+    title: "Anti-Abuse & Multi-Account Monitor",
+    sub: "Detect same-device and same-network mass signups, signup spikes, and blocked starter claims.",
+  },
   billing: {
     title: "Payment Receipts",
     sub: "Review SociaBuzz receipts, credit Wallet Coins, and test webhook flows.",
@@ -2137,7 +2141,7 @@ $("discount-form")?.addEventListener("submit", async (e) => {
 async function loadAll() {
   setGlobalError(null);
   try {
-    const [settings, usersRes, devicesRes, paymentsRes, discountsRes, codesRes, waitlistRes, sponsorsRes, broadcastRes, errorReportsRes, powerUsersRes, analyticsRes] = await Promise.all([
+    const [settings, usersRes, devicesRes, paymentsRes, discountsRes, codesRes, waitlistRes, sponsorsRes, broadcastRes, errorReportsRes, powerUsersRes, analyticsRes, abuseRes] = await Promise.all([
       api("/api/settings"),
       api("/api/users"),
       api("/api/devices").catch(() => ({ devices: [] })),
@@ -2150,12 +2154,14 @@ async function loadAll() {
       api("/api/error-reports"),
       loadPowerUsers().catch((err) => ({ error: err.message })),
       loadAnalytics().catch((err) => ({ error: err.message })),
+      loadAbuseMonitor().catch((err) => ({ error: err.message })),
     ]);
     renderSettings(settings);
     state.users = usersRes.users || [];
     renderUsers();
     renderPowerUsers(powerUsersRes);
     renderAnalytics(analyticsRes);
+    renderAbuseMonitor(abuseRes);
     renderDevices(devicesRes.devices || []);
     renderPayments(paymentsRes.requests || [], paymentsRes.pending_count || 0);
     state.discounts = discountsRes.discounts || [];
@@ -4817,5 +4823,263 @@ document.querySelectorAll("[data-analytics-tab]").forEach((tabBtn) => {
     });
   });
 });
+
+// ============================================================================
+// Anti-Abuse & Multi-Account Monitor
+// ============================================================================
+const ABUSE_REASON_LABELS = {
+  device_limit_reached: "Device limit reached",
+  ip_limit_reached: "IP / subnet limit reached",
+  email_already_claimed: "Email already claimed",
+  oauth_already_claimed: "OAuth account already claimed",
+  disposable_email: "Disposable / temp email",
+};
+
+function formatAbuseReason(reason) {
+  const key = String(reason || "unknown").trim().toLowerCase();
+  return ABUSE_REASON_LABELS[key] || key.replace(/_/g, " ");
+}
+
+function formatAbuseTimestamp(iso) {
+  if (!iso) return "—";
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return "—";
+  return dt.toLocaleString("en-MY", {
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function renderAbuseSampleEmails(emails) {
+  if (!Array.isArray(emails) || emails.length === 0) {
+    return `<span class="hint">Deleted / no email</span>`;
+  }
+  return emails
+    .map(
+      (email) =>
+        `<button type="button" class="btn btn-xs btn-ghost mono" data-abuse-inspect-email="${escapeHtml(email)}" title="Inspect in Users & Passes" style="margin: 1px 4px 1px 0; padding: 2px 6px;">${escapeHtml(email)}</button>`,
+    )
+    .join("");
+}
+
+function renderAbuseClusterTable(tbodyEl, clusters, emptyMessage) {
+  if (!tbodyEl) return;
+  if (!Array.isArray(clusters) || clusters.length === 0) {
+    tbodyEl.innerHTML = `<tr><td colspan="7" class="empty-cell">${escapeHtml(emptyMessage)}</td></tr>`;
+    return;
+  }
+  tbodyEl.innerHTML = clusters
+    .map((row) => {
+      const accounts = Number(row.account_count || 0);
+      const signups = Number(row.signup_count || 0);
+      const granted = Number(row.granted_count || 0);
+      const denied = Number(row.denied_count || 0);
+      const platforms = Array.isArray(row.platforms) && row.platforms.length > 0
+        ? row.platforms.map((p) => formatPlatformBadge(p)).join(" ")
+        : `<span class="hint">—</span>`;
+      const alertClass = accounts >= 4 || denied >= 2 ? "badge-danger" : accounts >= 2 ? "badge-warn" : "";
+      return `<tr>
+        <td class="mono">${escapeHtml(row.hash_short || "—")}</td>
+        <td><span class="badge mono ${alertClass}">${fmtNum(accounts)}</span></td>
+        <td class="mono">${fmtNum(signups)}</td>
+        <td class="mono">${fmtNum(granted)} / <span class="${denied > 0 ? "text-danger" : "hint"}">${fmtNum(denied)}</span></td>
+        <td>${platforms}</td>
+        <td>${renderAbuseSampleEmails(row.sample_emails)}</td>
+        <td class="mono">${escapeHtml(formatAbuseTimestamp(row.last_seen))}</td>
+      </tr>`;
+    })
+    .join("");
+}
+
+function renderAbuseVelocityChart(velocity, granularity) {
+  const el = $("abuse-velocity-chart");
+  const metaEl = $("abuse-velocity-meta");
+  if (!el) return;
+  if (!Array.isArray(velocity) || velocity.length === 0) {
+    el.innerHTML = `<div class="analytics-empty" style="width:100%;">No signup data in this window.</div>`;
+    return;
+  }
+  const maxVal = Math.max(1, ...velocity.map((v) => Number(v.signups || 0)));
+  const totalSignups = velocity.reduce((s, v) => s + Number(v.signups || 0), 0);
+  if (metaEl) {
+    metaEl.textContent = `${fmtNum(totalSignups)} signups · ${granularity === "hour" ? "Hourly" : "Daily"} buckets`;
+  }
+  const step = Math.max(1, Math.ceil(velocity.length / 8));
+  el.innerHTML = velocity
+    .map((v, idx) => {
+      const signups = Number(v.signups || 0);
+      const granted = Number(v.granted || 0);
+      const denied = Number(v.denied || 0);
+      const height = signups > 0 ? Math.max(6, Math.round((signups / maxVal) * 100)) : 2;
+      const isPeak = signups > 0 && signups === maxVal;
+      const dt = new Date(v.bucket);
+      const label =
+        granularity === "hour"
+          ? `${String(dt.getUTCHours()).padStart(2, "0")}h`
+          : String(v.bucket || "").slice(5, 10);
+      const showLbl = idx === 0 || idx === velocity.length - 1 || idx % step === 0;
+      const title = `${formatAbuseTimestamp(v.bucket)}: ${fmtNum(signups)} signups · ${fmtNum(granted)} granted · ${fmtNum(denied)} denied`;
+      return `<div class="analytics-bar-col${isPeak ? " is-peak" : ""}" title="${escapeHtml(title)}">
+        <div class="analytics-bar-fill" style="height:${height}%"></div>
+        ${showLbl ? `<span class="analytics-bar-lbl">${escapeHtml(label)}</span>` : ""}
+      </div>`;
+    })
+    .join("");
+}
+
+function renderAbuseMonitor(data) {
+  const errEl = $("abuse-error");
+  if (!errEl) return;
+  if (!data || data.error) {
+    errEl.textContent = data?.error || "Could not load anti-abuse summary.";
+    errEl.classList.remove("hidden");
+    return;
+  }
+  errEl.classList.add("hidden");
+
+  const ov = data.overview || {};
+  const settings = data.settings || {};
+  const setText = (id, text) => {
+    const node = $(id);
+    if (node) node.textContent = text;
+  };
+
+  const multiDevices = Number(ov.multi_account_devices || 0);
+  const multiIps = Number(ov.multi_account_ips || 0);
+  const multiSubnets = Number(ov.multi_account_subnets || 0);
+  const claimsGranted = Number(ov.claims_granted || 0);
+  const claimsDenied = Number(ov.claims_denied || 0);
+
+  setText("abuse-kpi-devices", fmtNum(multiDevices));
+  setText("abuse-kpi-networks", `IPs (2+): ${fmtNum(multiIps)} · Subnets (3+): ${fmtNum(multiSubnets)}`);
+  setText("abuse-kpi-signups", fmtNum(ov.total_signups));
+  setText(
+    "abuse-kpi-signups-sub",
+    `24h: ${fmtNum(ov.signups_24h)} · Fingerprinted: ${fmtNum(ov.fingerprinted_signups)}`,
+  );
+  setText("abuse-kpi-claims", `${fmtNum(claimsGranted)} / ${fmtNum(claimsDenied)}`);
+  setText(
+    "abuse-kpi-claims-sub",
+    `Confirmed unclaimed: ${fmtNum(ov.confirmed_unclaimed)} · Unconfirmed: ${fmtNum(ov.unconfirmed_signups)}`,
+  );
+  setText(
+    "abuse-kpi-limits",
+    `${settings.max_claims_per_device ?? 1} dev · ${settings.max_claims_per_ip ?? 2} IP · ${settings.max_claims_per_subnet ?? 5} /24`,
+  );
+  setText(
+    "abuse-kpi-limits-sub",
+    `Window: ${settings.ip_window_hours ?? 168}h · Turnstile: ${settings.require_turnstile === false ? "Off" : "On"} · Disposable: ${settings.block_disposable_emails === false ? "Off" : "Block"}`,
+  );
+
+  updateSidebarBadge("nav-badge-abuse", multiDevices + claimsDenied, {
+    alertWhenPositive: true,
+    hideWhenZero: true,
+  });
+
+  renderAbuseClusterTable(
+    $("abuse-devices-tbody"),
+    data.same_device_clusters || [],
+    "No multi-account devices detected in this window.",
+  );
+  renderAbuseClusterTable(
+    $("abuse-ips-tbody"),
+    data.same_ip_clusters || [],
+    "No multi-account IPs detected in this window.",
+  );
+  renderAbuseClusterTable(
+    $("abuse-subnets-tbody"),
+    data.same_subnet_clusters || [],
+    "No multi-account subnets (3+) detected in this window.",
+  );
+
+  renderAbuseVelocityChart(data.velocity || [], data.granularity || "day");
+  renderBarsList(
+    $("abuse-denial-reasons"),
+    data.denial_reasons || [],
+    (r) => escapeHtml(formatAbuseReason(r.reason)),
+    (r) => Number(r.total || 0),
+    () => "blocked",
+    "",
+  );
+
+  const deniedRows = data.recent_denied_claims || [];
+  const deniedTbody = $("abuse-denied-tbody");
+  if (deniedTbody) {
+    deniedTbody.innerHTML =
+      deniedRows.length === 0
+        ? `<tr><td colspan="6" class="empty-cell">No blocked starter-token claims in this window.</td></tr>`
+        : deniedRows
+            .map(
+              (r) => `<tr>
+                <td class="mono">${escapeHtml(formatAbuseTimestamp(r.created_at))}</td>
+                <td>${
+                  r.email
+                    ? `<button type="button" class="btn btn-xs btn-ghost mono" data-abuse-inspect-email="${escapeHtml(r.email)}">${escapeHtml(r.email)}</button>`
+                    : `<span class="hint">Deleted account</span>`
+                }</td>
+                <td><span class="badge badge-danger">${escapeHtml(formatAbuseReason(r.denial_reason))}</span></td>
+                <td>${formatPlatformBadge(r.platform)}</td>
+                <td class="mono">${escapeHtml(r.device_hash_short || "—")}</td>
+                <td class="mono">${escapeHtml(r.ip_hash_short || "—")}</td>
+              </tr>`,
+            )
+            .join("");
+  }
+}
+
+async function loadAbuseMonitor() {
+  const days = $("abuse-days")?.value || "7";
+  const params = new URLSearchParams({ days });
+  const result = await api(`/api/abuse?${params}`);
+  renderAbuseMonitor(result);
+  return result;
+}
+
+$("abuse-days")?.addEventListener("change", () => {
+  loadAbuseMonitor().catch((err) => renderAbuseMonitor({ error: err.message }));
+});
+
+$("abuse-refresh-btn")?.addEventListener("click", async (event) => {
+  const btn = event.currentTarget;
+  btn.disabled = true;
+  try {
+    await loadAbuseMonitor();
+  } catch (err) {
+    renderAbuseMonitor({ error: err.message });
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.querySelectorAll("[data-abuse-tab]").forEach((tabBtn) => {
+  tabBtn.addEventListener("click", () => {
+    const target = tabBtn.getAttribute("data-abuse-tab");
+    document.querySelectorAll("[data-abuse-tab]").forEach((b) => {
+      const active = b.getAttribute("data-abuse-tab") === target;
+      b.classList.toggle("is-active", active);
+      b.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    document.querySelectorAll("[data-abuse-pane]").forEach((pane) => {
+      pane.classList.toggle("hidden", pane.getAttribute("data-abuse-pane") !== target);
+    });
+  });
+});
+
+$("abuse-panel")?.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-abuse-inspect-email]");
+  if (!btn) return;
+  const email = btn.getAttribute("data-abuse-inspect-email") || "";
+  if (!email) return;
+  switchView("users");
+  const searchInput = $("user-search");
+  if (searchInput) {
+    searchInput.value = email;
+    searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+    searchInput.focus();
+  }
+});
+
 
 

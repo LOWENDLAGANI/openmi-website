@@ -9,6 +9,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { jsonResponse, optionsResponse } from "../_shared/cors.ts";
 import { checkRateLimit, getClientIp } from "../_shared/rate_limit.ts";
+import {
+  canonicalizeEmail,
+  extractClientIp,
+  extractIpSubnet,
+  sha256Hex,
+} from "../_shared/anti_abuse.ts";
 
 const ALLOWED_EVENTS = new Set([
   "page_view",
@@ -17,6 +23,7 @@ const ALLOWED_EVENTS = new Set([
   "download_click",
   "signup_start",
   "signup_done",
+  "signup_fingerprint",
   "first_message_sent",
   "model_used",
   "feature_used",
@@ -156,19 +163,30 @@ function extractReferrerHost(referrer: string): string {
 async function resolveAuthenticatedUser(
   req: Request,
   admin: ReturnType<typeof createClient>,
-): Promise<{ user_id: string | null; plan_tier: string }> {
+): Promise<{
+  user_id: string | null;
+  user_email: string | null;
+  auth_provider: string | null;
+  plan_tier: string;
+}> {
   const authHeader = req.headers.get("authorization") ?? "";
   const match = authHeader.match(/^Bearer\s+([A-Za-z0-9._~+/-]+=*)$/i);
-  if (!match) return { user_id: null, plan_tier: "anon" };
+  if (!match) return { user_id: null, user_email: null, auth_provider: null, plan_tier: "anon" };
 
   const token = match[1];
   // Ignore anon/publishable keys passed as Bearer tokens (real user JWTs have 3 segments).
-  if (token.split(".").length !== 3) return { user_id: null, plan_tier: "anon" };
+  if (token.split(".").length !== 3) {
+    return { user_id: null, user_email: null, auth_provider: null, plan_tier: "anon" };
+  }
 
   try {
     const { data, error } = await admin.auth.getUser(token);
-    const userId = !error && data?.user?.id ? data.user.id : null;
-    if (!userId) return { user_id: null, plan_tier: "anon" };
+    const user = !error ? data?.user : null;
+    const userId = user?.id ?? null;
+    if (!userId) return { user_id: null, user_email: null, auth_provider: null, plan_tier: "anon" };
+
+    const userEmail = String(user?.email ?? "").trim() || null;
+    const authProvider = String(user?.app_metadata?.provider ?? "email").trim().toLowerCase() || "email";
 
     let planTier = "free";
     const { data: credit } = await admin
@@ -188,9 +206,76 @@ async function resolveAuthenticatedUser(
       }
     }
 
-    return { user_id: userId, plan_tier: planTier };
+    return { user_id: userId, user_email: userEmail, auth_provider: authProvider, plan_tier: planTier };
   } catch {
-    return { user_id: null, plan_tier: "anon" };
+    return { user_id: null, user_email: null, auth_provider: null, plan_tier: "anon" };
+  }
+}
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function recordSignupFingerprint(params: {
+  req: Request;
+  admin: ReturnType<typeof createClient>;
+  authInfo: { user_id: string | null; user_email: string | null; auth_provider: string | null };
+  candidateUserId: string;
+  rawDeviceId: string;
+  platform: string;
+  country: string;
+}): Promise<boolean> {
+  try {
+    let userId = params.authInfo.user_id;
+    let userEmail = params.authInfo.user_email;
+    let authProvider = params.authInfo.auth_provider ?? "email";
+
+    // For brand-new email signups awaiting email confirmation (no JWT session yet),
+    // verify the user ID against Supabase Auth and only accept accounts created < 10 min ago.
+    if (!userId && UUID_REGEX.test(params.candidateUserId)) {
+      const { data, error } = await params.admin.auth.admin.getUserById(params.candidateUserId);
+      const user = !error ? data?.user : null;
+      const createdAtMs = user?.created_at ? Date.parse(user.created_at) : 0;
+      if (user?.id && Number.isFinite(createdAtMs) && Date.now() - createdAtMs <= 10 * 60 * 1000) {
+        userId = user.id;
+        userEmail = String(user.email ?? "").trim() || null;
+        authProvider = String(user.app_metadata?.provider ?? "email").trim().toLowerCase() || "email";
+      }
+    }
+
+    if (!userId || !userEmail) return false;
+
+    const emailHash = await sha256Hex(canonicalizeEmail(userEmail));
+    const cleanDeviceId = params.rawDeviceId.trim();
+    const deviceIdHash =
+      cleanDeviceId.length >= 8 && cleanDeviceId.length <= 256
+        ? await sha256Hex(cleanDeviceId)
+        : null;
+
+    const realIp = extractClientIp(params.req);
+    const ipHash = realIp ? await sha256Hex(realIp) : null;
+    const subnet = extractIpSubnet(realIp);
+    const ipSubnetHash = subnet ? await sha256Hex(subnet) : null;
+
+    if (!deviceIdHash && !ipHash) return false;
+
+    const { error } = await params.admin.from("account_signup_fingerprints").insert({
+      user_id: userId,
+      email_hash: emailHash,
+      device_id_hash: deviceIdHash,
+      ip_hash: ipHash,
+      ip_subnet_hash: ipSubnetHash,
+      platform: params.platform || "web",
+      auth_provider: authProvider,
+      country: params.country && params.country !== "XX" ? params.country : null,
+    });
+
+    // Ignore duplicate (user already fingerprinted) or missing-table during rollout.
+    if (error && error.code !== "23505" && error.code !== "42P01") {
+      console.warn("[track] account_signup_fingerprints insert warning:", error.message);
+    }
+    return !error || error.code === "23505";
+  } catch (err) {
+    console.warn("[track] recordSignupFingerprint failed:", err);
+    return false;
   }
 }
 
@@ -515,6 +600,28 @@ Deno.serve(async (req: Request) => {
 
   const authInfo = await resolveAuthenticatedUser(req, admin);
 
+  if (event === "signup_done" || event === "signup_fingerprint") {
+    const rawDeviceId = cleanShort(body.device_id ?? props.device_id, 256);
+    const candidateUserId = cleanShort(body.user_id ?? props.user_id, 64);
+    const fingerprinted = await recordSignupFingerprint({
+      req,
+      admin,
+      authInfo,
+      candidateUserId,
+      rawDeviceId,
+      platform: explicitPlatform,
+      country,
+    });
+    if (event === "signup_fingerprint") {
+      return jsonResponse({ ok: true, fingerprinted }, 202, undefined, req);
+    }
+  }
+
+  // Strip raw device_id / user_id from stored analytics props
+  const safeProps = { ...props };
+  delete safeProps.device_id;
+  delete safeProps.user_id;
+
   const enrichedRow = {
     event,
     path,
@@ -538,7 +645,7 @@ Deno.serve(async (req: Request) => {
     model_id: modelId,
     model_tier: modelTier,
     feature,
-    props,
+    props: safeProps,
   };
 
   let { error } = await admin.from("analytics_events").insert(enrichedRow);

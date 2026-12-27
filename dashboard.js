@@ -16,6 +16,7 @@ const CLAIM_STARTER_ENDPOINT = `${SUPABASE_URL}/functions/v1/claim-starter`;
 const REFERRALS_ENDPOINT = `${SUPABASE_URL}/functions/v1/referrals`;
 const QUICK_LOGIN_ISSUE_ENDPOINT = `${SUPABASE_URL}/functions/v1/quick-login/issue`;
 const DISCOUNTS_ENDPOINT = `${SUPABASE_URL}/functions/v1/discounts`;
+const TRACK_ENDPOINT = `${SUPABASE_URL}/functions/v1/track`;
 const REF_STORAGE_KEY = "openmi_pending_ref_code";
 const DEVICE_ID_STORAGE_KEY = "openmi_client_device_id";
 const CLAIM_PLATFORM_STORAGE_KEY = "openmi_claim_platform";
@@ -803,6 +804,41 @@ async function stampSignupPlatformIfNew(session) {
   }
 }
 
+async function sendDashboardSignupFingerprint(session) {
+  const userId = session?.user?.id;
+  const accessToken = session?.access_token;
+  if (!userId || !accessToken) return;
+  const flagKey = `openmi_fp_sent_${userId}`;
+  try {
+    if (localStorage.getItem(flagKey) === "1") return;
+  } catch (_) {}
+
+  try {
+    const deviceId = await computeWebDeviceId();
+    const platform =
+      (sessionStorage.getItem(CLAIM_PLATFORM_STORAGE_KEY) || "").trim().toLowerCase() || "web";
+    const res = await fetch(TRACK_ENDPOINT, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        event: "signup_fingerprint",
+        path: window.location.pathname || "/dashboard",
+        platform,
+        device_id: deviceId || undefined,
+      }),
+      keepalive: true,
+    });
+    if (res.ok) {
+      try {
+        localStorage.setItem(flagKey, "1");
+      } catch (_) {}
+    }
+  } catch (_) {}
+}
+
 function applyAuth(session) {
   currentSession = session;
   const signedIn = Boolean(session?.user);
@@ -812,6 +848,7 @@ function applyAuth(session) {
 
   if (signedIn) {
     stampSignupPlatformIfNew(session);
+    sendDashboardSignupFingerprint(session);
     if ($("sidebar-email")) $("sidebar-email").textContent = session.user.email || session.user.id;
     if (!currentCredits) {
       $("dashboard-skeleton")?.classList.remove("hidden");

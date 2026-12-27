@@ -91,6 +91,11 @@
             <span class="nav-label">Users &amp; Passes</span>
             <span class="nav-badge mono" id="nav-badge-users">—</span>
           </button>
+          <button type="button" class="nav-item" data-nav-view="abuse">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span class="nav-label">Anti-Abuse</span>
+            <span class="nav-badge mono hidden" id="nav-badge-abuse">0</span>
+          </button>
         </div>
 
         <div class="nav-group">
@@ -1819,6 +1824,183 @@
         </table>
       </div>
       <div id="waitlist-pagination" class="pagination-bar hidden"></div>
+    </section>
+
+    <section class="panel hidden" id="abuse-panel" data-view="abuse" aria-labelledby="abuse-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="abuse-heading">Anti-Abuse &amp; Multi-Account Monitor</h2>
+          <p class="panel-desc">
+            Detect mass account creation across shared devices, IPs, and subnets (/24 · /48), monitor signup velocity,
+            and inspect blocked starter-token claims.
+          </p>
+        </div>
+        <div class="panel-head-actions analytics-controls">
+          <select id="abuse-days" class="input input-sm" aria-label="Anti-abuse date range">
+            <option value="1">Last 24 hours</option>
+            <option value="7" selected>Last 7 days</option>
+            <option value="30">Last 30 days</option>
+            <option value="90">Last 90 days</option>
+          </select>
+          <button type="button" class="btn btn-secondary" id="abuse-refresh-btn">Refresh</button>
+        </div>
+      </div>
+
+      <div id="abuse-error" class="alert alert-error hidden" role="alert"></div>
+
+      <div class="analytics-kpi-grid">
+        <div class="analytics-kpi">
+          <span class="analytics-kpi-label">Multi-Account Devices (2+)</span>
+          <strong class="analytics-kpi-val mono" id="abuse-kpi-devices">—</strong>
+          <span class="analytics-kpi-sub" id="abuse-kpi-networks">IPs (2+): — · Subnets (3+): —</span>
+        </div>
+        <div class="analytics-kpi">
+          <span class="analytics-kpi-label">New Signups (Window)</span>
+          <strong class="analytics-kpi-val mono" id="abuse-kpi-signups">—</strong>
+          <span class="analytics-kpi-sub" id="abuse-kpi-signups-sub">24h: — · Fingerprinted: —</span>
+        </div>
+        <div class="analytics-kpi">
+          <span class="analytics-kpi-label">Starter Claims (Granted / Denied)</span>
+          <strong class="analytics-kpi-val mono" id="abuse-kpi-claims">—</strong>
+          <span class="analytics-kpi-sub" id="abuse-kpi-claims-sub">Confirmed unclaimed: — · Unconfirmed: —</span>
+        </div>
+        <div class="analytics-kpi">
+          <span class="analytics-kpi-label">Active Claim Caps</span>
+          <strong class="analytics-kpi-val mono" id="abuse-kpi-limits">—</strong>
+          <span class="analytics-kpi-sub" id="abuse-kpi-limits-sub">Turnstile: — · Disposable block: —</span>
+        </div>
+      </div>
+
+      <div class="analytics-tabs" role="tablist" aria-label="Anti-abuse sections">
+        <button type="button" class="analytics-tab is-active" role="tab" aria-selected="true" data-abuse-tab="devices">Same-Device Clusters</button>
+        <button type="button" class="analytics-tab" role="tab" aria-selected="false" data-abuse-tab="networks">Same-IP &amp; Subnet</button>
+        <button type="button" class="analytics-tab" role="tab" aria-selected="false" data-abuse-tab="velocity">Signup Velocity &amp; Reasons</button>
+        <button type="button" class="analytics-tab" role="tab" aria-selected="false" data-abuse-tab="denied">Blocked Claims Feed</button>
+      </div>
+
+      <div class="analytics-pane" data-abuse-pane="devices">
+        <div class="analytics-card">
+          <div class="analytics-card-head">
+            <h3>Devices With Multiple Accounts or Blocked Claims</h3>
+            <span class="hint">Combines signup fingerprints and starter-claim attempts by hashed device ID</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Device Hash</th>
+                  <th>Accounts</th>
+                  <th>Signups</th>
+                  <th>Claims (OK / Denied)</th>
+                  <th>Platforms</th>
+                  <th>Sample Accounts</th>
+                  <th>Last Seen</th>
+                </tr>
+              </thead>
+              <tbody id="abuse-devices-tbody">
+                <tr><td colspan="7" class="empty-cell">Loading same-device clusters…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="analytics-pane hidden" data-abuse-pane="networks">
+        <div class="analytics-card" style="margin-bottom: 16px;">
+          <div class="analytics-card-head">
+            <h3>Exact IPs With Multiple Accounts (2+) or Blocked Claims</h3>
+            <span class="hint">Hashed client IP — catches repeat signups even across cleared browsers</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>IP Hash</th>
+                  <th>Accounts</th>
+                  <th>Signups</th>
+                  <th>Claims (OK / Denied)</th>
+                  <th>Platforms</th>
+                  <th>Sample Accounts</th>
+                  <th>Last Seen</th>
+                </tr>
+              </thead>
+              <tbody id="abuse-ips-tbody">
+                <tr><td colspan="7" class="empty-cell">Loading same-IP clusters…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="analytics-card">
+          <div class="analytics-card-head">
+            <h3>Subnets (/24 IPv4 · /48 IPv6) With 3+ Accounts or Repeated Blocks</h3>
+            <span class="hint">Detects rotating residential/mobile IPs within the same ISP block</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Subnet Hash</th>
+                  <th>Accounts</th>
+                  <th>Signups</th>
+                  <th>Claims (OK / Denied)</th>
+                  <th>Platforms</th>
+                  <th>Sample Accounts</th>
+                  <th>Last Seen</th>
+                </tr>
+              </thead>
+              <tbody id="abuse-subnets-tbody">
+                <tr><td colspan="7" class="empty-cell">Loading same-subnet clusters…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="analytics-pane hidden" data-abuse-pane="velocity">
+        <div class="analytics-grid-2">
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Signup Velocity</h3>
+              <span class="hint mono" id="abuse-velocity-meta">Hover bars for signups / granted / denied</span>
+            </div>
+            <div id="abuse-velocity-chart" class="analytics-bars"></div>
+          </div>
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Starter Claim Denial Reasons</h3>
+              <span class="hint">Soft-denied attempts in selected window</span>
+            </div>
+            <div id="abuse-denial-reasons" class="analytics-bars-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="analytics-pane hidden" data-abuse-pane="denied">
+        <div class="analytics-card">
+          <div class="analytics-card-head">
+            <h3>Recent Blocked Starter Token Claims</h3>
+            <span class="hint">Latest 40 soft-denied attempts — click an email to inspect in Users &amp; Passes</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Account</th>
+                  <th>Reason</th>
+                  <th>Platform</th>
+                  <th>Device Hash</th>
+                  <th>IP Hash</th>
+                </tr>
+              </thead>
+              <tbody id="abuse-denied-tbody">
+                <tr><td colspan="6" class="empty-cell">Loading blocked claims…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
     </section>
     </div>
   </main>

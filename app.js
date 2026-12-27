@@ -5,9 +5,11 @@ const SUPABASE_URL = "https://umjlmqeghfrfpduhkits.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5VfWWlMRio4X-dCfq8IZnw_oYPbh6db";
 const APPROVE_ENDPOINT = `${SUPABASE_URL}/functions/v1/cli-auth/approve`;
 const QUICK_LOGIN_EXCHANGE_ENDPOINT = `${SUPABASE_URL}/functions/v1/quick-login/exchange`;
+const TRACK_ENDPOINT = `${SUPABASE_URL}/functions/v1/track`;
 const CODE_STORAGE_KEY = "openmi_pending_device_code";
 const REF_STORAGE_KEY = "openmi_pending_ref_code";
 const SIGNUP_PLATFORM_STORAGE_KEY = "openmi_pending_signup_platform";
+const DEVICE_ID_STORAGE_KEY = "openmi_client_device_id";
 const NEW_USER_WINDOW_MS = 15 * 60 * 1000;
 
 const initialRef = (new URLSearchParams(window.location.search).get("ref") || "").trim().toUpperCase();
@@ -167,11 +169,96 @@ function getSafeNextPath() {
   return "";
 }
 
+async function computeWebDeviceId() {
+  try {
+    const passed = sessionStorage.getItem(DEVICE_ID_STORAGE_KEY);
+    if (passed && passed.length >= 8) return passed;
+  } catch (_) {}
+
+  let webglRenderer = "";
+  try {
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+    if (gl) {
+      const ext = gl.getExtension("WEBGL_debug_renderer_info");
+      if (ext) {
+        webglRenderer = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "");
+      }
+    }
+  } catch (_) {}
+
+  const signals = [
+    navigator.platform || "",
+    navigator.hardwareConcurrency || "",
+    navigator.deviceMemory || "",
+    screen.width || "",
+    screen.height || "",
+    screen.colorDepth || "",
+    Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+    webglRenderer,
+  ].join("|");
+
+  try {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`openmi-web-v1:${signals}`));
+    const hex = Array.from(new Uint8Array(buf))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    return `web:${hex}`;
+  } catch (_) {
+    try {
+      let fallback = localStorage.getItem(DEVICE_ID_STORAGE_KEY) || "";
+      if (!fallback) {
+        fallback = `web:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+        localStorage.setItem(DEVICE_ID_STORAGE_KEY, fallback);
+      }
+      return fallback;
+    } catch (_) {
+      return "";
+    }
+  }
+}
+
+async function sendSignupFingerprint({ userId, accessToken, platform }) {
+  if (!userId) return;
+  const flagKey = `openmi_fp_sent_${userId}`;
+  try {
+    if (localStorage.getItem(flagKey) === "1") return;
+  } catch (_) {}
+
+  try {
+    const deviceId = await computeWebDeviceId();
+    const headers = { "Content-Type": "application/json" };
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+    const res = await fetch(TRACK_ENDPOINT, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        event: "signup_fingerprint",
+        path: window.location.pathname || "/verify",
+        platform: platform || "web",
+        device_id: deviceId || undefined,
+        user_id: userId,
+      }),
+      keepalive: true,
+    });
+    if (res.ok) {
+      try {
+        localStorage.setItem(flagKey, "1");
+      } catch (_) {}
+    }
+  } catch (_) {}
+}
+
 async function renderView(session) {
   currentSession = session;
   $("done-view").classList.add("hidden");
   if (session?.user) {
     await stampSignupPlatformIfNew(session);
+    sendSignupFingerprint({
+      userId: session.user.id,
+      accessToken: session.access_token,
+      platform: getCurrentSignupPlatform(),
+    });
     if (!isCliFlow) {
       const nextPath = getSafeNextPath() || "/dashboard";
       sessionStorage.removeItem(NEXT_STORAGE_KEY);
@@ -365,6 +452,11 @@ $("email-form").addEventListener("submit", async (e) => {
         throw error;
       }
       if (window.openmiTrack) window.openmiTrack("signup_done", { method: "email", platform: signupPlatform });
+      sendSignupFingerprint({
+        userId: data.user?.id,
+        accessToken: data.session?.access_token,
+        platform: signupPlatform,
+      });
       if (data.session && data.user?.email_confirmed_at) {
         await saveBrowserCredential(email, password);
         renderView(data.session);

@@ -10,6 +10,34 @@ export default async function handler(req, res) {
     if (req.method !== "GET") return sendJson(res, 405, { error: "Method not allowed" });
 
     const url = new URL(req.url, "http://localhost");
+    const resource = String(req.query?.resource || url.searchParams.get("resource") || "").trim().toLowerCase();
+
+    if (resource === "abuse") {
+      const rawDays = Number(url.searchParams.get("days") || "7");
+      if (!Number.isInteger(rawDays) || !ALLOWED_DAYS.has(rawDays)) {
+        return sendJson(res, 400, { error: "days must be one of 1, 7, 30, or 90" });
+      }
+      try {
+        const summary = await supabaseFetch("/rest/v1/rpc/admin_abuse_summary", {
+          method: "POST",
+          body: JSON.stringify({ p_days: rawDays }),
+        });
+        return sendJson(res, 200, {
+          filters: { days: rawDays },
+          ...(summary && typeof summary === "object" ? summary : {}),
+        });
+      } catch (err) {
+        const message = String(err?.message || "Could not load anti-abuse summary.");
+        const needsMigration =
+          /admin_abuse_summary/i.test(message) && /not found|does not exist|PGRST202/i.test(message);
+        return sendJson(res, err.status || 500, {
+          error: needsMigration
+            ? "Anti-abuse RPC not found — apply migration 20261227000002_anti_abuse_monitoring.sql in Supabase first."
+            : message,
+        });
+      }
+    }
+
     const rawDays = Number(url.searchParams.get("days") || "30");
     if (!Number.isInteger(rawDays) || !ALLOWED_DAYS.has(rawDays)) {
       return sendJson(res, 400, { error: "days must be one of 1, 7, 30, or 90" });

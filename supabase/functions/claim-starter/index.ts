@@ -135,6 +135,25 @@ Deno.serve(async (req: Request) => {
     body = {};
   }
 
+  const rawPlatform = String(body?.platform ?? "web").trim().toLowerCase();
+  const platform = VALID_PLATFORMS.has(rawPlatform) ? rawPlatform : "web";
+  const isNativePlatform = platform === "android" || platform === "desktop" || platform === "cli";
+
+  const rawDeviceId = String(body?.device_id ?? "").trim();
+  const hasValidDeviceId = rawDeviceId.length >= 16 && rawDeviceId.length <= 256;
+
+  if (isNativePlatform && !hasValidDeviceId) {
+    return jsonResponse(
+      {
+        error: "device_id_required",
+        message: "A valid device identifier is required to claim starter tokens from native apps.",
+      },
+      400,
+      undefined,
+      req,
+    );
+  }
+
   const { data: settings } = await admin
     .from("app_settings")
     .select("captcha_enabled, starter_require_turnstile, starter_block_disposable_emails")
@@ -144,7 +163,9 @@ Deno.serve(async (req: Request) => {
   const captchaEnabled = settings?.captcha_enabled !== false;
   const requireTurnstile = settings?.starter_require_turnstile !== false;
 
-  if (captchaEnabled && requireTurnstile) {
+  // Web claims require Cloudflare Turnstile; native apps (Android/Desktop/CLI)
+  // claim directly in-app and are gated by mandatory hardware device_id + IP/subnet/email tombstones.
+  if (!isNativePlatform && captchaEnabled && requireTurnstile) {
     const tsToken = String(body?.turnstile_token ?? "").trim();
     const tsResult = await verifyTurnstileToken(tsToken, clientIp);
     if (!tsResult.ok) {
@@ -177,7 +198,6 @@ Deno.serve(async (req: Request) => {
   const oauthIdentity = extractPrimaryOAuthIdentity(auth.user);
   const oauthHash = oauthIdentity ? await sha256Hex(oauthIdentity) : null;
 
-  const rawDeviceId = String(body?.device_id ?? "").trim();
   const deviceIdHash =
     rawDeviceId.length >= 8 && rawDeviceId.length <= 256
       ? await sha256Hex(rawDeviceId)
@@ -186,9 +206,6 @@ Deno.serve(async (req: Request) => {
   const ipHash = clientIp ? await sha256Hex(clientIp) : null;
   const subnet = extractIpSubnet(clientIp);
   const ipSubnetHash = subnet ? await sha256Hex(subnet) : null;
-
-  const rawPlatform = String(body?.platform ?? "web").trim().toLowerCase();
-  const platform = VALID_PLATFORMS.has(rawPlatform) ? rawPlatform : "web";
 
   const { data, error } = await admin.rpc("claim_starter_quota", {
     p_user_id: auth.userId,
