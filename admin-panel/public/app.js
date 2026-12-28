@@ -5093,6 +5093,18 @@ function fmtProxyUsd(val) {
   return Number.isFinite(n) ? `$${n.toFixed(4)}` : "$0.0000";
 }
 
+function fmtProxyTimestamp(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 function renderProxyCredits(payload) {
   const usersTbody = $("proxy-users-tbody");
   const logsTbody = $("proxy-logs-tbody");
@@ -5123,7 +5135,7 @@ function renderProxyCredits(payload) {
         const email = escapeHtml(u.email || u.id);
         const prefix = u.api_key_prefix ? `<span class="mono">${escapeHtml(u.api_key_prefix)}••••</span>` : '<span class="hint">Not generated</span>';
         const bal = escapeHtml(fmtProxyUsd(u.credits_remaining));
-        const updated = escapeHtml(fmtDateTime(u.updated_at || u.created_at));
+        const updated = escapeHtml(fmtProxyTimestamp(u.updated_at || u.created_at));
         return `<tr>
           <td>${email}</td>
           <td>${prefix}</td>
@@ -5140,7 +5152,7 @@ function renderProxyCredits(payload) {
   } else {
     logsTbody.innerHTML = logs
       .map((row) => {
-        const ts = escapeHtml(fmtDateTime(row.created_at));
+        const ts = escapeHtml(fmtProxyTimestamp(row.created_at));
         const user = escapeHtml(row.email || row.user_id);
         const model = escapeHtml(row.model || "unknown");
         const promptTok = Number(row.prompt_tokens || 0).toLocaleString("en-US");
