@@ -1224,7 +1224,7 @@ function updateUpgradeCtaCurrency() {
   cta.textContent = `Upgrade Pass · from ${starting.text}`;
 }
 
-// ── API Proxy Tab & Straitly Credit Dashboard ──────────────────────────
+// ── API Proxy Tab & Credit Dashboard ───────────────────────────────────
 let proxyState = null;
 let lastGeneratedProxyKey = "";
 
