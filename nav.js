@@ -66,6 +66,20 @@
     document.head.appendChild(ms);
   }
 
+  // Auto-load Flash Sale countdown bar & first-visit takeover modal
+  if (!document.querySelector('link[href^="/flash-sale.css"]')) {
+    const fl = document.createElement("link");
+    fl.rel = "stylesheet";
+    fl.href = "/flash-sale.css?v=20261228a";
+    document.head.appendChild(fl);
+  }
+  if (!window.__openmiFlashSaleMounted && !document.querySelector('script[src^="/flash-sale.js"]')) {
+    const fs = document.createElement("script");
+    fs.src = "/flash-sale.js?v=20261228a";
+    fs.defer = true;
+    document.head.appendChild(fs);
+  }
+
   // Unified editorial header links (matches Home and /models)
   const HEADER_LINKS = [
     { label: "Models", href: "/models", match: ["/models"] },

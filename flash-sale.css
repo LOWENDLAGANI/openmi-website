@@ -1,0 +1,628 @@
+/* Openmi Flash Sale — Impossible-to-ignore sticky countdown bar + first-visit takeover modal
+ * Self-contained styles designed to pop cleanly on both light (#f8f6f1) and dark (#151513) themes.
+ */
+
+:root {
+  --om-flash-bar-h: 0px;
+}
+
+/* Offset existing sticky headers & sidebars cleanly below the flash sale bar */
+html.has-flash-sale-bar #openmi-nav,
+html.has-flash-sale-bar .lp-header,
+html.has-flash-sale-bar .site-header,
+html.has-flash-sale-bar .mobile-bar {
+  top: var(--om-flash-bar-h, 0px);
+}
+
+html.has-flash-sale-bar .sidebar {
+  top: var(--om-flash-bar-h, 0px);
+  height: calc(100vh - var(--om-flash-bar-h, 0px));
+}
+
+/* ==========================================================================
+   1. Non-dismissible Sticky Top Bar
+   ========================================================================== */
+
+.om-flash-bar {
+  position: sticky;
+  top: 0;
+  z-index: 95;
+  width: 100%;
+  background: linear-gradient(92deg, #7f1d1d 0%, #dc2626 42%, #ea580c 85%, #b91c1c 100%);
+  color: #ffffff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 4px 22px rgba(220, 38, 38, 0.36);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.om-flash-bar *,
+.om-flash-bar *::before,
+.om-flash-bar *::after,
+.om-flash-modal-backdrop *,
+.om-flash-modal-backdrop *::before,
+.om-flash-modal-backdrop *::after {
+  box-sizing: border-box;
+}
+
+/* Subtle animated light sweep across the bar so it catches peripheral vision */
+.om-flash-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.16) 45%,
+    rgba(255, 255, 255, 0.04) 55%,
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  animation: om-flash-sheen 4.8s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+@keyframes om-flash-sheen {
+  0%, 15% {
+    transform: translateX(-100%);
+  }
+  55%, 100% {
+    transform: translateX(100%);
+  }
+}
+
+.om-flash-bar [hidden],
+.om-flash-modal-backdrop [hidden] {
+  display: none !important;
+}
+
+.om-flash-bar-inner {
+  position: relative;
+  z-index: 1;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.om-flash-bar-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.om-flash-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(15, 10, 10, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fef08a;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.om-flash-pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #fde047;
+  box-shadow: 0 0 0 0 rgba(253, 224, 71, 0.85);
+  animation: om-flash-pulse 1.5s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+  flex-shrink: 0;
+}
+
+@keyframes om-flash-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(253, 224, 71, 0.85);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(253, 224, 71, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(253, 224, 71, 0);
+  }
+}
+
+.om-flash-bar-msg {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.om-flash-bar-msg strong {
+  color: #fef08a;
+  font-weight: 800;
+}
+
+.om-flash-bar-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(12, 8, 8, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.om-flash-bar-timer-label {
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.78);
+  margin-right: 4px;
+}
+
+.om-flash-bar-timer .om-t-sep {
+  color: #fde047;
+  opacity: 0.9;
+}
+
+.om-flash-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.om-flash-bar-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #991b1b;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+  transition: transform 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.om-flash-bar-cta:hover {
+  background: #fef9c3;
+  color: #7f1d1d;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+.om-flash-bar-cta:focus-visible {
+  outline: 2px solid #fef08a;
+  outline-offset: 2px;
+}
+
+.om-flash-bar-details {
+  appearance: none;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease;
+}
+
+.om-flash-bar-details:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.om-flash-bar-details:focus-visible {
+  outline: 2px solid #fef08a;
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   2. First-Visit Full-Attention Takeover Modal
+   ========================================================================== */
+
+.om-flash-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(10, 8, 8, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.22s ease, visibility 0.22s ease;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.om-flash-modal-backdrop.is-open {
+  opacity: 1;
+  visibility: visible;
+}
+
+.om-flash-modal {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
+  border-radius: 20px;
+  background: linear-gradient(165deg, #1b1111 0%, #141211 52%, #1d120d 100%);
+  color: #f8f6f1;
+  border: 1px solid rgba(248, 113, 113, 0.42);
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.68),
+    0 0 0 1px rgba(255, 255, 255, 0.06) inset,
+    0 0 60px rgba(220, 38, 38, 0.24);
+  transform: translateY(14px) scale(0.97);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.om-flash-modal-backdrop.is-open .om-flash-modal {
+  transform: translateY(0) scale(1);
+}
+
+.om-flash-modal-stripe {
+  height: 5px;
+  width: 100%;
+  background: linear-gradient(90deg, #ef4444 0%, #f97316 50%, #facc15 100%);
+}
+
+.om-flash-modal-body {
+  padding: 26px 28px 24px;
+}
+
+.om-flash-modal-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #d6d3cd;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.om-flash-modal-close:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+}
+
+.om-flash-modal-close:focus-visible {
+  outline: 2px solid #facc15;
+  outline-offset: 2px;
+}
+
+.om-flash-modal-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(220, 38, 38, 0.2);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fde047;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+.om-flash-modal-title {
+  margin: 0 0 10px;
+  font-family: "Newsreader", Georgia, "Times New Roman", serif;
+  font-size: clamp(26px, 4.4vw, 34px);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  padding-right: 28px;
+}
+
+.om-flash-modal-title em {
+  font-style: normal;
+  color: #fca5a5;
+}
+
+.om-flash-modal-desc {
+  margin: 0 0 20px;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: #d6d3cd;
+}
+
+.om-flash-modal-desc strong {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* Big Hero Countdown Grid */
+.om-flash-clock-wrap {
+  padding: 16px 16px 14px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.42);
+  border: 1px solid rgba(248, 113, 113, 0.28);
+  margin-bottom: 18px;
+  text-align: center;
+}
+
+.om-flash-clock-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fca5a5;
+  margin-bottom: 10px;
+}
+
+.om-flash-clock-grid {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.om-flash-clock-unit {
+  min-width: 72px;
+  padding: 10px 8px 8px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, rgba(220, 38, 38, 0.24) 0%, rgba(127, 29, 29, 0.2) 100%);
+  border: 1px solid rgba(248, 113, 113, 0.36);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.om-flash-clock-num {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: clamp(26px, 5vw, 34px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: #ffffff;
+}
+
+.om-flash-clock-label {
+  margin-top: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fed7aa;
+}
+
+.om-flash-clock-colon {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 24px;
+  font-weight: 700;
+  color: #f97316;
+  padding-bottom: 14px;
+}
+
+.om-flash-clock-deadline {
+  margin-top: 10px;
+  font-size: 12px;
+  color: #a8a29e;
+}
+
+.om-flash-clock-deadline strong {
+  color: #fef08a;
+  font-weight: 600;
+}
+
+/* Active Deals Strip */
+.om-flash-deals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 20px;
+}
+
+.om-flash-deal-card {
+  padding: 11px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  text-align: center;
+}
+
+.om-flash-deal-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  margin-bottom: 6px;
+}
+
+.om-flash-deal-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 3px;
+}
+
+.om-flash-deal-price {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12px;
+  color: #fef08a;
+  font-weight: 600;
+}
+
+.om-flash-deal-price s {
+  color: #8a877f;
+  font-weight: 400;
+  margin-right: 4px;
+}
+
+.om-flash-deal-note {
+  margin-top: 3px;
+  font-size: 10.5px;
+  color: #a8a29e;
+}
+
+/* Modal CTA buttons */
+.om-flash-modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.om-flash-modal-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 20px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #ef4444 0%, #f97316 100%);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 10px 28px rgba(239, 68, 68, 0.38);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+
+.om-flash-modal-cta:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 14px 32px rgba(239, 68, 68, 0.48);
+}
+
+.om-flash-modal-cta:focus-visible {
+  outline: 2px solid #fef08a;
+  outline-offset: 2px;
+}
+
+.om-flash-modal-dismiss {
+  appearance: none;
+  background: transparent;
+  border: none;
+  color: #a8a29e;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 10px;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: color 0.14s ease, background-color 0.14s ease;
+}
+
+.om-flash-modal-dismiss:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* ==========================================================================
+   3. Responsive & Reduced Motion
+   ========================================================================== */
+
+@media (max-width: 720px) {
+  .om-flash-bar-inner {
+    padding: 8px 12px;
+    gap: 6px 10px;
+  }
+
+  .om-flash-bar-msg {
+    font-size: 12.5px;
+    text-align: center;
+  }
+
+  .om-flash-bar-timer {
+    font-size: 12px;
+    padding: 3px 8px;
+  }
+
+  .om-flash-bar-cta {
+    padding: 5px 11px;
+    font-size: 12px;
+  }
+
+  .om-flash-modal-body {
+    padding: 22px 18px 18px;
+  }
+
+  .om-flash-clock-unit {
+    min-width: 60px;
+    padding: 8px 6px;
+  }
+
+  .om-flash-deals {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+
+  .om-flash-deal-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+    gap: 10px;
+    padding: 9px 12px;
+  }
+
+  .om-flash-deal-badge {
+    margin-bottom: 0;
+    flex-shrink: 0;
+  }
+
+  .om-flash-deal-info {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om-flash-bar::before,
+  .om-flash-pulse-dot {
+    animation: none;
+  }
+
+  .om-flash-modal-backdrop,
+  .om-flash-modal,
+  .om-flash-bar-cta,
+  .om-flash-modal-cta {
+    transition: none;
+  }
+}
