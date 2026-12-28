@@ -1407,7 +1407,44 @@ function renderProxyDashboard(data) {
   }
 
   renderProxyUsageHistory();
+  renderUserTopupRequests();
   updateProxyCurlSnippet();
+}
+
+let lastTopupRefCode = "";
+
+function renderUserTopupRequests() {
+  const wrap = $("proxy-topup-history-wrap");
+  const tbody = $("proxy-user-topups-tbody");
+  const sbBtn = $("btn-open-sociabuzz");
+  if (sbBtn && proxyState?.payment_link) {
+    sbBtn.href = proxyState.payment_link;
+  }
+  if (!wrap || !tbody) return;
+  const list = Array.isArray(proxyState?.topup_requests) ? proxyState.topup_requests : [];
+  if (list.length === 0) {
+    wrap.classList.add("hidden");
+    tbody.innerHTML = "";
+    return;
+  }
+  wrap.classList.remove("hidden");
+  tbody.innerHTML = list
+    .map((r) => {
+      const statusBadge =
+        r.status === "approved"
+          ? '<span class="badge badge-paid">Approved</span>'
+          : r.status === "rejected"
+            ? '<span class="badge badge-danger">Rejected</span>'
+            : '<span class="badge badge-warn">Pending</span>';
+      return `<tr>
+        <td>${escapeHtml(fmtDateTime(r.created_at))}</td>
+        <td class="mono"><strong>${escapeHtml(r.reference_code)}</strong></td>
+        <td class="num">${escapeHtml(fmtUsdCredit(r.amount_usd))}</td>
+        <td class="mono">${escapeHtml(r.paid_currency || "MYR")} &rarr; USD</td>
+        <td>${statusBadge}</td>
+      </tr>`;
+    })
+    .join("");
 }
 
 async function loadProxyDashboard() {
@@ -1428,7 +1465,7 @@ async function loadProxyDashboard() {
     }
     renderProxyDashboard(data);
   } catch (err) {
-    setProxyError(`Could not load API Proxy data: ${err.message}`);
+    setProxyError(`Could not load API Keys data: ${err.message}`);
   }
 }
 
@@ -1450,21 +1487,21 @@ async function callProxyKeyAction(payload) {
 }
 
 function setActiveDashboardTab(tabName) {
-  const active = tabName === "api-proxy" ? "api-proxy" : "overview";
+  const isApiKeys = tabName === "api-keys" || tabName === "api-proxy";
   const overviewBtn = $("tab-btn-overview");
   const proxyBtn = $("tab-btn-api-proxy");
   const overviewPanel = $("tab-panel-overview");
   const proxyPanel = $("tab-panel-api-proxy");
 
-  overviewBtn?.classList.toggle("is-active", active === "overview");
-  overviewBtn?.setAttribute("aria-selected", String(active === "overview"));
-  proxyBtn?.classList.toggle("is-active", active === "api-proxy");
-  proxyBtn?.setAttribute("aria-selected", String(active === "api-proxy"));
+  overviewBtn?.classList.toggle("is-active", !isApiKeys);
+  overviewBtn?.setAttribute("aria-selected", String(!isApiKeys));
+  proxyBtn?.classList.toggle("is-active", isApiKeys);
+  proxyBtn?.setAttribute("aria-selected", String(isApiKeys));
 
-  overviewPanel?.classList.toggle("hidden", active !== "overview");
-  proxyPanel?.classList.toggle("hidden", active !== "api-proxy");
+  overviewPanel?.classList.toggle("hidden", isApiKeys);
+  proxyPanel?.classList.toggle("hidden", !isApiKeys);
 
-  if (active === "api-proxy" && currentSession?.access_token) {
+  if (isApiKeys && currentSession?.access_token) {
     loadProxyDashboard();
   }
 }
@@ -1474,7 +1511,7 @@ document.querySelectorAll("[data-dashboard-tab]").forEach((btn) => {
     const tab = btn.dataset.dashboardTab || "overview";
     setActiveDashboardTab(tab);
     try {
-      const nextHash = tab === "api-proxy" ? "#api-proxy" : "#overview";
+      const nextHash = tab === "api-keys" || tab === "api-proxy" ? "#api-keys" : "#overview";
       if (window.location.hash !== nextHash) {
         history.replaceState(null, "", `${window.location.pathname}${window.location.search}${nextHash}`);
       }
@@ -1484,6 +1521,72 @@ document.querySelectorAll("[data-dashboard-tab]").forEach((btn) => {
 
 $("btn-proxy-refresh")?.addEventListener("click", () => {
   loadProxyDashboard();
+});
+
+document.querySelectorAll("[data-user-topup-preset]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const val = Number(btn.getAttribute("data-user-topup-preset"));
+    const input = $("proxy-topup-usd");
+    if (input && Number.isFinite(val)) {
+      input.value = String(val);
+    }
+  });
+});
+
+$("proxy-user-topup-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!currentSession?.access_token) return;
+  const amountInput = $("proxy-topup-usd");
+  const currSelect = $("proxy-topup-currency");
+  const sbNameInput = $("proxy-topup-sb-name");
+  const btn = $("btn-submit-user-topup");
+  const amountUsd = Number(amountInput?.value);
+
+  if (!Number.isFinite(amountUsd) || amountUsd < 1) {
+    setProxyError("Minimum top-up amount is $1 USD.");
+    amountInput?.focus();
+    return;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Creating…";
+  }
+  setProxyError("");
+
+  try {
+    const data = await callProxyKeyAction({
+      action: "create_topup_request",
+      amount_usd: amountUsd,
+      paid_currency: currSelect?.value || "MYR",
+      sociabuzz_name: (sbNameInput?.value || "").trim(),
+    });
+    const refCode = data?.request?.reference_code || "";
+    lastTopupRefCode = refCode;
+    if ($("proxy-topup-ref-code")) $("proxy-topup-ref-code").textContent = refCode;
+    if ($("btn-open-sociabuzz") && data?.payment_link) {
+      $("btn-open-sociabuzz").href = data.payment_link;
+    }
+    $("proxy-topup-instructions")?.classList.remove("hidden");
+    await loadProxyDashboard();
+  } catch (err) {
+    setProxyError(`Could not create top-up request: ${err.message}`);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Get Code & Pay on SociaBuzz";
+    }
+  }
+});
+
+$("btn-copy-topup-ref")?.addEventListener("click", async (e) => {
+  if (!lastTopupRefCode) return;
+  try {
+    await navigator.clipboard.writeText(lastTopupRefCode);
+    const btn = e.currentTarget;
+    btn.textContent = "Copied";
+    setTimeout(() => { btn.textContent = "Copy Code"; }, 1500);
+  } catch (_) {}
 });
 
 $("proxy-history-filter")?.addEventListener("input", () => {
@@ -1630,11 +1733,14 @@ $("btn-copy-proxy-curl")?.addEventListener("click", async (e) => {
   } catch (_) {}
 });
 
+const initialTabParam = (initialParams.get("tab") || "").toLowerCase();
 if (
+  window.location.hash === "#api-keys" ||
   window.location.hash === "#api-proxy" ||
-  initialParams.get("tab") === "api-proxy"
+  initialTabParam === "api-keys" ||
+  initialTabParam === "api-proxy"
 ) {
-  setActiveDashboardTab("api-proxy");
+  setActiveDashboardTab("api-keys");
 } else {
   updateProxyCurlSnippet();
 }

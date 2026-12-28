@@ -120,7 +120,7 @@
       <section id="usage-section" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
         <div class="dashboard-tabs" role="tablist" aria-label="Dashboard sections">
           <button type="button" class="dashboard-tab is-active" id="tab-btn-overview" role="tab" aria-selected="true" aria-controls="tab-panel-overview" data-dashboard-tab="overview">Overview</button>
-          <button type="button" class="dashboard-tab" id="tab-btn-api-proxy" role="tab" aria-selected="false" aria-controls="tab-panel-api-proxy" data-dashboard-tab="api-proxy">API Proxy</button>
+          <button type="button" class="dashboard-tab" id="tab-btn-api-proxy" role="tab" aria-selected="false" aria-controls="tab-panel-api-proxy" data-dashboard-tab="api-keys">API Keys</button>
         </div>
 
         <div id="tab-panel-overview" class="dashboard-tab-panel" role="tabpanel" aria-labelledby="tab-btn-overview">
@@ -264,14 +264,14 @@
         </section>
         </div>
 
-        <!-- API Proxy Tab Panel -->
+        <!-- API Keys Tab Panel -->
         <div id="tab-panel-api-proxy" class="dashboard-tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-api-proxy">
           <div id="proxy-error" class="alert alert-error hidden" role="alert"></div>
 
           <div class="metrics-grid">
             <article class="metric-card">
               <div class="metric-head">
-                <span class="metric-label">Proxy Credit Balance</span>
+                <span class="metric-label">API Credit Balance (USD)</span>
                 <span class="badge badge-free" id="proxy-balance-badge">Loading…</span>
               </div>
               <div class="metric-value mono" id="proxy-credits-value">—</div>
@@ -296,6 +296,78 @@
               <div class="metric-sub" id="proxy-total-spent">Total logged cost: $0.0000</div>
             </article>
           </div>
+
+          <section class="panel" aria-labelledby="proxy-topup-heading">
+            <div class="panel-head" style="flex-wrap:wrap;gap:10px;">
+              <div>
+                <h2 id="proxy-topup-heading">Top Up API Credits via SociaBuzz</h2>
+                <p class="page-desc" style="margin:2px 0 0;">Pay in any currency supported by SociaBuzz (MYR, IDR, SGD, PHP, USD, etc.) &mdash; <strong>any currency you pay will be converted into USD</strong> and added to your API credit balance.</p>
+              </div>
+              <span class="badge badge-paid">Multi-Currency &rarr; USD</span>
+            </div>
+
+            <div class="proxy-panel-body">
+              <form id="proxy-user-topup-form" class="proxy-create-form" autocomplete="off">
+                <label class="proxy-field" style="flex:1;min-width:130px;">
+                  <span class="metric-label">Target Amount (USD)</span>
+                  <input type="number" id="proxy-topup-usd" class="search-input mono" min="1" max="10000" step="0.5" value="5" required />
+                </label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;align-self:flex-end;">
+                  <button type="button" class="btn btn-secondary btn-sm" data-user-topup-preset="5">$5</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-user-topup-preset="10">$10</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-user-topup-preset="20">$20</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-user-topup-preset="50">$50</button>
+                </div>
+                <label class="proxy-field" style="flex:1;min-width:130px;">
+                  <span class="metric-label">Currency You Pay</span>
+                  <select id="proxy-topup-currency" class="search-input">
+                    <option value="MYR" selected>MYR (RM)</option>
+                    <option value="USD">USD ($)</option>
+                    <option value="IDR">IDR (Rp)</option>
+                    <option value="SGD">SGD (S$)</option>
+                    <option value="PHP">PHP (&#8369;)</option>
+                    <option value="THB">THB (&#3647;)</option>
+                    <option value="OTHER">Other currency</option>
+                  </select>
+                </label>
+                <label class="proxy-field" style="flex:1.4;min-width:170px;">
+                  <span class="metric-label">SociaBuzz Name (optional)</span>
+                  <input type="text" id="proxy-topup-sb-name" class="search-input" maxlength="120" placeholder="Name used on SociaBuzz" />
+                </label>
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-submit-user-topup" style="align-self:flex-end;height:38px;">Get Code &amp; Pay on SociaBuzz</button>
+              </form>
+
+              <div id="proxy-topup-instructions" class="proxy-key-reveal hidden" role="status" aria-live="polite">
+                <div class="proxy-key-reveal-head">
+                  <strong>Paste this reference code in the SociaBuzz Message box</strong>
+                  <span class="badge badge-paid">Converted to USD</span>
+                </div>
+                <p class="proxy-key-reveal-warn">Complete your payment on SociaBuzz in any currency (MYR, IDR, SGD, USD, etc.). Whatever currency you pay will be converted into <strong>USD</strong> and credited to your API balance once verified.</p>
+                <div class="proxy-code-row">
+                  <code class="mono" id="proxy-topup-ref-code" style="font-size:15px;font-weight:600;">API-XXXXXX</code>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-topup-ref">Copy Code</button>
+                    <a href="https://sociabuzz.com/minetallestmc/tribe" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" id="btn-open-sociabuzz">Pay on SociaBuzz &rarr;</a>
+                  </div>
+                </div>
+              </div>
+
+              <div id="proxy-topup-history-wrap" class="proxy-table-wrap hidden" style="border:1px solid var(--border);border-radius:var(--radius-sm);">
+                <table class="proxy-table">
+                  <thead>
+                    <tr>
+                      <th>Time</th>
+                      <th>Reference</th>
+                      <th class="num">Amount (USD)</th>
+                      <th>Paid Currency</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="proxy-user-topups-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
 
           <section class="panel" aria-labelledby="proxy-key-heading">
             <div class="panel-head">
@@ -426,7 +498,7 @@
     </main>
   </div>
 
-  <script type="module" src="/dashboard.js?v=20261228c"></script>
+  <script type="module" src="/dashboard.js?v=20261228d"></script>
   <script src="/nav.js"></script>
 </body>
 </html>

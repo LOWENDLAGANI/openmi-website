@@ -13,7 +13,7 @@ export default async function handler(req, res) {
     if (!(await requireAdminAuth(req, res))) return;
 
     if (req.method === "GET") {
-      const [usersRaw, logsRaw, modelsRaw, keysRaw] = await Promise.all([
+      const [usersRaw, logsRaw, modelsRaw, keysRaw, topupsRaw] = await Promise.all([
         supabaseFetch(
           "/rest/v1/users?select=id,email,api_key_prefix,credits_remaining,created_at,updated_at&order=updated_at.desc&limit=200",
         ),
@@ -25,6 +25,9 @@ export default async function handler(req, res) {
         ).catch(() => []),
         supabaseFetch(
           "/rest/v1/proxy_api_keys?select=id,user_id,key_prefix,expires_at,revoked_at&limit=1000",
+        ).catch(() => []),
+        supabaseFetch(
+          "/rest/v1/proxy_topup_requests?select=id,user_id,email,reference_code,amount_usd,paid_currency,paid_amount,sociabuzz_name,status,admin_note,created_at,reviewed_at&order=created_at.desc&limit=50",
         ).catch(() => []),
       ]);
 
@@ -92,15 +95,34 @@ export default async function handler(req, res) {
           }))
         : [];
 
+      const topupRequests = Array.isArray(topupsRaw)
+        ? topupsRaw.map((r) => ({
+            id: r.id,
+            user_id: r.user_id,
+            email: r.email,
+            reference_code: r.reference_code,
+            amount_usd: Number(r.amount_usd ?? 0),
+            paid_currency: r.paid_currency || "MYR",
+            paid_amount: r.paid_amount !== null && r.paid_amount !== undefined ? Number(r.paid_amount) : null,
+            sociabuzz_name: r.sociabuzz_name || "",
+            status: r.status || "pending",
+            admin_note: r.admin_note || "",
+            created_at: r.created_at,
+            reviewed_at: r.reviewed_at || null,
+          }))
+        : [];
+
       const totalBalance = users.reduce((sum, u) => sum + (Number.isFinite(u.credits_remaining) ? u.credits_remaining : 0), 0);
       const activeKeys = totalActiveKeys || users.filter((u) => Boolean(u.api_key_prefix)).length;
       const recentCost = logs.reduce((sum, l) => sum + (Number.isFinite(l.cost_deducted) ? l.cost_deducted : 0), 0);
       const visibleModels = models.filter((m) => m.is_enabled).length;
+      const pendingTopups = topupRequests.filter((r) => r.status === "pending").length;
 
       return sendJson(res, 200, {
         users,
         logs,
         models,
+        topup_requests: topupRequests,
         summary: {
           total_users: users.length,
           active_keys: activeKeys,
@@ -108,6 +130,7 @@ export default async function handler(req, res) {
           recent_requests: logs.length,
           recent_cost: Math.round(recentCost * 1_000_000) / 1_000_000,
           visible_models: visibleModels,
+          pending_topups: pendingTopups,
         },
       });
     }
@@ -115,6 +138,71 @@ export default async function handler(req, res) {
     if (req.method === "POST") {
       const body = await readBody(req);
       const action = String(body?.action || "topup").trim();
+
+      if (action === "approve_topup_request") {
+        const id = String(body?.id || "").trim();
+        const amountUsd = Number(body?.amount_usd);
+        const adminNote = String(body?.admin_note || "").trim().slice(0, 200);
+        if (!UUID_RE.test(id)) {
+          return sendJson(res, 400, { error: "Valid request id is required." });
+        }
+        if (!Number.isFinite(amountUsd) || amountUsd <= 0) {
+          return sendJson(res, 400, { error: "Approved USD amount must be greater than 0." });
+        }
+        const rows = await supabaseFetch(
+          `/rest/v1/proxy_topup_requests?id=eq.${encodeURIComponent(id)}&select=id,user_id,email,status,reference_code`,
+        );
+        const reqRow = Array.isArray(rows) ? rows[0] : null;
+        if (!reqRow) {
+          return sendJson(res, 404, { error: "Top-up request not found." });
+        }
+        if (reqRow.status !== "pending") {
+          return sendJson(res, 400, { error: `Request is already ${reqRow.status}.` });
+        }
+
+        const rpcRes = await supabaseFetch("/rest/v1/rpc/topup_proxy_credits", {
+          method: "POST",
+          body: JSON.stringify({
+            p_user_id: reqRow.user_id,
+            p_email: reqRow.email,
+            p_amount: amountUsd,
+          }),
+        });
+        await supabaseFetch(`/rest/v1/proxy_topup_requests?id=eq.${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            status: "approved",
+            amount_usd: amountUsd,
+            admin_note: adminNote,
+            reviewed_at: new Date().toISOString(),
+          }),
+        });
+        const credited = Array.isArray(rpcRes) ? rpcRes[0] : rpcRes;
+        return sendJson(res, 200, {
+          ok: true,
+          id,
+          email: reqRow.email,
+          amount_usd: amountUsd,
+          credits_remaining: Number(credited?.credits_remaining ?? amountUsd),
+        });
+      }
+
+      if (action === "reject_topup_request") {
+        const id = String(body?.id || "").trim();
+        const adminNote = String(body?.admin_note || "").trim().slice(0, 200);
+        if (!UUID_RE.test(id)) {
+          return sendJson(res, 400, { error: "Valid request id is required." });
+        }
+        await supabaseFetch(`/rest/v1/proxy_topup_requests?id=eq.${encodeURIComponent(id)}&status=eq.pending`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            status: "rejected",
+            admin_note: adminNote,
+            reviewed_at: new Date().toISOString(),
+          }),
+        });
+        return sendJson(res, 200, { ok: true, id, status: "rejected" });
+      }
 
       if (action === "upsert_model") {
         const modelId = String(body?.model_id || "").trim();

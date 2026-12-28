@@ -1,6 +1,6 @@
-// Authenticated User Dashboard API for the Openmi API Proxy.
-// - GET: returns user's proxy credit balance, all API keys (named, expiring, revocable), and detailed usage_logs.
-// - POST: supports create_key, rename_key, revoke_key, delete_key (returns raw key ONCE on create).
+// Authenticated User Dashboard API for Openmi API Keys & Credits.
+// - GET: returns credit balance, API keys, usage logs, SociaBuzz payment_link, and top-up requests.
+// - POST: supports create_key, rename_key, revoke_key, delete_key, and create_topup_request.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verifyAuthenticatedUser } from "../_shared/auth.ts";
@@ -9,6 +9,18 @@ import { generateProxyApiKey } from "../_shared/proxy_crypto.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_ACTIVE_KEYS_PER_USER = 25;
+const DEFAULT_PAYMENT_LINK = "https://sociabuzz.com/minetallestmc/tribe";
+const REF_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function generateTopupReferenceCode(): string {
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  let code = "";
+  for (let i = 0; i < bytes.length; i++) {
+    code += REF_ALPHABET[bytes[i] % REF_ALPHABET.length];
+  }
+  return `API-${code}`;
+}
 
 function parseExpiration(body: Record<string, unknown>): string | null {
   const rawExpiresAt = typeof body.expires_at === "string" ? body.expires_at.trim() : "";
@@ -53,6 +65,20 @@ Deno.serve(async (req: Request) => {
   const userId = auth.userId;
   const userEmail = (auth.user.email ?? "").trim().toLowerCase();
 
+  const getPaymentLink = async (): Promise<string> => {
+    try {
+      const { data } = await admin
+        .from("app_settings")
+        .select("payment_link")
+        .limit(1)
+        .maybeSingle();
+      const link = typeof data?.payment_link === "string" ? data.payment_link.trim() : "";
+      return link || DEFAULT_PAYMENT_LINK;
+    } catch {
+      return DEFAULT_PAYMENT_LINK;
+    }
+  };
+
   const ensureUserRow = async () => {
     const { data: existing, error: selectErr } = await admin
       .from("users")
@@ -84,7 +110,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "GET") {
     try {
       const profile = await ensureUserRow();
-      const [keysRes, logsRes] = await Promise.all([
+      const [keysRes, logsRes, topupsRes, paymentLink] = await Promise.all([
         admin
           .from("proxy_api_keys")
           .select("id, name, key_prefix, expires_at, revoked_at, last_used_at, request_count, total_cost, created_at")
@@ -96,6 +122,13 @@ Deno.serve(async (req: Request) => {
           .eq("user_id", userId)
           .order("created_at", { ascending: false })
           .limit(100),
+        admin
+          .from("proxy_topup_requests")
+          .select("id, reference_code, amount_usd, paid_currency, paid_amount, sociabuzz_name, status, admin_note, created_at, reviewed_at")
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(20),
+        getPaymentLink(),
       ]);
 
       if (keysRes.error) throw keysRes.error;
@@ -128,7 +161,20 @@ Deno.serve(async (req: Request) => {
           credits_remaining: Number(profile.credits_remaining ?? 0),
           api_key_prefix: activeKey?.key_prefix ?? profile.api_key_prefix ?? null,
           created_at: profile.created_at,
+          payment_link: paymentLink,
           api_keys: apiKeys,
+          topup_requests: (topupsRes.data ?? []).map((r) => ({
+            id: r.id,
+            reference_code: r.reference_code,
+            amount_usd: Number(r.amount_usd ?? 0),
+            paid_currency: r.paid_currency || "MYR",
+            paid_amount: r.paid_amount !== null && r.paid_amount !== undefined ? Number(r.paid_amount) : null,
+            sociabuzz_name: r.sociabuzz_name || "",
+            status: r.status || "pending",
+            admin_note: r.admin_note || "",
+            created_at: r.created_at,
+            reviewed_at: r.reviewed_at ?? null,
+          })),
           usage_logs: (logsRes.data ?? []).map((row) => ({
             id: row.id,
             api_key_id: row.api_key_id ?? null,
@@ -150,7 +196,7 @@ Deno.serve(async (req: Request) => {
         req,
       );
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to load API proxy account.";
+      const message = err instanceof Error ? err.message : "Failed to load API Keys account.";
       return jsonResponse({ error: "load_failed", message }, 500, undefined, req);
     }
   }
@@ -160,6 +206,58 @@ Deno.serve(async (req: Request) => {
       const profile = await ensureUserRow();
       const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
       const action = String(body.action ?? "create_key").trim();
+
+      if (action === "create_topup_request") {
+        const amountUsd = Number(body.amount_usd);
+        if (!Number.isFinite(amountUsd) || amountUsd < 1 || amountUsd > 10000) {
+          return jsonResponse(
+            { error: "invalid_amount", message: "Top-up amount must be between $1 and $10,000 USD." },
+            400,
+            undefined,
+            req,
+          );
+        }
+        const paidCurrency = String(body.paid_currency ?? "MYR").trim().toUpperCase().slice(0, 12) || "MYR";
+        const rawPaidAmount = body.paid_amount;
+        const paidAmount =
+          rawPaidAmount !== null && rawPaidAmount !== undefined && rawPaidAmount !== "" && Number.isFinite(Number(rawPaidAmount)) && Number(rawPaidAmount) > 0
+            ? Math.round(Number(rawPaidAmount) * 100) / 100
+            : null;
+        const sociabuzzName = String(body.sociabuzz_name ?? "").trim().slice(0, 120);
+
+        const referenceCode = generateTopupReferenceCode();
+        const { data: createdReq, error: reqErr } = await admin
+          .from("proxy_topup_requests")
+          .insert({
+            user_id: userId,
+            email: profile.email,
+            reference_code: referenceCode,
+            amount_usd: Math.round(amountUsd * 100) / 100,
+            paid_currency: paidCurrency,
+            paid_amount: paidAmount,
+            sociabuzz_name: sociabuzzName,
+            status: "pending",
+          })
+          .select("id, reference_code, amount_usd, paid_currency, paid_amount, sociabuzz_name, status, created_at")
+          .single();
+
+        if (reqErr) throw reqErr;
+        const paymentLink = await getPaymentLink();
+        return jsonResponse(
+          {
+            ok: true,
+            payment_link: paymentLink,
+            request: {
+              ...createdReq,
+              amount_usd: Number(createdReq.amount_usd ?? amountUsd),
+              paid_amount: createdReq.paid_amount !== null && createdReq.paid_amount !== undefined ? Number(createdReq.paid_amount) : null,
+            },
+          },
+          200,
+          undefined,
+          req,
+        );
+      }
 
       if (action === "rename_key") {
         const keyId = String(body.key_id ?? "").trim();
@@ -207,7 +305,7 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({ ok: true, key_id: keyId, deleted: true }, 200, undefined, req);
       }
 
-      // Default: create_key (or legacy rotate_key)
+      // Default: create_key
       const name = String(body.name ?? "").trim().slice(0, 80) || "API Key";
       let expiresAt: string | null = null;
       try {
@@ -252,7 +350,6 @@ Deno.serve(async (req: Request) => {
 
       if (insertErr) throw insertErr;
 
-      // Keep summary prefix on public.users updated
       await admin
         .from("users")
         .update({ api_key_prefix: keyPrefix, updated_at: new Date().toISOString() })
@@ -276,8 +373,8 @@ Deno.serve(async (req: Request) => {
         req,
       );
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to update API keys.";
-      return jsonResponse({ error: "key_action_failed", message }, 500, undefined, req);
+      const message = err instanceof Error ? err.message : "Failed to process request.";
+      return jsonResponse({ error: "action_failed", message }, 500, undefined, req);
     }
   }
 

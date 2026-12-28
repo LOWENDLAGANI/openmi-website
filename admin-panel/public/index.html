@@ -116,7 +116,7 @@
           </button>
           <button type="button" class="nav-item" data-nav-view="proxy">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
-            <span class="nav-label">API Proxy Credits</span>
+            <span class="nav-label">API Keys &amp; Credits</span>
             <span class="nav-badge mono hidden" id="nav-badge-proxy">0</span>
           </button>
         </div>
@@ -2011,8 +2011,8 @@
     <section class="panel hidden" id="proxy-credits-panel" data-view="proxy" aria-labelledby="proxy-credits-heading">
       <div class="panel-head">
         <div>
-          <h2 id="proxy-credits-heading">API Proxy Credits</h2>
-          <p class="panel-sub">Top up user balances, inspect active <span class="mono">opm_live_</span> keys, and review recent API proxy usage logs.</p>
+          <h2 id="proxy-credits-heading">API Keys &amp; Credits</h2>
+          <p class="panel-sub">Approve SociaBuzz top-ups (converted to USD), credit user balances, manage curated API models, and review usage logs.</p>
         </div>
         <div class="panel-actions">
           <button type="button" class="btn btn-secondary btn-sm" id="proxy-credits-refresh-btn">Refresh</button>
@@ -2021,7 +2021,7 @@
 
       <div class="summary-strip" style="margin-bottom:16px;">
         <div class="metric-card">
-          <div class="metric-label">Proxy Users</div>
+          <div class="metric-label">API Users</div>
           <div class="metric-value mono" id="proxy-stat-users">0</div>
         </div>
         <div class="metric-card">
@@ -2029,12 +2029,37 @@
           <div class="metric-value mono" id="proxy-stat-keys">0</div>
         </div>
         <div class="metric-card">
-          <div class="metric-label">Total Balance</div>
+          <div class="metric-label">Total Balance (USD)</div>
           <div class="metric-value mono" id="proxy-stat-balance">$0.0000</div>
         </div>
         <div class="metric-card">
           <div class="metric-label">Recent Logged Cost</div>
           <div class="metric-value mono" id="proxy-stat-cost">$0.0000</div>
+        </div>
+      </div>
+
+      <div class="analytics-card" style="margin-bottom:16px;">
+        <div class="analytics-card-head">
+          <h3>SociaBuzz API Top-Up Requests</h3>
+          <span class="hint">Match <span class="mono">API-XXXXXX</span> in SociaBuzz messages, enter the exact USD amount after conversion, and click Approve</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Reference</th>
+                <th>User</th>
+                <th>Currency</th>
+                <th>USD to Credit</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="proxy-topups-tbody">
+              <tr><td colspan="7" class="empty-cell">Loading SociaBuzz top-up requests…</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
 

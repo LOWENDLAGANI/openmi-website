@@ -54,8 +54,8 @@ const VIEW_META = {
     sub: "Approve advertiser submissions, edit copy, and manage House Promos.",
   },
   proxy: {
-    title: "API Proxy Credits",
-    sub: "Top up user API proxy balances, inspect active opm_live_ keys, and monitor recent usage logs.",
+    title: "API Keys & Credits",
+    sub: "Approve SociaBuzz top-ups (USD), manage curated API models, and monitor key usage logs.",
   },
   models: {
     title: "Models & Free Pool",
@@ -5111,27 +5111,72 @@ function renderProxyCredits(payload) {
   const usersTbody = $("proxy-users-tbody");
   const logsTbody = $("proxy-logs-tbody");
   const modelsTbody = $("proxy-models-tbody");
+  const topupsTbody = $("proxy-topups-tbody");
   if (!usersTbody || !logsTbody) return;
 
   if (!payload || payload.error) {
-    const msg = escapeHtml(payload?.error || "Could not load API proxy credits.");
+    const msg = escapeHtml(payload?.error || "Could not load API keys data.");
     usersTbody.innerHTML = `<tr><td colspan="5" class="empty-cell">${msg}</td></tr>`;
-    logsTbody.innerHTML = `<tr><td colspan="6" class="empty-cell">${msg}</td></tr>`;
+    logsTbody.innerHTML = `<tr><td colspan="9" class="empty-cell">${msg}</td></tr>`;
     if (modelsTbody) modelsTbody.innerHTML = `<tr><td colspan="6" class="empty-cell">${msg}</td></tr>`;
+    if (topupsTbody) topupsTbody.innerHTML = `<tr><td colspan="7" class="empty-cell">${msg}</td></tr>`;
     return;
   }
 
   const users = Array.isArray(payload.users) ? payload.users : [];
   const logs = Array.isArray(payload.logs) ? payload.logs : [];
   const models = Array.isArray(payload.models) ? payload.models : [];
+  const topups = Array.isArray(payload.topup_requests) ? payload.topup_requests : [];
   proxyModelsCache = models;
   const summary = payload.summary || {};
+  const pendingCount = Number(summary.pending_topups ?? topups.filter((r) => r.status === "pending").length);
 
   if ($("proxy-stat-users")) $("proxy-stat-users").textContent = String(summary.total_users ?? users.length);
   if ($("proxy-stat-keys")) $("proxy-stat-keys").textContent = String(summary.active_keys ?? 0);
   if ($("proxy-stat-balance")) $("proxy-stat-balance").textContent = fmtProxyUsd(summary.total_balance ?? 0);
   if ($("proxy-stat-cost")) $("proxy-stat-cost").textContent = fmtProxyUsd(summary.recent_cost ?? 0);
-  updateSidebarBadge("nav-badge-proxy", users.length, { hideWhenZero: true });
+  updateSidebarBadge("nav-badge-proxy", pendingCount > 0 ? pendingCount : users.length, {
+    alertWhenPositive: pendingCount > 0,
+    hideWhenZero: true,
+  });
+
+  if (topupsTbody) {
+    if (topups.length === 0) {
+      topupsTbody.innerHTML = '<tr><td colspan="7" class="empty-cell">No SociaBuzz API top-up requests yet.</td></tr>';
+    } else {
+      topupsTbody.innerHTML = topups
+        .map((r) => {
+          const statusBadge =
+            r.status === "approved"
+              ? '<span class="badge badge-ok">Approved</span>'
+              : r.status === "rejected"
+                ? '<span class="badge badge-danger">Rejected</span>'
+                : '<span class="badge badge-warn">Pending</span>';
+          const sbSub = r.sociabuzz_name ? `<div class="hint">SociaBuzz: ${escapeHtml(r.sociabuzz_name)}</div>` : "";
+          const amountCell =
+            r.status === "pending"
+              ? `<input type="number" class="input mono" style="width:100px;padding:4px 8px;" step="0.01" min="0.01" value="${Number(r.amount_usd || 0).toFixed(2)}" data-topup-usd-input="${escapeHtml(r.id)}" />`
+              : `<span class="mono">${escapeHtml(fmtProxyUsd(r.amount_usd))}</span>`;
+          const actionsCell =
+            r.status === "pending"
+              ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-primary btn-xs" data-proxy-topup-approve="${escapeHtml(r.id)}" data-ref-code="${escapeHtml(r.reference_code)}">Approve &amp; Credit</button>
+                  <button type="button" class="btn btn-danger btn-xs" data-proxy-topup-reject="${escapeHtml(r.id)}" data-ref-code="${escapeHtml(r.reference_code)}">Reject</button>
+                </div>`
+              : `<span class="hint">${escapeHtml(r.reviewed_at ? fmtProxyTimestamp(r.reviewed_at) : "—")}</span>`;
+          return `<tr>
+            <td>${escapeHtml(fmtProxyTimestamp(r.created_at))}</td>
+            <td class="mono"><strong>${escapeHtml(r.reference_code)}</strong></td>
+            <td>${escapeHtml(r.email)}${sbSub}</td>
+            <td class="mono">${escapeHtml(r.paid_currency || "MYR")} &rarr; USD</td>
+            <td>${amountCell}</td>
+            <td>${statusBadge}</td>
+            <td>${actionsCell}</td>
+          </tr>`;
+        })
+        .join("");
+    }
+  }
 
   if (users.length === 0) {
     usersTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No API proxy users yet. Top up any signed-up user email above to provision them.</td></tr>';
@@ -5251,6 +5296,53 @@ document.querySelectorAll("[data-proxy-preset]").forEach((btn) => {
 });
 
 $("proxy-credits-panel")?.addEventListener("click", async (event) => {
+  const approveTopupBtn = event.target.closest("[data-proxy-topup-approve]");
+  if (approveTopupBtn) {
+    const id = approveTopupBtn.getAttribute("data-proxy-topup-approve");
+    const refCode = approveTopupBtn.getAttribute("data-ref-code") || "";
+    const usdInput = document.querySelector(`[data-topup-usd-input="${id}"]`);
+    const amountUsd = Number(usdInput?.value);
+    if (!Number.isFinite(amountUsd) || amountUsd <= 0) {
+      showToast("Enter a valid positive USD amount to credit.", true);
+      usdInput?.focus();
+      return;
+    }
+    if (!window.confirm(`Approve ${refCode} and credit $${amountUsd.toFixed(2)} USD?`)) return;
+    approveTopupBtn.disabled = true;
+    try {
+      const res = await api("/api/proxy-credits", {
+        method: "POST",
+        body: JSON.stringify({ action: "approve_topup_request", id, amount_usd: amountUsd }),
+      });
+      showToast(`Approved ${refCode}: credited $${amountUsd.toFixed(2)} USD (new balance ${fmtProxyUsd(res.credits_remaining)}).`);
+      await loadProxyCredits();
+    } catch (err) {
+      showToast(err.message || "Failed to approve top-up.", true);
+      approveTopupBtn.disabled = false;
+    }
+    return;
+  }
+
+  const rejectTopupBtn = event.target.closest("[data-proxy-topup-reject]");
+  if (rejectTopupBtn) {
+    const id = rejectTopupBtn.getAttribute("data-proxy-topup-reject");
+    const refCode = rejectTopupBtn.getAttribute("data-ref-code") || "";
+    if (!window.confirm(`Reject top-up request ${refCode}?`)) return;
+    rejectTopupBtn.disabled = true;
+    try {
+      await api("/api/proxy-credits", {
+        method: "POST",
+        body: JSON.stringify({ action: "reject_topup_request", id }),
+      });
+      showToast(`Rejected ${refCode}.`);
+      await loadProxyCredits();
+    } catch (err) {
+      showToast(err.message || "Failed to reject top-up.", true);
+      rejectTopupBtn.disabled = false;
+    }
+    return;
+  }
+
   const fillBtn = event.target.closest("[data-proxy-fill-email]");
   if (fillBtn) {
     const email = fillBtn.getAttribute("data-proxy-fill-email") || "";
