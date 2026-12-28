@@ -13,7 +13,8 @@
   },
   "rewrites": [
     { "source": "/api/waitlist", "destination": "/api/devices?resource=waitlist" },
-    { "source": "/api/abuse", "destination": "/api/analytics?resource=abuse" }
+    { "source": "/api/abuse", "destination": "/api/analytics?resource=abuse" },
+    { "source": "/api/proxy-credits", "destination": "/api/users?resource=proxy-credits" }
   ],
   "headers": [
     {

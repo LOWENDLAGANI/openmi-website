@@ -1,3 +1,4 @@
+import proxyCredits from "./_proxy-credits.js";
 import { readBody, requireAdminAuth, sendJson, supabaseFetch } from "./_supabase.js";
 import { clearUserCooldown } from "./_upstash.js";
 import { notifyPlanGranted, notifySettledReferralCoins, notifyWalletGranted } from "./_email.js";
@@ -35,6 +36,8 @@ async function fetchAllAuthUsers() {
 }
 
 export default async function handler(req, res) {
+  // Vercel Hobby caps deployments at 12 functions; /api/proxy-credits is rewritten here.
+  if (req.query?.resource === "proxy-credits") return proxyCredits(req, res);
   try {
     if (!(await requireAdminAuth(req, res))) return;
     if (req.method === "GET") {
