@@ -53,6 +53,10 @@ const VIEW_META = {
     title: "Sponsors & Ads",
     sub: "Approve advertiser submissions, edit copy, and manage House Promos.",
   },
+  proxy: {
+    title: "API Proxy Credits",
+    sub: "Top up user API proxy balances, inspect active opm_live_ keys, and monitor recent usage logs.",
+  },
   models: {
     title: "Models & Free Pool",
     sub: "Configure model catalog, fallbacks, multipliers, and the live Free Pool meter.",
@@ -2141,7 +2145,7 @@ $("discount-form")?.addEventListener("submit", async (e) => {
 async function loadAll() {
   setGlobalError(null);
   try {
-    const [settings, usersRes, devicesRes, paymentsRes, discountsRes, codesRes, waitlistRes, sponsorsRes, broadcastRes, errorReportsRes, powerUsersRes, analyticsRes, abuseRes] = await Promise.all([
+    const [settings, usersRes, devicesRes, paymentsRes, discountsRes, codesRes, waitlistRes, sponsorsRes, broadcastRes, errorReportsRes, powerUsersRes, analyticsRes, abuseRes, proxyCreditsRes] = await Promise.all([
       api("/api/settings"),
       api("/api/users"),
       api("/api/devices").catch(() => ({ devices: [] })),
@@ -2155,6 +2159,7 @@ async function loadAll() {
       loadPowerUsers().catch((err) => ({ error: err.message })),
       loadAnalytics().catch((err) => ({ error: err.message })),
       loadAbuseMonitor().catch((err) => ({ error: err.message })),
+      api("/api/proxy-credits").catch((err) => ({ error: err.message })),
     ]);
     renderSettings(settings);
     state.users = usersRes.users || [];
@@ -2162,6 +2167,7 @@ async function loadAll() {
     renderPowerUsers(powerUsersRes);
     renderAnalytics(analyticsRes);
     renderAbuseMonitor(abuseRes);
+    renderProxyCredits(proxyCreditsRes);
     renderDevices(devicesRes.devices || []);
     renderPayments(paymentsRes.requests || [], paymentsRes.pending_count || 0);
     state.discounts = discountsRes.discounts || [];
@@ -5080,6 +5086,166 @@ $("abuse-panel")?.addEventListener("click", (event) => {
     searchInput.focus();
   }
 });
+
+// ── API Proxy Credits Admin Section ────────────────────────────────────
+function fmtProxyUsd(val) {
+  const n = Number(val ?? 0);
+  return Number.isFinite(n) ? `$${n.toFixed(4)}` : "$0.0000";
+}
+
+function renderProxyCredits(payload) {
+  const usersTbody = $("proxy-users-tbody");
+  const logsTbody = $("proxy-logs-tbody");
+  if (!usersTbody || !logsTbody) return;
+
+  if (!payload || payload.error) {
+    const msg = escapeHtml(payload?.error || "Could not load API proxy credits.");
+    usersTbody.innerHTML = `<tr><td colspan="5" class="empty-cell">${msg}</td></tr>`;
+    logsTbody.innerHTML = `<tr><td colspan="6" class="empty-cell">${msg}</td></tr>`;
+    return;
+  }
+
+  const users = Array.isArray(payload.users) ? payload.users : [];
+  const logs = Array.isArray(payload.logs) ? payload.logs : [];
+  const summary = payload.summary || {};
+
+  if ($("proxy-stat-users")) $("proxy-stat-users").textContent = String(summary.total_users ?? users.length);
+  if ($("proxy-stat-keys")) $("proxy-stat-keys").textContent = String(summary.active_keys ?? 0);
+  if ($("proxy-stat-balance")) $("proxy-stat-balance").textContent = fmtProxyUsd(summary.total_balance ?? 0);
+  if ($("proxy-stat-cost")) $("proxy-stat-cost").textContent = fmtProxyUsd(summary.recent_cost ?? 0);
+  updateSidebarBadge("nav-badge-proxy", users.length, { hideWhenZero: true });
+
+  if (users.length === 0) {
+    usersTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No API proxy users yet. Top up any signed-up user email above to provision them.</td></tr>';
+  } else {
+    usersTbody.innerHTML = users
+      .map((u) => {
+        const email = escapeHtml(u.email || u.id);
+        const prefix = u.api_key_prefix ? `<span class="mono">${escapeHtml(u.api_key_prefix)}••••</span>` : '<span class="hint">Not generated</span>';
+        const bal = escapeHtml(fmtProxyUsd(u.credits_remaining));
+        const updated = escapeHtml(fmtDateTime(u.updated_at || u.created_at));
+        return `<tr>
+          <td>${email}</td>
+          <td>${prefix}</td>
+          <td class="mono">${bal}</td>
+          <td>${updated}</td>
+          <td><button type="button" class="btn btn-secondary btn-xs" data-proxy-fill-email="${escapeHtml(u.email || u.id)}">Top up</button></td>
+        </tr>`;
+      })
+      .join("");
+  }
+
+  if (logs.length === 0) {
+    logsTbody.innerHTML = '<tr><td colspan="6" class="empty-cell">No API proxy requests logged yet.</td></tr>';
+  } else {
+    logsTbody.innerHTML = logs
+      .map((row) => {
+        const ts = escapeHtml(fmtDateTime(row.created_at));
+        const user = escapeHtml(row.email || row.user_id);
+        const model = escapeHtml(row.model || "unknown");
+        const promptTok = Number(row.prompt_tokens || 0).toLocaleString("en-US");
+        const compTok = Number(row.completion_tokens || 0).toLocaleString("en-US");
+        const cost = escapeHtml(fmtProxyUsd(row.cost_deducted));
+        return `<tr>
+          <td>${ts}</td>
+          <td>${user}</td>
+          <td class="mono">${model}</td>
+          <td class="mono">${promptTok}</td>
+          <td class="mono">${compTok}</td>
+          <td class="mono">${cost}</td>
+        </tr>`;
+      })
+      .join("");
+  }
+}
+
+async function loadProxyCredits() {
+  const data = await api("/api/proxy-credits");
+  renderProxyCredits(data);
+  return data;
+}
+
+$("proxy-credits-refresh-btn")?.addEventListener("click", async (event) => {
+  const btn = event.currentTarget;
+  btn.disabled = true;
+  try {
+    await loadProxyCredits();
+    showToast("Refreshed API proxy credits.");
+  } catch (err) {
+    showToast(err.message || "Failed to refresh API proxy credits.", true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.querySelectorAll("[data-proxy-preset]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const val = Number(btn.getAttribute("data-proxy-preset"));
+    const input = $("proxy-topup-amount");
+    if (input && Number.isFinite(val)) {
+      input.value = val.toFixed(2);
+    }
+  });
+});
+
+$("proxy-credits-panel")?.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-proxy-fill-email]");
+  if (!btn) return;
+  const email = btn.getAttribute("data-proxy-fill-email") || "";
+  const input = $("proxy-topup-target");
+  if (input && email) {
+    input.value = email;
+    input.focus();
+  }
+});
+
+$("proxy-topup-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const targetInput = $("proxy-topup-target");
+  const amountInput = $("proxy-topup-amount");
+  const submitBtn = $("proxy-topup-submit");
+  const statusEl = $("proxy-topup-status");
+  const target = (targetInput?.value || "").trim();
+  const amount = Number(amountInput?.value);
+
+  if (!target) {
+    showToast("Enter a user email or UUID.", true);
+    targetInput?.focus();
+    return;
+  }
+  if (!Number.isFinite(amount) || amount <= 0) {
+    showToast("Enter a positive credit amount.", true);
+    amountInput?.focus();
+    return;
+  }
+
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Adding…";
+  }
+  if (statusEl) statusEl.textContent = "Crediting user balance…";
+
+  try {
+    const res = await api("/api/proxy-credits", {
+      method: "POST",
+      body: JSON.stringify({ target, amount }),
+    });
+    const msg = `Added ${fmtProxyUsd(res.amount_added)} to ${res.email || res.user_id}. New balance: ${fmtProxyUsd(res.credits_remaining)}.`;
+    if (statusEl) statusEl.textContent = msg;
+    showToast(msg);
+    await loadProxyCredits();
+  } catch (err) {
+    const msg = err.message || "Top-up failed.";
+    if (statusEl) statusEl.textContent = msg;
+    showToast(msg, true);
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Add Credits";
+    }
+  }
+});
+
 
 
 

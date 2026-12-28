@@ -114,6 +114,11 @@
             <span class="nav-label">Sponsors &amp; Ads</span>
             <span class="nav-badge mono hidden" id="nav-badge-sponsors">0</span>
           </button>
+          <button type="button" class="nav-item" data-nav-view="proxy">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+            <span class="nav-label">API Proxy Credits</span>
+            <span class="nav-badge mono hidden" id="nav-badge-proxy">0</span>
+          </button>
         </div>
 
         <div class="nav-group">
@@ -1999,6 +2004,109 @@
               </tbody>
             </table>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel hidden" id="proxy-credits-panel" data-view="proxy" aria-labelledby="proxy-credits-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="proxy-credits-heading">API Proxy Credits</h2>
+          <p class="panel-sub">Top up user balances, inspect active <span class="mono">opm_live_</span> keys, and review recent API proxy usage logs.</p>
+        </div>
+        <div class="panel-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="proxy-credits-refresh-btn">Refresh</button>
+        </div>
+      </div>
+
+      <div class="summary-strip" style="margin-bottom:16px;">
+        <div class="metric-card">
+          <div class="metric-label">Proxy Users</div>
+          <div class="metric-value mono" id="proxy-stat-users">0</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Active Keys</div>
+          <div class="metric-value mono" id="proxy-stat-keys">0</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Total Balance</div>
+          <div class="metric-value mono" id="proxy-stat-balance">$0.0000</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Recent Logged Cost</div>
+          <div class="metric-value mono" id="proxy-stat-cost">$0.0000</div>
+        </div>
+      </div>
+
+      <form id="proxy-topup-form" class="analytics-card" style="margin-bottom:16px;padding:16px;" autocomplete="off">
+        <div class="analytics-card-head" style="margin-bottom:12px;">
+          <h3>Manual Credit Top-Up</h3>
+          <span class="hint">Adds credits directly to a user's proxy balance (auto-provisions from Auth if needed)</span>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+          <label style="display:flex;flex-direction:column;gap:4px;flex:2;min-width:220px;">
+            <span class="hint">User Email or UUID</span>
+            <input type="text" id="proxy-topup-target" class="input" placeholder="user@example.com or UUID" required />
+          </label>
+          <label style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:140px;">
+            <span class="hint">Amount (USD Credits)</span>
+            <input type="number" id="proxy-topup-amount" class="input mono" step="0.01" min="0.01" value="5.00" required />
+          </label>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" data-proxy-preset="1">+$1</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-proxy-preset="5">+$5</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-proxy-preset="10">+$10</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-proxy-preset="25">+$25</button>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm" id="proxy-topup-submit">Add Credits</button>
+        </div>
+        <div id="proxy-topup-status" class="hint" style="margin-top:10px;"></div>
+      </form>
+
+      <div class="analytics-card" style="margin-bottom:16px;">
+        <div class="analytics-card-head">
+          <h3>Proxy Users &amp; Balances</h3>
+          <span class="hint">Click Top up to pre-fill the user's email above</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Key Prefix</th>
+                <th>Credits Remaining</th>
+                <th>Updated</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="proxy-users-tbody">
+              <tr><td colspan="5" class="empty-cell">Loading proxy users…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="analytics-card">
+        <div class="analytics-card-head">
+          <h3>Recent API Proxy Usage Logs</h3>
+          <span class="hint">Latest 50 requests across all users</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>User</th>
+                <th>Model</th>
+                <th>Prompt</th>
+                <th>Completion</th>
+                <th>Cost</th>
+              </tr>
+            </thead>
+            <tbody id="proxy-logs-tbody">
+              <tr><td colspan="6" class="empty-cell">Loading usage logs…</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
