@@ -155,3 +155,12 @@ $$;
 
 REVOKE ALL ON FUNCTION public.topup_proxy_credits(uuid, text, numeric) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.topup_proxy_credits(uuid, text, numeric) TO service_role;
+
+GRANT USAGE ON SCHEMA public TO service_role, authenticated;
+GRANT ALL ON TABLE public.users TO service_role;
+GRANT ALL ON TABLE public.usage_logs TO service_role;
+GRANT SELECT ON TABLE public.users TO authenticated;
+GRANT SELECT ON TABLE public.usage_logs TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
