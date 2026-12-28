@@ -22,6 +22,66 @@ function generateTopupReferenceCode(): string {
   return `API-${code}`;
 }
 
+async function sendNewPaymentCodeEmail(params: {
+  referenceCode: string;
+  email: string;
+  userId: string;
+  sociabuzzName: string;
+  createdAt: string;
+}): Promise<boolean> {
+  const apiKey = (Deno.env.get("RESEND_API_KEY") ?? "").trim();
+  const recipient = (
+    Deno.env.get("API_PAYMENT_NOTIFY_EMAIL") ??
+    Deno.env.get("ERROR_REPORT_EMAIL") ??
+    ""
+  ).trim();
+  if (!apiKey || !recipient) return false;
+
+  const from = (Deno.env.get("ERROR_REPORT_FROM_EMAIL") ?? "Openmi <hello@openmi.space>")
+    .replace(/[\r\n]/g, "")
+    .trim();
+
+  const text = [
+    "A user generated a new API payment code on Openmi.",
+    "",
+    `Payment Code: ${params.referenceCode}`,
+    `User Email: ${params.email}`,
+    `User ID: ${params.userId}`,
+    `SociaBuzz Name: ${params.sociabuzzName || "Not provided"}`,
+    `Created: ${params.createdAt}`,
+    "",
+    "Next step:",
+    "1. Match this code in your SociaBuzz messages.",
+    "2. Open the Openmi Admin Panel -> API Keys & Credits -> API Payment Codes.",
+    "3. Search the code, enter the converted USD amount, and click Add Balance.",
+  ].join("\n");
+
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [recipient],
+        subject: `[Openmi] New API Payment Code: ${params.referenceCode} (${params.email})`,
+        text,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) {
+      console.error("[proxy-dashboard] Payment code email rejected:", response.status);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error("[proxy-dashboard] Payment code email failed:", err);
+    return false;
+  }
+}
+
 function parseExpiration(body: Record<string, unknown>): string | null {
   const rawExpiresAt = typeof body.expires_at === "string" ? body.expires_at.trim() : "";
   if (rawExpiresAt) {
@@ -226,11 +286,21 @@ Deno.serve(async (req: Request) => {
           .single();
 
         if (reqErr) throw reqErr;
-        const paymentLink = await getPaymentLink();
+        const [paymentLink, emailSent] = await Promise.all([
+          getPaymentLink(),
+          sendNewPaymentCodeEmail({
+            referenceCode: createdReq.reference_code,
+            email: profile.email,
+            userId,
+            sociabuzzName,
+            createdAt: createdReq.created_at ?? new Date().toISOString(),
+          }),
+        ]);
         return jsonResponse(
           {
             ok: true,
             payment_link: paymentLink,
+            email_notified: emailSent,
             request: {
               ...createdReq,
               amount_usd: createdReq.amount_usd !== null && createdReq.amount_usd !== undefined ? Number(createdReq.amount_usd) : null,
