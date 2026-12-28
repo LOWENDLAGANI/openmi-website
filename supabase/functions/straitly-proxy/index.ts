@@ -142,8 +142,39 @@ Deno.serve(async (req: Request) => {
   const baseUrl = getStraitlyBaseUrl();
   const url = new URL(req.url);
 
-  // Optional GET /models passthrough for OpenAI-compatible clients
+  // GET /models for OpenAI-compatible clients: prefer curated enabled models from `public.proxy_models`
   if (req.method === "GET" && url.pathname.endsWith("/models")) {
+    const { data: curatedModels } = await admin
+      .from("proxy_models")
+      .select("model_id, display_name, context_window, created_at")
+      .eq("is_enabled", true)
+      .order("sort_order", { ascending: true })
+      .order("display_name", { ascending: true });
+
+    if (Array.isArray(curatedModels) && curatedModels.length > 0) {
+      return new Response(
+        JSON.stringify({
+          object: "list",
+          data: curatedModels.map((m) => ({
+            id: m.model_id,
+            object: "model",
+            created: m.created_at ? Math.floor(Date.parse(m.created_at) / 1000) : Math.floor(Date.now() / 1000),
+            owned_by: "openmi",
+            display_name: m.display_name,
+            context_window: m.context_window,
+          })),
+        }),
+        {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+            ...PROXY_CORS_HEADERS,
+          },
+        },
+      );
+    }
+
     const upstreamModels = await fetch(`${baseUrl}/models`, {
       method: "GET",
       headers: {

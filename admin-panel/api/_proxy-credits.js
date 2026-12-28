@@ -2,18 +2,27 @@ import { readBody, requireAdminAuth, sendJson, supabaseFetch } from "./_supabase
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function parseOptionalPrice(val) {
+  if (val === null || val === undefined || val === "") return null;
+  const n = Number(val);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
 export default async function handler(req, res) {
   try {
     if (!(await requireAdminAuth(req, res))) return;
 
     if (req.method === "GET") {
-      const [usersRaw, logsRaw] = await Promise.all([
+      const [usersRaw, logsRaw, modelsRaw] = await Promise.all([
         supabaseFetch(
           "/rest/v1/users?select=id,email,api_key_prefix,credits_remaining,created_at,updated_at&order=updated_at.desc&limit=200",
         ),
         supabaseFetch(
           "/rest/v1/usage_logs?select=id,user_id,model,prompt_tokens,completion_tokens,cost_deducted,created_at&order=created_at.desc&limit=50",
         ),
+        supabaseFetch(
+          "/rest/v1/proxy_models?select=id,model_id,display_name,description,category,context_window,prompt_price_per_1m,completion_price_per_1m,is_enabled,sort_order,created_at,updated_at&order=sort_order.asc,display_name.asc&limit=200",
+        ).catch(() => []),
       ]);
 
       const users = Array.isArray(usersRaw)
@@ -42,25 +51,109 @@ export default async function handler(req, res) {
           }))
         : [];
 
+      const models = Array.isArray(modelsRaw)
+        ? modelsRaw.map((m) => ({
+            id: m.id,
+            model_id: m.model_id,
+            display_name: m.display_name,
+            description: m.description || "",
+            category: m.category || "general",
+            context_window: Number(m.context_window ?? 128000),
+            prompt_price_per_1m: m.prompt_price_per_1m !== null && m.prompt_price_per_1m !== undefined ? Number(m.prompt_price_per_1m) : null,
+            completion_price_per_1m: m.completion_price_per_1m !== null && m.completion_price_per_1m !== undefined ? Number(m.completion_price_per_1m) : null,
+            is_enabled: Boolean(m.is_enabled),
+            sort_order: Number(m.sort_order ?? 100),
+            created_at: m.created_at,
+            updated_at: m.updated_at,
+          }))
+        : [];
+
       const totalBalance = users.reduce((sum, u) => sum + (Number.isFinite(u.credits_remaining) ? u.credits_remaining : 0), 0);
       const activeKeys = users.filter((u) => Boolean(u.api_key_prefix)).length;
       const recentCost = logs.reduce((sum, l) => sum + (Number.isFinite(l.cost_deducted) ? l.cost_deducted : 0), 0);
+      const visibleModels = models.filter((m) => m.is_enabled).length;
 
       return sendJson(res, 200, {
         users,
         logs,
+        models,
         summary: {
           total_users: users.length,
           active_keys: activeKeys,
           total_balance: Math.round(totalBalance * 1_000_000) / 1_000_000,
           recent_requests: logs.length,
           recent_cost: Math.round(recentCost * 1_000_000) / 1_000_000,
+          visible_models: visibleModels,
         },
       });
     }
 
     if (req.method === "POST") {
       const body = await readBody(req);
+      const action = String(body?.action || "topup").trim();
+
+      if (action === "upsert_model") {
+        const modelId = String(body?.model_id || "").trim();
+        const displayName = String(body?.display_name || modelId).trim();
+        const description = String(body?.description || "").trim();
+        const category = String(body?.category || "general").trim() || "general";
+        const contextWindow = Math.max(1024, Math.floor(Number(body?.context_window) || 128000));
+        const sortOrder = Math.floor(Number(body?.sort_order ?? 100));
+        const isEnabled = body?.is_enabled !== false;
+        const promptPrice = parseOptionalPrice(body?.prompt_price_per_1m);
+        const completionPrice = parseOptionalPrice(body?.completion_price_per_1m);
+
+        if (!modelId) {
+          return sendJson(res, 400, { error: "model_id is required." });
+        }
+
+        const payload = {
+          model_id: modelId,
+          display_name: displayName || modelId,
+          description,
+          category,
+          context_window: contextWindow,
+          prompt_price_per_1m: promptPrice,
+          completion_price_per_1m: completionPrice,
+          is_enabled: isEnabled,
+          sort_order: Number.isFinite(sortOrder) ? sortOrder : 100,
+          updated_at: new Date().toISOString(),
+        };
+
+        const saved = await supabaseFetch("/rest/v1/proxy_models?on_conflict=model_id", {
+          method: "POST",
+          headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+          body: JSON.stringify(payload),
+        });
+        const row = Array.isArray(saved) ? saved[0] : saved;
+        return sendJson(res, 200, { ok: true, model: row || payload });
+      }
+
+      if (action === "toggle_model") {
+        const id = String(body?.id || "").trim();
+        const isEnabled = Boolean(body?.is_enabled);
+        if (!UUID_RE.test(id)) {
+          return sendJson(res, 400, { error: "Valid model id is required." });
+        }
+        await supabaseFetch(`/rest/v1/proxy_models?id=eq.${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          body: JSON.stringify({ is_enabled: isEnabled, updated_at: new Date().toISOString() }),
+        });
+        return sendJson(res, 200, { ok: true, id, is_enabled: isEnabled });
+      }
+
+      if (action === "delete_model") {
+        const id = String(body?.id || "").trim();
+        if (!UUID_RE.test(id)) {
+          return sendJson(res, 400, { error: "Valid model id is required." });
+        }
+        await supabaseFetch(`/rest/v1/proxy_models?id=eq.${encodeURIComponent(id)}`, {
+          method: "DELETE",
+        });
+        return sendJson(res, 200, { ok: true, id });
+      }
+
+      // Default action: manual credit top-up
       const target = String(body?.target || body?.email || body?.user_id || "").trim();
       const amount = Number(body?.amount);
 

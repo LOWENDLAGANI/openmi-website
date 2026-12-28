@@ -1,12 +1,16 @@
 (() => {
   const SUPABASE_URL = "https://umjlmqeghfrfpduhkits.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5VfWWlMRio4X-dCfq8IZnw_oYPbh6db";
   const MODELS_ENDPOINT = `${SUPABASE_URL}/functions/v1/models`;
+  const PROXY_MODELS_ENDPOINT = `${SUPABASE_URL}/rest/v1/proxy_models?select=model_id,display_name,description,category,context_window,prompt_price_per_1m,completion_price_per_1m,sort_order&is_enabled=eq.true&order=sort_order.asc,display_name.asc`;
   const POLL_INTERVAL_MS = 30000;
 
   const $ = (id) => document.getElementById(id);
 
   const state = {
     models: [],
+    apiModels: [],
+    apiModelsLoaded: false,
     tier: "all",
     isFetching: false,
     pollTimer: null,
@@ -261,6 +265,23 @@
   }
 
   function getFilteredModels() {
+    if (state.tier === "api") {
+      return state.apiModels.map((m, idx) => ({
+        model: {
+          id: m.model_id,
+          display_name: m.display_name,
+          description: m.description,
+          category: m.category,
+          context_window: m.context_window,
+          prompt_price_per_1m: m.prompt_price_per_1m,
+          completion_price_per_1m: m.completion_price_per_1m,
+          _isApiProxy: true,
+        },
+        idx,
+        tier: { filterKey: "api", label: "API", cls: "is-pro", rank: 0 },
+      }));
+    }
+
     const indexed = state.models.map((m, idx) => ({
       model: m,
       idx,
@@ -274,6 +295,17 @@
 
     filtered.sort((a, b) => a.tier.rank - b.tier.rank || a.idx - b.idx);
     return filtered;
+  }
+
+  function formatApiPriceMeta(m) {
+    const p = m.prompt_price_per_1m;
+    const c = m.completion_price_per_1m;
+    const hasP = p !== null && p !== undefined && Number.isFinite(Number(p));
+    const hasC = c !== null && c !== undefined && Number.isFinite(Number(c));
+    if (hasP && hasC) {
+      return `$${Number(p).toFixed(2)} / $${Number(c).toFixed(2)} per 1M`;
+    }
+    return "";
   }
 
   function renderModels() {
@@ -290,7 +322,16 @@
 
     if (items.length === 0) {
       rowsEl.classList.add("is-hidden");
-      emptyEl.classList.remove("is-hidden");
+      if (emptyEl) {
+        const p = emptyEl.querySelector("p");
+        if (p) {
+          p.textContent =
+            state.tier === "api"
+              ? "No API proxy models published yet."
+              : "No models in this tier.";
+        }
+        emptyEl.classList.remove("is-hidden");
+      }
       return;
     }
 
@@ -308,6 +349,24 @@
             ? `<span class="vision-tag" title="Vision input supported">${VISION_ICON}Vision</span>`
             : "";
 
+        const metaParts = [];
+        if (m._isApiProxy) {
+          if (m.category && m.category !== "general") {
+            metaParts.push(`<span class="provider-tag">${escapeHtml(m.category)}</span>`);
+          } else {
+            metaParts.push(`<span class="provider-tag">${escapeHtml(provider)}</span>`);
+          }
+          const priceStr = formatApiPriceMeta(m);
+          if (priceStr) {
+            metaParts.push(`<span class="provider-tag">${escapeHtml(priceStr)}</span>`);
+          }
+          if (m.description) {
+            metaParts.push(`<span class="provider-tag">${escapeHtml(m.description)}</span>`);
+          }
+        } else {
+          metaParts.push(`<span class="provider-tag">${escapeHtml(provider)}</span>`);
+        }
+
         return `
           <div class="model-row">
             <div class="model-identity">
@@ -317,7 +376,7 @@
                 ${visionTag}
               </div>
               <div class="model-meta-line">
-                <span class="provider-tag">${escapeHtml(provider)}</span>
+                ${metaParts.join(" · ")}
               </div>
             </div>
             <div class="model-id-cell">
@@ -342,6 +401,28 @@
     bindCopyButtons(rowsEl);
   }
 
+  async function fetchApiProxyModels(signal) {
+    try {
+      const resp = await fetch(PROXY_MODELS_ENDPOINT, {
+        method: "GET",
+        cache: "no-store",
+        headers: {
+          Accept: "application/json",
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+        },
+        signal,
+      });
+      if (!resp.ok) return;
+      const rows = await resp.json();
+      if (Array.isArray(rows)) {
+        state.apiModels = rows;
+        state.apiModelsLoaded = true;
+      }
+    } catch (_) {
+      // Non-blocking: never break Openmi Cloud models catalog
+    }
+  }
+
   async function fetchModels() {
     if (state.isFetching) return;
     state.isFetching = true;
@@ -350,12 +431,15 @@
     const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
 
     try {
-      const resp = await fetch(MODELS_ENDPOINT, {
-        method: "GET",
-        cache: "no-store",
-        headers: { Accept: "application/json" },
-        signal: controller ? controller.signal : undefined,
-      });
+      const [resp] = await Promise.all([
+        fetch(MODELS_ENDPOINT, {
+          method: "GET",
+          cache: "no-store",
+          headers: { Accept: "application/json" },
+          signal: controller ? controller.signal : undefined,
+        }),
+        fetchApiProxyModels(controller ? controller.signal : undefined),
+      ]);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const payload = await resp.json();
       const list = Array.isArray(payload)
@@ -377,7 +461,9 @@
       renderModels();
     } catch (_) {
       renderPoolStrip({ status: "unavailable" });
-      if (state.models.length === 0) {
+      if (state.tier === "api" && state.apiModelsLoaded) {
+        renderModels();
+      } else if (state.models.length === 0) {
         $("models-loading")?.classList.add("is-hidden");
         $("models-rows")?.classList.add("is-hidden");
         $("models-error")?.classList.remove("is-hidden");
@@ -449,20 +535,35 @@
     });
   }
 
+  function setActiveTier(tier) {
+    state.tier = tier || "all";
+    document.querySelectorAll("[data-tier]").forEach((b) => {
+      const active = (b.getAttribute("data-tier") || "all") === state.tier;
+      b.classList.toggle("is-active", active);
+      b.setAttribute("aria-pressed", String(active));
+    });
+    if (state.tier === "api" ? state.apiModelsLoaded : state.models.length > 0) {
+      renderModels();
+    }
+  }
+
   function bindControls() {
     document.querySelectorAll("[data-tier]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        state.tier = btn.getAttribute("data-tier") || "all";
-        document.querySelectorAll("[data-tier]").forEach((b) => {
-          const active = b === btn;
-          b.classList.toggle("is-active", active);
-          b.setAttribute("aria-pressed", String(active));
-        });
-        if (state.models.length > 0) {
-          renderModels();
-        }
+        const nextTier = btn.getAttribute("data-tier") || "all";
+        setActiveTier(nextTier);
+        try {
+          const nextHash = nextTier === "api" ? "#api" : "";
+          history.replaceState(null, "", `${window.location.pathname}${window.location.search}${nextHash}`);
+        } catch (_) {}
       });
     });
+
+    const params = new URLSearchParams(window.location.search);
+    const initialTier = (params.get("tier") || window.location.hash.replace(/^#/, "") || "").toLowerCase();
+    if (["all", "free", "pro", "api"].includes(initialTier)) {
+      setActiveTier(initialTier);
+    }
 
     const retryBtn = $("models-retry-btn");
     if (retryBtn) {

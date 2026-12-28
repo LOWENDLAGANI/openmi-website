@@ -2086,6 +2086,70 @@
         </div>
       </div>
 
+      <div class="analytics-card" style="margin-bottom:16px;padding:16px;">
+        <div class="analytics-card-head" style="margin-bottom:12px;">
+          <h3>Curated API Models</h3>
+          <span class="hint">Control which models appear on <span class="mono">/models#api</span> and <span class="mono">/api/v1/models</span></span>
+        </div>
+        <form id="proxy-model-form" autocomplete="off" style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;">
+            <label style="display:flex;flex-direction:column;gap:4px;">
+              <span class="hint">Model ID (exact upstream ID)</span>
+              <input type="text" id="proxy-model-id" class="input mono" placeholder="gpt-4o-mini" required />
+            </label>
+            <label style="display:flex;flex-direction:column;gap:4px;">
+              <span class="hint">Display Name</span>
+              <input type="text" id="proxy-model-name" class="input" placeholder="GPT-4o Mini" required />
+            </label>
+            <label style="display:flex;flex-direction:column;gap:4px;">
+              <span class="hint">Context Window</span>
+              <input type="number" id="proxy-model-context" class="input mono" min="1024" step="1000" value="128000" />
+            </label>
+            <label style="display:flex;flex-direction:column;gap:4px;">
+              <span class="hint">Category</span>
+              <input type="text" id="proxy-model-category" class="input" placeholder="coding / fast / reasoning" value="general" />
+            </label>
+            <label style="display:flex;flex-direction:column;gap:4px;">
+              <span class="hint">Prompt $/1M (optional)</span>
+              <input type="number" id="proxy-model-prompt-price" class="input mono" step="0.01" min="0" placeholder="0.15" />
+            </label>
+            <label style="display:flex;flex-direction:column;gap:4px;">
+              <span class="hint">Completion $/1M (optional)</span>
+              <input type="number" id="proxy-model-completion-price" class="input mono" step="0.01" min="0" placeholder="0.60" />
+            </label>
+            <label style="display:flex;flex-direction:column;gap:4px;">
+              <span class="hint">Sort Order</span>
+              <input type="number" id="proxy-model-sort" class="input mono" value="100" />
+            </label>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            <input type="text" id="proxy-model-desc" class="input" style="flex:1;min-width:220px;" placeholder="Short description (optional)" />
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;">
+              <input type="checkbox" id="proxy-model-enabled" checked />
+              <span>Visible on /models</span>
+            </label>
+            <button type="submit" class="btn btn-primary btn-sm" id="proxy-model-save-btn">Save Model</button>
+          </div>
+        </form>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Display Name</th>
+                <th>Model ID</th>
+                <th>Context</th>
+                <th>Price ($/1M)</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="proxy-models-tbody">
+              <tr><td colspan="6" class="empty-cell">Loading curated models…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <div class="analytics-card">
         <div class="analytics-card-head">
           <h3>Recent API Proxy Usage Logs</h3>

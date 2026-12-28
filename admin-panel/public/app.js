@@ -5105,20 +5105,26 @@ function fmtProxyTimestamp(iso) {
   });
 }
 
+let proxyModelsCache = [];
+
 function renderProxyCredits(payload) {
   const usersTbody = $("proxy-users-tbody");
   const logsTbody = $("proxy-logs-tbody");
+  const modelsTbody = $("proxy-models-tbody");
   if (!usersTbody || !logsTbody) return;
 
   if (!payload || payload.error) {
     const msg = escapeHtml(payload?.error || "Could not load API proxy credits.");
     usersTbody.innerHTML = `<tr><td colspan="5" class="empty-cell">${msg}</td></tr>`;
     logsTbody.innerHTML = `<tr><td colspan="6" class="empty-cell">${msg}</td></tr>`;
+    if (modelsTbody) modelsTbody.innerHTML = `<tr><td colspan="6" class="empty-cell">${msg}</td></tr>`;
     return;
   }
 
   const users = Array.isArray(payload.users) ? payload.users : [];
   const logs = Array.isArray(payload.logs) ? payload.logs : [];
+  const models = Array.isArray(payload.models) ? payload.models : [];
+  proxyModelsCache = models;
   const summary = payload.summary || {};
 
   if ($("proxy-stat-users")) $("proxy-stat-users").textContent = String(summary.total_users ?? users.length);
@@ -5145,6 +5151,40 @@ function renderProxyCredits(payload) {
         </tr>`;
       })
       .join("");
+  }
+
+  if (modelsTbody) {
+    if (models.length === 0) {
+      modelsTbody.innerHTML = '<tr><td colspan="6" class="empty-cell">No curated API models added yet. Add models above to show them on <span class="mono">/models#api</span> and <span class="mono">/api/v1/models</span>.</td></tr>';
+    } else {
+      modelsTbody.innerHTML = models
+        .map((m) => {
+          const ctx = Number(m.context_window || 128000) >= 1000
+            ? `${Math.round(Number(m.context_window || 128000) / 1000)}K`
+            : String(m.context_window || 128000);
+          const price =
+            m.prompt_price_per_1m !== null && m.completion_price_per_1m !== null
+              ? `$${Number(m.prompt_price_per_1m).toFixed(2)} / $${Number(m.completion_price_per_1m).toFixed(2)}`
+              : "Auto";
+          const statusBadge = m.is_enabled
+            ? '<span class="badge badge-ok">Visible</span>'
+            : '<span class="badge">Hidden</span>';
+          const toggleLabel = m.is_enabled ? "Hide" : "Show";
+          return `<tr>
+            <td><strong>${escapeHtml(m.display_name)}</strong>${m.description ? `<div class="hint">${escapeHtml(m.description)}</div>` : ""}</td>
+            <td class="mono">${escapeHtml(m.model_id)}</td>
+            <td class="mono">${escapeHtml(ctx)}</td>
+            <td class="mono">${escapeHtml(price)}</td>
+            <td>${statusBadge}</td>
+            <td style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-secondary btn-xs" data-proxy-model-toggle="${escapeHtml(m.id)}" data-next-enabled="${m.is_enabled ? "false" : "true"}">${toggleLabel}</button>
+              <button type="button" class="btn btn-secondary btn-xs" data-proxy-model-edit="${escapeHtml(m.id)}">Edit</button>
+              <button type="button" class="btn btn-danger btn-xs" data-proxy-model-delete="${escapeHtml(m.id)}" data-model-name="${escapeHtml(m.display_name)}">Delete</button>
+            </td>
+          </tr>`;
+        })
+        .join("");
+    }
   }
 
   if (logs.length === 0) {
@@ -5200,14 +5240,118 @@ document.querySelectorAll("[data-proxy-preset]").forEach((btn) => {
   });
 });
 
-$("proxy-credits-panel")?.addEventListener("click", (event) => {
-  const btn = event.target.closest("[data-proxy-fill-email]");
-  if (!btn) return;
-  const email = btn.getAttribute("data-proxy-fill-email") || "";
-  const input = $("proxy-topup-target");
-  if (input && email) {
-    input.value = email;
-    input.focus();
+$("proxy-credits-panel")?.addEventListener("click", async (event) => {
+  const fillBtn = event.target.closest("[data-proxy-fill-email]");
+  if (fillBtn) {
+    const email = fillBtn.getAttribute("data-proxy-fill-email") || "";
+    const input = $("proxy-topup-target");
+    if (input && email) {
+      input.value = email;
+      input.focus();
+    }
+    return;
+  }
+
+  const editBtn = event.target.closest("[data-proxy-model-edit]");
+  if (editBtn) {
+    const id = editBtn.getAttribute("data-proxy-model-edit");
+    const m = proxyModelsCache.find((x) => x.id === id);
+    if (!m) return;
+    if ($("proxy-model-id")) $("proxy-model-id").value = m.model_id || "";
+    if ($("proxy-model-name")) $("proxy-model-name").value = m.display_name || "";
+    if ($("proxy-model-context")) $("proxy-model-context").value = String(m.context_window || 128000);
+    if ($("proxy-model-category")) $("proxy-model-category").value = m.category || "general";
+    if ($("proxy-model-prompt-price")) $("proxy-model-prompt-price").value = m.prompt_price_per_1m ?? "";
+    if ($("proxy-model-completion-price")) $("proxy-model-completion-price").value = m.completion_price_per_1m ?? "";
+    if ($("proxy-model-sort")) $("proxy-model-sort").value = String(m.sort_order ?? 100);
+    if ($("proxy-model-desc")) $("proxy-model-desc").value = m.description || "";
+    if ($("proxy-model-enabled")) $("proxy-model-enabled").checked = Boolean(m.is_enabled);
+    $("proxy-model-id")?.focus();
+    return;
+  }
+
+  const toggleBtn = event.target.closest("[data-proxy-model-toggle]");
+  if (toggleBtn) {
+    const id = toggleBtn.getAttribute("data-proxy-model-toggle");
+    const nextEnabled = toggleBtn.getAttribute("data-next-enabled") === "true";
+    toggleBtn.disabled = true;
+    try {
+      await api("/api/proxy-credits", {
+        method: "POST",
+        body: JSON.stringify({ action: "toggle_model", id, is_enabled: nextEnabled }),
+      });
+      showToast(nextEnabled ? "Model is now visible on /models#api." : "Model hidden from /models#api.");
+      await loadProxyCredits();
+    } catch (err) {
+      showToast(err.message || "Failed to toggle model.", true);
+      toggleBtn.disabled = false;
+    }
+    return;
+  }
+
+  const delBtn = event.target.closest("[data-proxy-model-delete]");
+  if (delBtn) {
+    const id = delBtn.getAttribute("data-proxy-model-delete");
+    const name = delBtn.getAttribute("data-model-name") || "this model";
+    if (!window.confirm(`Delete ${name} from curated API models?`)) return;
+    delBtn.disabled = true;
+    try {
+      await api("/api/proxy-credits", {
+        method: "POST",
+        body: JSON.stringify({ action: "delete_model", id }),
+      });
+      showToast(`Deleted ${name}.`);
+      await loadProxyCredits();
+    } catch (err) {
+      showToast(err.message || "Failed to delete model.", true);
+      delBtn.disabled = false;
+    }
+  }
+});
+
+$("proxy-model-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const saveBtn = $("proxy-model-save-btn");
+  const modelId = ($("proxy-model-id")?.value || "").trim();
+  const displayName = ($("proxy-model-name")?.value || "").trim();
+  if (!modelId || !displayName) {
+    showToast("Model ID and Display Name are required.", true);
+    return;
+  }
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Saving…";
+  }
+  try {
+    await api("/api/proxy-credits", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "upsert_model",
+        model_id: modelId,
+        display_name: displayName,
+        context_window: Number($("proxy-model-context")?.value || 128000),
+        category: ($("proxy-model-category")?.value || "general").trim(),
+        prompt_price_per_1m: $("proxy-model-prompt-price")?.value || null,
+        completion_price_per_1m: $("proxy-model-completion-price")?.value || null,
+        sort_order: Number($("proxy-model-sort")?.value ?? 100),
+        description: ($("proxy-model-desc")?.value || "").trim(),
+        is_enabled: Boolean($("proxy-model-enabled")?.checked),
+      }),
+    });
+    showToast(`Saved ${displayName} (${modelId}).`);
+    $("proxy-model-form")?.reset();
+    if ($("proxy-model-context")) $("proxy-model-context").value = "128000";
+    if ($("proxy-model-category")) $("proxy-model-category").value = "general";
+    if ($("proxy-model-sort")) $("proxy-model-sort").value = "100";
+    if ($("proxy-model-enabled")) $("proxy-model-enabled").checked = true;
+    await loadProxyCredits();
+  } catch (err) {
+    showToast(err.message || "Failed to save model.", true);
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Save Model";
+    }
   }
 });
 
@@ -5240,7 +5384,7 @@ $("proxy-topup-form")?.addEventListener("submit", async (event) => {
   try {
     const res = await api("/api/proxy-credits", {
       method: "POST",
-      body: JSON.stringify({ target, amount }),
+      body: JSON.stringify({ action: "topup", target, amount }),
     });
     const msg = `Added ${fmtProxyUsd(res.amount_added)} to ${res.email || res.user_id}. New balance: ${fmtProxyUsd(res.credits_remaining)}.`;
     if (statusEl) statusEl.textContent = msg;
