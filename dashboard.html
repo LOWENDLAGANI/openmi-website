@@ -280,11 +280,11 @@
 
             <article class="metric-card">
               <div class="metric-head">
-                <span class="metric-label">Active API Key</span>
-                <span class="badge badge-free mono" id="proxy-key-status">Not set</span>
+                <span class="metric-label">Active API Keys</span>
+                <span class="badge badge-free mono" id="proxy-key-status">0 active</span>
               </div>
-              <div class="metric-value mono" style="font-size:18px;" id="proxy-key-prefix">—</div>
-              <div class="metric-sub">Only the SHA-256 hash and short prefix are stored.</div>
+              <div class="metric-value mono" id="proxy-key-prefix">0</div>
+              <div class="metric-sub">Only SHA-256 hashes and short prefixes are stored.</div>
             </article>
 
             <article class="metric-card">
@@ -300,26 +300,67 @@
           <section class="panel" aria-labelledby="proxy-key-heading">
             <div class="panel-head">
               <div>
-                <h2 id="proxy-key-heading">API Key &amp; Openmi Setup</h2>
-                <p class="page-desc" style="margin:2px 0 0;">Point Openmi (or any OpenAI-compatible client) to the Base URL below with your <span class="mono">opm_live_</span> key.</p>
+                <h2 id="proxy-key-heading">API Keys &amp; Openmi Setup</h2>
+                <p class="page-desc" style="margin:2px 0 0;">Create multiple named <span class="mono">opm_live_</span> keys with optional expiration dates for different devices or apps.</p>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                <a href="/models#api" class="btn btn-secondary btn-sm">Browse API Models &rarr;</a>
-                <button type="button" class="btn btn-primary btn-sm" id="btn-generate-proxy-key">Generate API Key</button>
-              </div>
+              <a href="/models#api" class="btn btn-secondary btn-sm">Browse API Models &rarr;</a>
             </div>
 
             <div class="proxy-panel-body">
+              <form id="proxy-create-key-form" class="proxy-create-form" autocomplete="off">
+                <label class="proxy-field" style="flex:2;min-width:180px;">
+                  <span class="metric-label">Key Name</span>
+                  <input type="text" id="proxy-new-key-name" class="search-input" maxlength="80" placeholder="e.g. Openmi CLI, Work Laptop, CI" required />
+                </label>
+                <label class="proxy-field" style="flex:1;min-width:150px;">
+                  <span class="metric-label">Expiration</span>
+                  <select id="proxy-new-key-expiry" class="search-input">
+                    <option value="never">Never expires</option>
+                    <option value="7">7 days</option>
+                    <option value="30" selected>30 days</option>
+                    <option value="90">90 days</option>
+                    <option value="365">1 year</option>
+                    <option value="custom">Custom date…</option>
+                  </select>
+                </label>
+                <label class="proxy-field hidden" id="proxy-custom-expiry-wrap" style="flex:1;min-width:170px;">
+                  <span class="metric-label">Expires On</span>
+                  <input type="datetime-local" id="proxy-new-key-custom-expiry" class="search-input" />
+                </label>
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-generate-proxy-key" style="align-self:flex-end;height:38px;">Create API Key</button>
+              </form>
+
               <div id="proxy-new-key-banner" class="proxy-key-reveal hidden" role="status" aria-live="polite">
                 <div class="proxy-key-reveal-head">
-                  <strong>Your new API key (shown once)</strong>
+                  <strong id="proxy-new-key-title">Your new API key (shown once)</strong>
                   <span class="badge badge-paid">Copy now</span>
                 </div>
-                <p class="proxy-key-reveal-warn">Save this key in Openmi now. For your security, we only store its SHA-256 hash and cannot show the full key again.</p>
+                <p class="proxy-key-reveal-warn">Save this key now. For your security, we only store its SHA-256 hash and cannot show the full key again.</p>
                 <div class="proxy-code-row">
                   <code class="mono" id="proxy-new-key-value"></code>
                   <button type="button" class="btn btn-primary btn-sm" id="btn-copy-new-proxy-key">Copy Key</button>
                 </div>
+              </div>
+
+              <div class="proxy-table-wrap" style="border:1px solid var(--border);border-radius:var(--radius-sm);">
+                <table class="proxy-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Prefix</th>
+                      <th>Status</th>
+                      <th>Expires</th>
+                      <th class="num">Usage</th>
+                      <th>Last Used</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="proxy-keys-tbody">
+                    <tr>
+                      <td colspan="7" class="proxy-empty-cell">Loading API keys…</td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
 
               <div class="proxy-setup-grid">
@@ -331,9 +372,9 @@
                   </div>
                 </div>
                 <div class="proxy-setup-item">
-                  <span class="metric-label">Key Prefix</span>
+                  <span class="metric-label">Active Key Prefix</span>
                   <div class="proxy-code-row">
-                    <code class="mono" id="proxy-setup-prefix">Generate a key to view prefix</code>
+                    <code class="mono" id="proxy-setup-prefix">Create a key to view prefix</code>
                   </div>
                 </div>
               </div>
@@ -349,26 +390,32 @@
           </section>
 
           <section class="panel" aria-labelledby="proxy-logs-heading">
-            <div class="panel-head">
+            <div class="panel-head" style="flex-wrap:wrap;gap:10px;">
               <div>
-                <h2 id="proxy-logs-heading">Recent API Usage Logs</h2>
-                <p class="page-desc" style="margin:2px 0 0;">Latest 50 requests billed against your proxy credit balance.</p>
+                <h2 id="proxy-logs-heading">Request History</h2>
+                <p class="page-desc" style="margin:2px 0 0;">Full log of your latest 100 API requests (key, model, mode, status, tokens, latency, and cost).</p>
               </div>
+              <input type="search" id="proxy-history-filter" class="search-input" style="min-width:210px;" placeholder="Filter by key or model…" aria-label="Filter request history" />
             </div>
             <div class="proxy-table-wrap">
               <table class="proxy-table">
                 <thead>
                   <tr>
                     <th>Time</th>
+                    <th>API Key</th>
                     <th>Model</th>
+                    <th>Mode</th>
+                    <th>Status</th>
                     <th class="num">Prompt</th>
                     <th class="num">Completion</th>
+                    <th class="num">Total</th>
+                    <th class="num">Latency</th>
                     <th class="num">Cost</th>
                   </tr>
                 </thead>
                 <tbody id="proxy-usage-tbody">
                   <tr>
-                    <td colspan="5" class="proxy-empty-cell">Loading usage logs…</td>
+                    <td colspan="10" class="proxy-empty-cell">Loading request history…</td>
                   </tr>
                 </tbody>
               </table>
@@ -379,7 +426,7 @@
     </main>
   </div>
 
-  <script type="module" src="/dashboard.js?v=20261228b"></script>
+  <script type="module" src="/dashboard.js?v=20261228c"></script>
   <script src="/nav.js"></script>
 </body>
 </html>

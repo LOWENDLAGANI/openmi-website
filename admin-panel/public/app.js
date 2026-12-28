@@ -5188,22 +5188,32 @@ function renderProxyCredits(payload) {
   }
 
   if (logs.length === 0) {
-    logsTbody.innerHTML = '<tr><td colspan="6" class="empty-cell">No API proxy requests logged yet.</td></tr>';
+    logsTbody.innerHTML = '<tr><td colspan="9" class="empty-cell">No API proxy requests logged yet.</td></tr>';
   } else {
     logsTbody.innerHTML = logs
       .map((row) => {
         const ts = escapeHtml(fmtProxyTimestamp(row.created_at));
         const user = escapeHtml(row.email || row.user_id);
+        const keyLabel = escapeHtml(row.api_key_name || "Default Key");
+        const keyPrefix = row.api_key_prefix ? `<div class="hint mono">${escapeHtml(row.api_key_prefix)}••••</div>` : "";
         const model = escapeHtml(row.model || "unknown");
+        const mode = row.is_stream ? '<span class="badge badge-ok">Stream</span>' : '<span class="badge">JSON</span>';
+        const statusCode = Number(row.status_code || 200);
         const promptTok = Number(row.prompt_tokens || 0).toLocaleString("en-US");
         const compTok = Number(row.completion_tokens || 0).toLocaleString("en-US");
+        const totalTok = Number(row.total_tokens || (Number(row.prompt_tokens || 0) + Number(row.completion_tokens || 0))).toLocaleString("en-US");
+        const latencyMs = Number(row.latency_ms || 0);
+        const latency = latencyMs >= 1000 ? `${(latencyMs / 1000).toFixed(2)}s` : latencyMs > 0 ? `${Math.round(latencyMs)}ms` : "—";
         const cost = escapeHtml(fmtProxyUsd(row.cost_deducted));
         return `<tr>
           <td>${ts}</td>
           <td>${user}</td>
+          <td><strong>${keyLabel}</strong>${keyPrefix}</td>
           <td class="mono">${model}</td>
-          <td class="mono">${promptTok}</td>
-          <td class="mono">${compTok}</td>
+          <td>${mode}</td>
+          <td class="mono">${statusCode}</td>
+          <td class="mono">${promptTok} / ${compTok} / ${totalTok}</td>
+          <td class="mono">${escapeHtml(latency)}</td>
           <td class="mono">${cost}</td>
         </tr>`;
       })

@@ -1238,6 +1238,12 @@ function fmtUsdCredit(val) {
   return `$${n.toFixed(4)}`;
 }
 
+function fmtLatencyMs(ms) {
+  const n = Number(ms ?? 0);
+  if (!Number.isFinite(n) || n <= 0) return "—";
+  return n >= 1000 ? `${(n / 1000).toFixed(2)}s` : `${Math.round(n)}ms`;
+}
+
 function setProxyError(msg) {
   const el = $("proxy-error");
   if (!el) return;
@@ -1254,7 +1260,10 @@ function updateProxyCurlSnippet() {
   const pre = $("proxy-curl-snippet");
   if (!pre) return;
   const baseUrl = getProxyBaseUrl();
-  const keyPlaceholder = lastGeneratedProxyKey || (proxyState?.api_key_prefix ? `${proxyState.api_key_prefix}...` : "opm_live_YOUR_API_KEY");
+  const activeKey = (proxyState?.api_keys || []).find((k) => k.status === "active");
+  const keyPlaceholder =
+    lastGeneratedProxyKey ||
+    (activeKey?.key_prefix ? `${activeKey.key_prefix}...` : "opm_live_YOUR_API_KEY");
   pre.textContent = [
     `curl ${baseUrl}/chat/completions \\`,
     `  -H "Content-Type: application/json" \\`,
@@ -1263,11 +1272,63 @@ function updateProxyCurlSnippet() {
   ].join("\n");
 }
 
+function renderProxyUsageHistory() {
+  const tbody = $("proxy-usage-tbody");
+  if (!tbody) return;
+  const allLogs = Array.isArray(proxyState?.usage_logs) ? proxyState.usage_logs : [];
+  const q = ($("proxy-history-filter")?.value || "").trim().toLowerCase();
+  const logs = q
+    ? allLogs.filter((row) => {
+        const hay = `${row.model || ""} ${row.api_key_name || ""} ${row.api_key_prefix || ""} ${row.status_code || ""}`.toLowerCase();
+        return hay.includes(q);
+      })
+    : allLogs;
+
+  if (logs.length === 0) {
+    tbody.innerHTML = q
+      ? '<tr><td colspan="10" class="proxy-empty-cell">No requests match your filter.</td></tr>'
+      : '<tr><td colspan="10" class="proxy-empty-cell">No API requests logged yet. Create a key above and send your first request to <code class="mono">/api/v1/chat/completions</code>.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = logs
+    .map((row) => {
+      const ts = escapeHtml(fmtDateTime(row.created_at));
+      const keyName = escapeHtml(row.api_key_name || "Default Key");
+      const keyPrefix = row.api_key_prefix ? `<div class="mono" style="font-size:11px;color:var(--ink-muted);">${escapeHtml(row.api_key_prefix)}••••</div>` : "";
+      const model = escapeHtml(row.model || "unknown");
+      const modeBadge = row.is_stream
+        ? '<span class="badge badge-paid">Stream</span>'
+        : '<span class="badge badge-free">JSON</span>';
+      const statusCode = Number(row.status_code || 200);
+      const statusCls = statusCode >= 400 ? "badge badge-danger mono" : "badge badge-paid mono";
+      const promptTok = Number(row.prompt_tokens || 0).toLocaleString();
+      const compTok = Number(row.completion_tokens || 0).toLocaleString();
+      const totalTok = Number(row.total_tokens || (Number(row.prompt_tokens || 0) + Number(row.completion_tokens || 0))).toLocaleString();
+      const latency = escapeHtml(fmtLatencyMs(row.latency_ms));
+      const cost = escapeHtml(fmtUsdCredit(row.cost_deducted));
+      return `<tr>
+        <td>${ts}</td>
+        <td><strong>${keyName}</strong>${keyPrefix}</td>
+        <td class="mono">${model}</td>
+        <td>${modeBadge}</td>
+        <td><span class="${statusCls}">${statusCode}</span></td>
+        <td class="num">${promptTok}</td>
+        <td class="num">${compTok}</td>
+        <td class="num">${totalTok}</td>
+        <td class="num">${latency}</td>
+        <td class="num">${cost}</td>
+      </tr>`;
+    })
+    .join("");
+}
+
 function renderProxyDashboard(data) {
   proxyState = data;
   const credits = Number(data?.credits_remaining ?? 0);
-  const prefix = data?.api_key_prefix || "";
+  const keys = Array.isArray(data?.api_keys) ? data.api_keys : [];
   const logs = Array.isArray(data?.usage_logs) ? data.usage_logs : [];
+  const activeKeys = keys.filter((k) => k.status === "active");
 
   const creditsEl = $("proxy-credits-value");
   const badgeEl = $("proxy-balance-badge");
@@ -1285,23 +1346,15 @@ function renderProxyDashboard(data) {
   const keyPrefixEl = $("proxy-key-prefix");
   const keyStatusEl = $("proxy-key-status");
   const setupPrefixEl = $("proxy-setup-prefix");
-  const genBtn = $("btn-generate-proxy-key");
-  if (prefix) {
-    if (keyPrefixEl) keyPrefixEl.textContent = `${prefix}••••••••`;
-    if (keyStatusEl) {
-      keyStatusEl.textContent = "Active";
-      keyStatusEl.className = "badge badge-paid mono";
-    }
-    if (setupPrefixEl) setupPrefixEl.textContent = `${prefix}••••••••`;
-    if (genBtn) genBtn.textContent = "Regenerate API Key";
-  } else {
-    if (keyPrefixEl) keyPrefixEl.textContent = "No key yet";
-    if (keyStatusEl) {
-      keyStatusEl.textContent = "Not set";
-      keyStatusEl.className = "badge badge-free mono";
-    }
-    if (setupPrefixEl) setupPrefixEl.textContent = "Generate a key to view prefix";
-    if (genBtn) genBtn.textContent = "Generate API Key";
+  if (keyPrefixEl) keyPrefixEl.textContent = String(activeKeys.length);
+  if (keyStatusEl) {
+    keyStatusEl.textContent = `${activeKeys.length} active / ${keys.length} total`;
+    keyStatusEl.className = activeKeys.length > 0 ? "badge badge-paid mono" : "badge badge-free mono";
+  }
+  if (setupPrefixEl) {
+    setupPrefixEl.textContent = activeKeys[0]?.key_prefix
+      ? `${activeKeys[0].key_prefix}•••••••• (${activeKeys[0].name})`
+      : "Create a key to view prefix";
   }
 
   const baseUrlEl = $("proxy-base-url");
@@ -1313,30 +1366,47 @@ function renderProxyDashboard(data) {
   if (reqCountEl) reqCountEl.textContent = String(logs.length);
   if (totalSpentEl) totalSpentEl.textContent = `Total logged cost: ${fmtUsdCredit(totalSpent)}`;
 
-  const tbody = $("proxy-usage-tbody");
-  if (tbody) {
-    if (logs.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" class="proxy-empty-cell">No API requests logged yet. Generate a key and send your first request to <code class="mono">/api/v1/chat/completions</code>.</td></tr>';
+  const keysTbody = $("proxy-keys-tbody");
+  if (keysTbody) {
+    if (keys.length === 0) {
+      keysTbody.innerHTML = '<tr><td colspan="7" class="proxy-empty-cell">No API keys yet. Give your key a name above and click Create API Key.</td></tr>';
     } else {
-      tbody.innerHTML = logs
-        .map((row) => {
-          const ts = escapeHtml(fmtDateTime(row.created_at));
-          const model = escapeHtml(row.model || "unknown");
-          const promptTok = Number(row.prompt_tokens || 0).toLocaleString();
-          const compTok = Number(row.completion_tokens || 0).toLocaleString();
-          const cost = escapeHtml(fmtUsdCredit(row.cost_deducted));
+      keysTbody.innerHTML = keys
+        .map((k) => {
+          const statusBadge =
+            k.status === "active"
+              ? '<span class="badge badge-paid">Active</span>'
+              : k.status === "expired"
+                ? '<span class="badge badge-warn">Expired</span>'
+                : '<span class="badge badge-danger">Revoked</span>';
+          const expiresText = k.expires_at ? escapeHtml(fmtDateTime(k.expires_at)) : "Never";
+          const lastUsedText = k.last_used_at ? escapeHtml(fmtDateTime(k.last_used_at)) : "Never";
+          const usageText = `${Number(k.request_count || 0).toLocaleString()} req · ${fmtUsdCredit(k.total_cost)}`;
+          const revokeBtn =
+            k.status === "active"
+              ? `<button type="button" class="btn btn-secondary btn-sm" data-proxy-key-revoke="${escapeHtml(k.id)}" data-key-name="${escapeHtml(k.name)}">Revoke</button>`
+              : "";
           return `<tr>
-            <td>${ts}</td>
-            <td class="mono">${model}</td>
-            <td class="num">${promptTok}</td>
-            <td class="num">${compTok}</td>
-            <td class="num">${cost}</td>
+            <td><strong>${escapeHtml(k.name)}</strong><div style="font-size:11px;color:var(--ink-muted);">Created ${escapeHtml(fmtDate(k.created_at))}</div></td>
+            <td class="mono">${escapeHtml(k.key_prefix)}••••</td>
+            <td>${statusBadge}</td>
+            <td>${expiresText}</td>
+            <td class="num">${escapeHtml(usageText)}</td>
+            <td>${lastUsedText}</td>
+            <td>
+              <div class="proxy-key-actions">
+                <button type="button" class="btn btn-secondary btn-sm" data-proxy-key-rename="${escapeHtml(k.id)}" data-key-name="${escapeHtml(k.name)}">Rename</button>
+                ${revokeBtn}
+                <button type="button" class="btn btn-secondary btn-sm" style="color:var(--danger);" data-proxy-key-delete="${escapeHtml(k.id)}" data-key-name="${escapeHtml(k.name)}">Delete</button>
+              </div>
+            </td>
           </tr>`;
         })
         .join("");
     }
   }
 
+  renderProxyUsageHistory();
   updateProxyCurlSnippet();
 }
 
@@ -1360,6 +1430,23 @@ async function loadProxyDashboard() {
   } catch (err) {
     setProxyError(`Could not load API Proxy data: ${err.message}`);
   }
+}
+
+async function callProxyKeyAction(payload) {
+  const resp = await fetch(PROXY_DASHBOARD_ENDPOINT, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${currentSession.access_token}`,
+      apikey: SUPABASE_PUBLISHABLE_KEY,
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(data.message || data.error || `HTTP ${resp.status}`);
+  }
+  return data;
 }
 
 function setActiveDashboardTab(tabName) {
@@ -1399,56 +1486,116 @@ $("btn-proxy-refresh")?.addEventListener("click", () => {
   loadProxyDashboard();
 });
 
-$("btn-generate-proxy-key")?.addEventListener("click", async () => {
+$("proxy-history-filter")?.addEventListener("input", () => {
+  renderProxyUsageHistory();
+});
+
+$("proxy-new-key-expiry")?.addEventListener("change", (e) => {
+  const isCustom = e.currentTarget.value === "custom";
+  $("proxy-custom-expiry-wrap")?.classList.toggle("hidden", !isCustom);
+});
+
+$("proxy-create-key-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
   if (!currentSession?.access_token) return;
-  if (proxyState?.api_key_prefix) {
-    const confirmed = window.confirm(
-      "Regenerate your API key? Your previous key will stop working immediately.",
-    );
-    if (!confirmed) return;
+  const nameInput = $("proxy-new-key-name");
+  const expirySelect = $("proxy-new-key-expiry");
+  const customExpiryInput = $("proxy-new-key-custom-expiry");
+  const btn = $("btn-generate-proxy-key");
+
+  const name = (nameInput?.value || "").trim();
+  if (!name) {
+    setProxyError("Please give your API key a name.");
+    nameInput?.focus();
+    return;
   }
 
-  const btn = $("btn-generate-proxy-key");
-  const prevLabel = btn?.textContent || "Generate API Key";
+  const expiryVal = expirySelect?.value || "never";
+  const payload = { action: "create_key", name };
+  if (expiryVal === "custom") {
+    const rawDate = (customExpiryInput?.value || "").trim();
+    if (!rawDate) {
+      setProxyError("Please choose a custom expiration date.");
+      customExpiryInput?.focus();
+      return;
+    }
+    payload.expires_at = new Date(rawDate).toISOString();
+  } else if (expiryVal !== "never") {
+    payload.expires_in_days = Number(expiryVal);
+  }
+
   if (btn) {
     btn.disabled = true;
-    btn.textContent = "Generating…";
+    btn.textContent = "Creating…";
   }
   setProxyError("");
 
   try {
-    const resp = await fetch(PROXY_DASHBOARD_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${currentSession.access_token}`,
-        apikey: SUPABASE_PUBLISHABLE_KEY,
-      },
-      body: JSON.stringify({ action: "rotate_key" }),
-    });
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) {
-      throw new Error(data.message || data.error || `HTTP ${resp.status}`);
-    }
-
+    const data = await callProxyKeyAction(payload);
     lastGeneratedProxyKey = data.api_key || "";
     const banner = $("proxy-new-key-banner");
+    const titleEl = $("proxy-new-key-title");
     const valEl = $("proxy-new-key-value");
+    if (titleEl) titleEl.textContent = `New key "${name}" (shown once)`;
     if (valEl) valEl.textContent = lastGeneratedProxyKey;
     banner?.classList.remove("hidden");
-
-    renderProxyDashboard({
-      ...(proxyState || {}),
-      api_key_prefix: data.api_key_prefix,
-      credits_remaining: data.credits_remaining ?? proxyState?.credits_remaining ?? 0,
-      usage_logs: proxyState?.usage_logs ?? [],
-    });
+    if (nameInput) nameInput.value = "";
+    await loadProxyDashboard();
   } catch (err) {
-    setProxyError(`Failed to generate API key: ${err.message}`);
+    setProxyError(`Failed to create API key: ${err.message}`);
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.textContent = proxyState?.api_key_prefix ? "Regenerate API Key" : prevLabel;
+      btn.textContent = "Create API Key";
+    }
+  }
+});
+
+$("proxy-keys-tbody")?.addEventListener("click", async (e) => {
+  if (!currentSession?.access_token) return;
+
+  const renameBtn = e.target.closest("[data-proxy-key-rename]");
+  if (renameBtn) {
+    const keyId = renameBtn.getAttribute("data-proxy-key-rename");
+    const oldName = renameBtn.getAttribute("data-key-name") || "";
+    const nextName = window.prompt("Rename API key:", oldName);
+    if (!nextName || !nextName.trim() || nextName.trim() === oldName) return;
+    setProxyError("");
+    try {
+      await callProxyKeyAction({ action: "rename_key", key_id: keyId, name: nextName.trim() });
+      await loadProxyDashboard();
+    } catch (err) {
+      setProxyError(`Could not rename key: ${err.message}`);
+    }
+    return;
+  }
+
+  const revokeBtn = e.target.closest("[data-proxy-key-revoke]");
+  if (revokeBtn) {
+    const keyId = revokeBtn.getAttribute("data-proxy-key-revoke");
+    const keyName = revokeBtn.getAttribute("data-key-name") || "this key";
+    if (!window.confirm(`Revoke "${keyName}"? Any client using this key will immediately stop working.`)) return;
+    setProxyError("");
+    try {
+      await callProxyKeyAction({ action: "revoke_key", key_id: keyId });
+      await loadProxyDashboard();
+    } catch (err) {
+      setProxyError(`Could not revoke key: ${err.message}`);
+    }
+    return;
+  }
+
+  const deleteBtn = e.target.closest("[data-proxy-key-delete]");
+  if (deleteBtn) {
+    const keyId = deleteBtn.getAttribute("data-proxy-key-delete");
+    const keyName = deleteBtn.getAttribute("data-key-name") || "this key";
+    if (!window.confirm(`Delete "${keyName}"? Past request history will still be preserved.`)) return;
+    setProxyError("");
+    try {
+      await callProxyKeyAction({ action: "delete_key", key_id: keyId });
+      await loadProxyDashboard();
+    } catch (err) {
+      setProxyError(`Could not delete key: ${err.message}`);
     }
   }
 });

@@ -1225,5 +1225,46 @@ body {
   white-space: normal !important;
 }
 
+.proxy-create-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  padding: 12px 14px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.proxy-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.proxy-field.hidden {
+  display: none;
+}
+
+.proxy-key-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.badge-danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid var(--danger-border);
+}
+
+.badge-warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border: 1px solid var(--warn-border);
+}
+
+
 
 

@@ -117,17 +117,64 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // 2. Hash incoming key (SHA-256) and look up in `public.users`
+  const startedAt = Date.now();
+
+  // 2. Hash incoming key (SHA-256) and look up in `public.proxy_api_keys` (with legacy fallback)
   const keyHash = await sha256Hex(rawKey);
-  const { data: user, error: lookupError } = await admin
-    .from("users")
-    .select("id, email, credits_remaining")
-    .eq("api_key_hash", keyHash)
+  let user: { id: string; email: string; credits_remaining: number } | null = null;
+  let apiKeyMeta: { id: string | null; name: string | null; prefix: string | null } = {
+    id: null,
+    name: null,
+    prefix: null,
+  };
+
+  const { data: keyRow, error: keyLookupError } = await admin
+    .from("proxy_api_keys")
+    .select("id, user_id, name, key_prefix, expires_at, revoked_at")
+    .eq("key_hash", keyHash)
     .maybeSingle();
 
-  if (lookupError) {
-    console.error("[straitly-proxy] user lookup error:", lookupError.message);
+  if (keyLookupError) {
+    console.error("[straitly-proxy] key lookup error:", keyLookupError.message);
     return openAiError(500, "Failed to verify API key.", "server_error", "lookup_failed");
+  }
+
+  if (keyRow) {
+    if (keyRow.revoked_at) {
+      return openAiError(401, "This API key has been revoked.", "invalid_request_error", "api_key_revoked");
+    }
+    if (keyRow.expires_at && Date.parse(keyRow.expires_at) <= Date.now()) {
+      return openAiError(401, "This API key has expired.", "invalid_request_error", "api_key_expired");
+    }
+    const { data: owner, error: ownerErr } = await admin
+      .from("users")
+      .select("id, email, credits_remaining")
+      .eq("id", keyRow.user_id)
+      .maybeSingle();
+    if (ownerErr) {
+      console.error("[straitly-proxy] owner lookup error:", ownerErr.message);
+      return openAiError(500, "Failed to verify account.", "server_error", "lookup_failed");
+    }
+    if (owner) {
+      user = owner;
+      apiKeyMeta = { id: keyRow.id, name: keyRow.name, prefix: keyRow.key_prefix };
+    }
+  } else {
+    // Legacy single-key fallback
+    const { data: legacyUser, error: lookupError } = await admin
+      .from("users")
+      .select("id, email, api_key_prefix, credits_remaining")
+      .eq("api_key_hash", keyHash)
+      .maybeSingle();
+
+    if (lookupError) {
+      console.error("[straitly-proxy] user lookup error:", lookupError.message);
+      return openAiError(500, "Failed to verify API key.", "server_error", "lookup_failed");
+    }
+    if (legacyUser) {
+      user = legacyUser;
+      apiKeyMeta = { id: null, name: "Default Key", prefix: legacyUser.api_key_prefix ?? null };
+    }
   }
 
   if (!user) {
@@ -342,6 +389,12 @@ Deno.serve(async (req: Request) => {
           p_prompt_tokens: promptTokens,
           p_completion_tokens: completionTokens,
           p_cost: costDeducted,
+          p_api_key_id: apiKeyMeta.id,
+          p_api_key_name: apiKeyMeta.name,
+          p_api_key_prefix: apiKeyMeta.prefix,
+          p_status_code: 200,
+          p_is_stream: true,
+          p_latency_ms: Math.max(0, Date.now() - startedAt),
         });
         if (deductErr) {
           console.error("[straitly-proxy] stream deduct_proxy_credits error:", deductErr.message);
@@ -391,6 +444,12 @@ Deno.serve(async (req: Request) => {
       p_prompt_tokens: promptTokens,
       p_completion_tokens: completionTokens,
       p_cost: costDeducted,
+      p_api_key_id: apiKeyMeta.id,
+      p_api_key_name: apiKeyMeta.name,
+      p_api_key_prefix: apiKeyMeta.prefix,
+      p_status_code: upstreamResp.status,
+      p_is_stream: false,
+      p_latency_ms: Math.max(0, Date.now() - startedAt),
     });
     if (deductErr) {
       console.error("[straitly-proxy] deduct_proxy_credits error:", deductErr.message);

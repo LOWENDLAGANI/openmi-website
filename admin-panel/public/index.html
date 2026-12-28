@@ -2153,7 +2153,7 @@
       <div class="analytics-card">
         <div class="analytics-card-head">
           <h3>Recent API Proxy Usage Logs</h3>
-          <span class="hint">Latest 50 requests across all users</span>
+          <span class="hint">Latest 100 requests across all users</span>
         </div>
         <div class="table-wrap">
           <table class="data-table">
@@ -2161,14 +2161,17 @@
               <tr>
                 <th>Time</th>
                 <th>User</th>
+                <th>API Key</th>
                 <th>Model</th>
-                <th>Prompt</th>
-                <th>Completion</th>
+                <th>Mode</th>
+                <th>Status</th>
+                <th>Tokens (P / C / T)</th>
+                <th>Latency</th>
                 <th>Cost</th>
               </tr>
             </thead>
             <tbody id="proxy-logs-tbody">
-              <tr><td colspan="6" class="empty-cell">Loading usage logs…</td></tr>
+              <tr><td colspan="9" class="empty-cell">Loading usage logs…</td></tr>
             </tbody>
           </table>
         </div>

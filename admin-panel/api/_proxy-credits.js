@@ -13,23 +13,41 @@ export default async function handler(req, res) {
     if (!(await requireAdminAuth(req, res))) return;
 
     if (req.method === "GET") {
-      const [usersRaw, logsRaw, modelsRaw] = await Promise.all([
+      const [usersRaw, logsRaw, modelsRaw, keysRaw] = await Promise.all([
         supabaseFetch(
           "/rest/v1/users?select=id,email,api_key_prefix,credits_remaining,created_at,updated_at&order=updated_at.desc&limit=200",
         ),
         supabaseFetch(
-          "/rest/v1/usage_logs?select=id,user_id,model,prompt_tokens,completion_tokens,cost_deducted,created_at&order=created_at.desc&limit=50",
+          "/rest/v1/usage_logs?select=id,user_id,api_key_name,api_key_prefix,model,prompt_tokens,completion_tokens,total_tokens,cost_deducted,status_code,is_stream,latency_ms,created_at&order=created_at.desc&limit=100",
         ),
         supabaseFetch(
           "/rest/v1/proxy_models?select=id,model_id,display_name,description,category,context_window,prompt_price_per_1m,completion_price_per_1m,is_enabled,sort_order,created_at,updated_at&order=sort_order.asc,display_name.asc&limit=200",
         ).catch(() => []),
+        supabaseFetch(
+          "/rest/v1/proxy_api_keys?select=id,user_id,key_prefix,expires_at,revoked_at&limit=1000",
+        ).catch(() => []),
       ]);
+
+      const nowMs = Date.now();
+      const activeKeysByUser = new Map();
+      let totalActiveKeys = 0;
+      if (Array.isArray(keysRaw)) {
+        for (const k of keysRaw) {
+          const isRevoked = Boolean(k.revoked_at);
+          const isExpired = Boolean(k.expires_at && Date.parse(k.expires_at) <= nowMs);
+          if (!isRevoked && !isExpired) {
+            totalActiveKeys += 1;
+            activeKeysByUser.set(k.user_id, (activeKeysByUser.get(k.user_id) || 0) + 1);
+          }
+        }
+      }
 
       const users = Array.isArray(usersRaw)
         ? usersRaw.map((u) => ({
             id: u.id,
             email: u.email,
             api_key_prefix: u.api_key_prefix || null,
+            active_key_count: activeKeysByUser.get(u.id) ?? (u.api_key_prefix ? 1 : 0),
             credits_remaining: Number(u.credits_remaining ?? 0),
             created_at: u.created_at,
             updated_at: u.updated_at,
@@ -43,10 +61,16 @@ export default async function handler(req, res) {
             id: row.id,
             user_id: row.user_id,
             email: emailById.get(row.user_id) || row.user_id,
+            api_key_name: row.api_key_name || null,
+            api_key_prefix: row.api_key_prefix || null,
             model: row.model,
             prompt_tokens: Number(row.prompt_tokens ?? 0),
             completion_tokens: Number(row.completion_tokens ?? 0),
+            total_tokens: Number(row.total_tokens ?? (Number(row.prompt_tokens ?? 0) + Number(row.completion_tokens ?? 0))),
             cost_deducted: Number(row.cost_deducted ?? 0),
+            status_code: Number(row.status_code ?? 200),
+            is_stream: Boolean(row.is_stream),
+            latency_ms: Number(row.latency_ms ?? 0),
             created_at: row.created_at,
           }))
         : [];
@@ -69,7 +93,7 @@ export default async function handler(req, res) {
         : [];
 
       const totalBalance = users.reduce((sum, u) => sum + (Number.isFinite(u.credits_remaining) ? u.credits_remaining : 0), 0);
-      const activeKeys = users.filter((u) => Boolean(u.api_key_prefix)).length;
+      const activeKeys = totalActiveKeys || users.filter((u) => Boolean(u.api_key_prefix)).length;
       const recentCost = logs.reduce((sum, l) => sum + (Number.isFinite(l.cost_deducted) ? l.cost_deducted : 0), 0);
       const visibleModels = models.filter((m) => m.is_enabled).length;
 
