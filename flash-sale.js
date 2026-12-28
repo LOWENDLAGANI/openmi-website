@@ -1,12 +1,11 @@
 /* Openmi Flash Sale — Live Countdown Sticky Bar & First-Visit Takeover Modal
- * Ends: 2026-12-29 at 12:00 PM Malaysia Time (MYT, UTC+8)
+ * Ends: 2026-12-29T04:00:00Z
  */
 (function () {
   if (window.__openmiFlashSaleMounted) return;
   window.__openmiFlashSaleMounted = true;
 
-  // Tuesday, December 29, 2026 at 12:00 PM Malaysia Time (UTC+8)
-  const SALE_END_ISO = "2026-12-29T12:00:00+08:00";
+  const SALE_END_ISO = "2026-12-29T04:00:00Z";
   const SALE_END_MS = Date.parse(SALE_END_ISO);
   const MODAL_SEEN_KEY = "openmi_flash_sale_20261229_seen_v1";
   const DISCOUNTS_CACHE_KEY = "openmi_flash_discounts_cache_v1";
@@ -51,6 +50,20 @@
     const minutes = Math.floor((totalSeconds % 3600) / 60);
     const seconds = totalSeconds % 60;
     return { diff, days, hours, minutes, seconds };
+  }
+
+  function formatLocalDeadline() {
+    try {
+      return new Date(SALE_END_MS).toLocaleString(undefined, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+    } catch (_) {
+      return "Dec 29, 2026 · 04:00 UTC";
+    }
   }
 
   function isPayPage() {
@@ -154,7 +167,7 @@
             `<span class="om-flash-pulse-dot" aria-hidden="true"></span>` +
             `<span>Urgent Notice &middot; Flash Sale Active Now</span>` +
           `</div>` +
-          `<h2 class="om-flash-modal-title" id="om-flash-modal-title">Free Models &amp; Free Stuff Are <em>Shutting Down</em></h2>` +
+          `<h2 class="om-flash-modal-title" id="om-flash-modal-title">Free Models &amp; Free Perks Are <em>Shutting Down</em></h2>` +
           `<p class="om-flash-modal-desc">` +
             `We're shutting down Openmi's free models and free tier perks. ` +
             `To thank early users, our <strong>Flash Sale is already active right now</strong> &mdash; grab a discounted pass before the countdown hits zero.` +
@@ -182,7 +195,7 @@
                 `<span class="om-flash-clock-label">Secs</span>` +
               `</div>` +
             `</div>` +
-            `<div class="om-flash-clock-deadline">Expires <strong>Dec 29, 2026 &middot; 12:00 PM MYT</strong> (Malaysia Time, UTC+8)</div>` +
+            `<div class="om-flash-clock-deadline">Expires <strong>${formatLocalDeadline()}</strong> (your local time)</div>` +
           `</div>` +
           `<div class="om-flash-deals" id="om-flash-deals">${renderDealsHtml()}</div>` +
           `<div class="om-flash-modal-actions">` +
