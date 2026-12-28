@@ -17,6 +17,7 @@ const REFERRALS_ENDPOINT = `${SUPABASE_URL}/functions/v1/referrals`;
 const QUICK_LOGIN_ISSUE_ENDPOINT = `${SUPABASE_URL}/functions/v1/quick-login/issue`;
 const DISCOUNTS_ENDPOINT = `${SUPABASE_URL}/functions/v1/discounts`;
 const TRACK_ENDPOINT = `${SUPABASE_URL}/functions/v1/track`;
+const PROXY_DASHBOARD_ENDPOINT = `${SUPABASE_URL}/functions/v1/proxy-dashboard`;
 const REF_STORAGE_KEY = "openmi_pending_ref_code";
 const DEVICE_ID_STORAGE_KEY = "openmi_client_device_id";
 const CLAIM_PLATFORM_STORAGE_KEY = "openmi_claim_platform";
@@ -503,6 +504,7 @@ async function loadDashboard() {
 
     renderCredits(creditsData);
     await loadReferrals();
+    loadProxyDashboard();
   } catch (err) {
     $("dashboard-skeleton")?.classList.add("hidden");
     setError(`Failed to load account status: ${err.message}`);
@@ -1220,6 +1222,274 @@ function updateUpgradeCtaCurrency() {
   }
   const starting = formatFromMyr(startingMyr, info.currency);
   cta.textContent = `Upgrade Pass · from ${starting.text}`;
+}
+
+// ── API Proxy Tab & Straitly Credit Dashboard ──────────────────────────
+let proxyState = null;
+let lastGeneratedProxyKey = "";
+
+function getProxyBaseUrl() {
+  return `${window.location.origin}/api/v1`;
+}
+
+function fmtUsdCredit(val) {
+  const n = Number(val ?? 0);
+  if (!Number.isFinite(n)) return "$0.0000";
+  return `$${n.toFixed(4)}`;
+}
+
+function setProxyError(msg) {
+  const el = $("proxy-error");
+  if (!el) return;
+  if (!msg) {
+    el.classList.add("hidden");
+    el.textContent = "";
+    return;
+  }
+  el.textContent = msg;
+  el.classList.remove("hidden");
+}
+
+function updateProxyCurlSnippet() {
+  const pre = $("proxy-curl-snippet");
+  if (!pre) return;
+  const baseUrl = getProxyBaseUrl();
+  const keyPlaceholder = lastGeneratedProxyKey || (proxyState?.api_key_prefix ? `${proxyState.api_key_prefix}...` : "opm_live_YOUR_API_KEY");
+  pre.textContent = [
+    `curl ${baseUrl}/chat/completions \\`,
+    `  -H "Content-Type: application/json" \\`,
+    `  -H "Authorization: Bearer ${keyPlaceholder}" \\`,
+    `  -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Hello from Openmi!"}]}'`,
+  ].join("\n");
+}
+
+function renderProxyDashboard(data) {
+  proxyState = data;
+  const credits = Number(data?.credits_remaining ?? 0);
+  const prefix = data?.api_key_prefix || "";
+  const logs = Array.isArray(data?.usage_logs) ? data.usage_logs : [];
+
+  const creditsEl = $("proxy-credits-value");
+  const badgeEl = $("proxy-balance-badge");
+  if (creditsEl) creditsEl.textContent = fmtUsdCredit(credits);
+  if (badgeEl) {
+    if (credits > 0) {
+      badgeEl.textContent = "Active";
+      badgeEl.className = "badge badge-paid";
+    } else {
+      badgeEl.textContent = "Empty";
+      badgeEl.className = "badge badge-free";
+    }
+  }
+
+  const keyPrefixEl = $("proxy-key-prefix");
+  const keyStatusEl = $("proxy-key-status");
+  const setupPrefixEl = $("proxy-setup-prefix");
+  const genBtn = $("btn-generate-proxy-key");
+  if (prefix) {
+    if (keyPrefixEl) keyPrefixEl.textContent = `${prefix}••••••••`;
+    if (keyStatusEl) {
+      keyStatusEl.textContent = "Active";
+      keyStatusEl.className = "badge badge-paid mono";
+    }
+    if (setupPrefixEl) setupPrefixEl.textContent = `${prefix}••••••••`;
+    if (genBtn) genBtn.textContent = "Regenerate API Key";
+  } else {
+    if (keyPrefixEl) keyPrefixEl.textContent = "No key yet";
+    if (keyStatusEl) {
+      keyStatusEl.textContent = "Not set";
+      keyStatusEl.className = "badge badge-free mono";
+    }
+    if (setupPrefixEl) setupPrefixEl.textContent = "Generate a key to view prefix";
+    if (genBtn) genBtn.textContent = "Generate API Key";
+  }
+
+  const baseUrlEl = $("proxy-base-url");
+  if (baseUrlEl) baseUrlEl.textContent = getProxyBaseUrl();
+
+  const totalSpent = logs.reduce((acc, row) => acc + (Number(row.cost_deducted) || 0), 0);
+  const reqCountEl = $("proxy-requests-count");
+  const totalSpentEl = $("proxy-total-spent");
+  if (reqCountEl) reqCountEl.textContent = String(logs.length);
+  if (totalSpentEl) totalSpentEl.textContent = `Total logged cost: ${fmtUsdCredit(totalSpent)}`;
+
+  const tbody = $("proxy-usage-tbody");
+  if (tbody) {
+    if (logs.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="proxy-empty-cell">No API requests logged yet. Generate a key and send your first request to <code class="mono">/api/v1/chat/completions</code>.</td></tr>';
+    } else {
+      tbody.innerHTML = logs
+        .map((row) => {
+          const ts = escapeHtml(fmtDateTime(row.created_at));
+          const model = escapeHtml(row.model || "unknown");
+          const promptTok = Number(row.prompt_tokens || 0).toLocaleString();
+          const compTok = Number(row.completion_tokens || 0).toLocaleString();
+          const cost = escapeHtml(fmtUsdCredit(row.cost_deducted));
+          return `<tr>
+            <td>${ts}</td>
+            <td class="mono">${model}</td>
+            <td class="num">${promptTok}</td>
+            <td class="num">${compTok}</td>
+            <td class="num">${cost}</td>
+          </tr>`;
+        })
+        .join("");
+    }
+  }
+
+  updateProxyCurlSnippet();
+}
+
+async function loadProxyDashboard() {
+  if (!currentSession?.access_token) return;
+  setProxyError("");
+  try {
+    const resp = await fetch(PROXY_DASHBOARD_ENDPOINT, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${currentSession.access_token}`,
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+      },
+      cache: "no-store",
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(data.message || data.error || `HTTP ${resp.status}`);
+    }
+    renderProxyDashboard(data);
+  } catch (err) {
+    setProxyError(`Could not load API Proxy data: ${err.message}`);
+  }
+}
+
+function setActiveDashboardTab(tabName) {
+  const active = tabName === "api-proxy" ? "api-proxy" : "overview";
+  const overviewBtn = $("tab-btn-overview");
+  const proxyBtn = $("tab-btn-api-proxy");
+  const overviewPanel = $("tab-panel-overview");
+  const proxyPanel = $("tab-panel-api-proxy");
+
+  overviewBtn?.classList.toggle("is-active", active === "overview");
+  overviewBtn?.setAttribute("aria-selected", String(active === "overview"));
+  proxyBtn?.classList.toggle("is-active", active === "api-proxy");
+  proxyBtn?.setAttribute("aria-selected", String(active === "api-proxy"));
+
+  overviewPanel?.classList.toggle("hidden", active !== "overview");
+  proxyPanel?.classList.toggle("hidden", active !== "api-proxy");
+
+  if (active === "api-proxy" && currentSession?.access_token) {
+    loadProxyDashboard();
+  }
+}
+
+document.querySelectorAll("[data-dashboard-tab]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const tab = btn.dataset.dashboardTab || "overview";
+    setActiveDashboardTab(tab);
+    try {
+      const nextHash = tab === "api-proxy" ? "#api-proxy" : "#overview";
+      if (window.location.hash !== nextHash) {
+        history.replaceState(null, "", `${window.location.pathname}${window.location.search}${nextHash}`);
+      }
+    } catch (_) {}
+  });
+});
+
+$("btn-proxy-refresh")?.addEventListener("click", () => {
+  loadProxyDashboard();
+});
+
+$("btn-generate-proxy-key")?.addEventListener("click", async () => {
+  if (!currentSession?.access_token) return;
+  if (proxyState?.api_key_prefix) {
+    const confirmed = window.confirm(
+      "Regenerate your API key? Your previous key will stop working immediately.",
+    );
+    if (!confirmed) return;
+  }
+
+  const btn = $("btn-generate-proxy-key");
+  const prevLabel = btn?.textContent || "Generate API Key";
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Generating…";
+  }
+  setProxyError("");
+
+  try {
+    const resp = await fetch(PROXY_DASHBOARD_ENDPOINT, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${currentSession.access_token}`,
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+      },
+      body: JSON.stringify({ action: "rotate_key" }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(data.message || data.error || `HTTP ${resp.status}`);
+    }
+
+    lastGeneratedProxyKey = data.api_key || "";
+    const banner = $("proxy-new-key-banner");
+    const valEl = $("proxy-new-key-value");
+    if (valEl) valEl.textContent = lastGeneratedProxyKey;
+    banner?.classList.remove("hidden");
+
+    renderProxyDashboard({
+      ...(proxyState || {}),
+      api_key_prefix: data.api_key_prefix,
+      credits_remaining: data.credits_remaining ?? proxyState?.credits_remaining ?? 0,
+      usage_logs: proxyState?.usage_logs ?? [],
+    });
+  } catch (err) {
+    setProxyError(`Failed to generate API key: ${err.message}`);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = proxyState?.api_key_prefix ? "Regenerate API Key" : prevLabel;
+    }
+  }
+});
+
+$("btn-copy-new-proxy-key")?.addEventListener("click", async (e) => {
+  if (!lastGeneratedProxyKey) return;
+  try {
+    await navigator.clipboard.writeText(lastGeneratedProxyKey);
+    const btn = e.currentTarget;
+    btn.textContent = "Copied";
+    setTimeout(() => { btn.textContent = "Copy Key"; }, 1500);
+  } catch (_) {}
+});
+
+$("btn-copy-proxy-base-url")?.addEventListener("click", async (e) => {
+  try {
+    await navigator.clipboard.writeText(getProxyBaseUrl());
+    const btn = e.currentTarget;
+    btn.textContent = "Copied";
+    setTimeout(() => { btn.textContent = "Copy"; }, 1500);
+  } catch (_) {}
+});
+
+$("btn-copy-proxy-curl")?.addEventListener("click", async (e) => {
+  const text = $("proxy-curl-snippet")?.textContent || "";
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    const btn = e.currentTarget;
+    btn.textContent = "Copied";
+    setTimeout(() => { btn.textContent = "Copy cURL"; }, 1500);
+  } catch (_) {}
+});
+
+if (
+  window.location.hash === "#api-proxy" ||
+  initialParams.get("tab") === "api-proxy"
+) {
+  setActiveDashboardTab("api-proxy");
+} else {
+  updateProxyCurlSnippet();
 }
 
 initCurrency();

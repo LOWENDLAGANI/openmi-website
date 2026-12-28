@@ -1,0 +1,379 @@
+// OpenAI-compatible AI Credit Proxy forwarding requests to Straitly.ai.
+// Exposed via Vercel rewrite at `/api/v1/chat/completions` (and `/api/v1/models`).
+// Authenticates callers via `Authorization: Bearer opm_live_...` (SHA-256 lookup in `public.users`).
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  API_KEY_PREFIX,
+  calculateCreditCost,
+  sha256Hex,
+} from "../_shared/proxy_crypto.ts";
+
+const DEFAULT_STRAITLY_BASE_URL = "https://api.straitly.ai/v1";
+
+const PROXY_CORS_HEADERS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, content-type, x-requested-with",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+};
+
+function openAiError(
+  status: number,
+  message: string,
+  type: string,
+  code: string | null = null,
+  param: string | null = null,
+): Response {
+  return new Response(
+    JSON.stringify({
+      error: {
+        message,
+        type,
+        param,
+        code,
+      },
+    }),
+    {
+      status,
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        ...PROXY_CORS_HEADERS,
+      },
+    },
+  );
+}
+
+function getStraitlyBaseUrl(): string {
+  const configured = (Deno.env.get("STRAITLY_BASE_URL") ?? DEFAULT_STRAITLY_BASE_URL).trim();
+  return configured.replace(/\/+$/, "");
+}
+
+function extractUpstreamCost(payload: unknown): number | null {
+  if (!payload || typeof payload !== "object") return null;
+  const obj = payload as Record<string, unknown>;
+  const usage = obj.usage && typeof obj.usage === "object" ? (obj.usage as Record<string, unknown>) : null;
+  const candidates = [usage?.cost, usage?.total_cost, obj.cost, obj.total_cost];
+  for (const val of candidates) {
+    const n = Number(val);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return null;
+}
+
+function estimatePromptTokens(messages: unknown): number {
+  if (!Array.isArray(messages)) return 0;
+  let chars = 0;
+  for (const msg of messages) {
+    if (!msg || typeof msg !== "object") continue;
+    const content = (msg as Record<string, unknown>).content;
+    if (typeof content === "string") {
+      chars += content.length;
+    } else if (Array.isArray(content)) {
+      for (const part of content) {
+        if (part && typeof part === "object" && typeof (part as Record<string, unknown>).text === "string") {
+          chars += ((part as Record<string, unknown>).text as string).length;
+        }
+      }
+    }
+  }
+  return Math.max(1, Math.ceil(chars / 4));
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: PROXY_CORS_HEADERS });
+  }
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const straitlyApiKey = (Deno.env.get("STRAITLY_API_KEY") ?? "").trim();
+
+  if (!supabaseUrl || !serviceRoleKey) {
+    return openAiError(500, "Server configuration error.", "server_error", "missing_supabase_config");
+  }
+  if (!straitlyApiKey) {
+    return openAiError(
+      503,
+      "Upstream provider is not configured yet.",
+      "server_error",
+      "missing_upstream_key",
+    );
+  }
+
+  // 1. Validate Authorization: Bearer opm_live_...
+  const authHeader = req.headers.get("Authorization") ?? "";
+  const rawKey = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  if (!rawKey || !rawKey.startsWith(API_KEY_PREFIX)) {
+    return openAiError(
+      401,
+      "Invalid or missing API key. Expected Authorization: Bearer opm_live_...",
+      "invalid_request_error",
+      "invalid_api_key",
+    );
+  }
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  // 2. Hash incoming key (SHA-256) and look up in `public.users`
+  const keyHash = await sha256Hex(rawKey);
+  const { data: user, error: lookupError } = await admin
+    .from("users")
+    .select("id, email, credits_remaining")
+    .eq("api_key_hash", keyHash)
+    .maybeSingle();
+
+  if (lookupError) {
+    console.error("[straitly-proxy] user lookup error:", lookupError.message);
+    return openAiError(500, "Failed to verify API key.", "server_error", "lookup_failed");
+  }
+
+  if (!user) {
+    return openAiError(
+      401,
+      "Invalid API key.",
+      "invalid_request_error",
+      "invalid_api_key",
+    );
+  }
+
+  const baseUrl = getStraitlyBaseUrl();
+  const url = new URL(req.url);
+
+  // Optional GET /models passthrough for OpenAI-compatible clients
+  if (req.method === "GET" && url.pathname.endsWith("/models")) {
+    const upstreamModels = await fetch(`${baseUrl}/models`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${straitlyApiKey}`,
+        Accept: "application/json",
+      },
+    });
+    const text = await upstreamModels.text();
+    return new Response(text, {
+      status: upstreamModels.status,
+      headers: {
+        "Content-Type": upstreamModels.headers.get("content-type") ?? "application/json",
+        ...PROXY_CORS_HEADERS,
+      },
+    });
+  }
+
+  if (req.method !== "POST") {
+    return openAiError(405, "Method not allowed. Use POST.", "invalid_request_error", "method_not_allowed");
+  }
+
+  // 3. Check balance before forwarding
+  const creditsRemaining = Number(user.credits_remaining ?? 0);
+  if (!Number.isFinite(creditsRemaining) || creditsRemaining <= 0) {
+    return openAiError(
+      402,
+      "Your Openmi balance has run out. Please top up your credits to continue.",
+      "insufficient_quota",
+      "insufficient_balance",
+      null,
+    );
+  }
+
+  // 4. Parse incoming OpenAI chat completions payload
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      throw new Error("Body must be a JSON object");
+    }
+  } catch {
+    return openAiError(400, "Invalid JSON request body.", "invalid_request_error", "invalid_json");
+  }
+
+  const isStreaming = body.stream === true;
+  const requestedModel = typeof body.model === "string" && body.model.trim() ? body.model.trim() : "unknown";
+
+  // Ask upstream for usage in the final SSE chunk when streaming
+  const upstreamPayload: Record<string, unknown> = { ...body };
+  if (isStreaming) {
+    const existingStreamOpts =
+      upstreamPayload.stream_options && typeof upstreamPayload.stream_options === "object"
+        ? (upstreamPayload.stream_options as Record<string, unknown>)
+        : {};
+    upstreamPayload.stream_options = {
+      ...existingStreamOpts,
+      include_usage: true,
+    };
+  }
+
+  // 5. Forward request to Straitly.ai
+  let upstreamResp: Response;
+  try {
+    upstreamResp = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${straitlyApiKey}`,
+      },
+      body: JSON.stringify(upstreamPayload),
+    });
+  } catch (err) {
+    console.error("[straitly-proxy] upstream fetch failed:", err);
+    return openAiError(502, "Failed to reach upstream AI provider.", "api_error", "upstream_unreachable");
+  }
+
+  // Pass through upstream errors without deducting credits
+  if (!upstreamResp.ok) {
+    const errBody = await upstreamResp.text();
+    return new Response(errBody, {
+      status: upstreamResp.status,
+      headers: {
+        "Content-Type": upstreamResp.headers.get("content-type") ?? "application/json",
+        "Cache-Control": "no-store",
+        ...PROXY_CORS_HEADERS,
+      },
+    });
+  }
+
+  // 6a. Streaming (SSE) response handling
+  if (isStreaming && upstreamResp.body) {
+    const decoder = new TextDecoder();
+    let sseBuffer = "";
+    let resolvedModel = requestedModel;
+    let promptTokens = 0;
+    let completionTokens = 0;
+    let upstreamCost: number | null = null;
+    let streamedChars = 0;
+    let sawUsage = false;
+
+    const inspectLine = (line: string) => {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data:")) return;
+      const dataStr = trimmed.slice(5).trim();
+      if (!dataStr || dataStr === "[DONE]") return;
+      try {
+        const chunk = JSON.parse(dataStr) as Record<string, unknown>;
+        if (typeof chunk.model === "string" && chunk.model.trim()) {
+          resolvedModel = chunk.model.trim();
+        }
+        const choices = Array.isArray(chunk.choices) ? chunk.choices : [];
+        for (const choice of choices) {
+          if (choice && typeof choice === "object") {
+            const delta = (choice as Record<string, unknown>).delta;
+            if (delta && typeof delta === "object") {
+              const c = (delta as Record<string, unknown>).content;
+              if (typeof c === "string") streamedChars += c.length;
+              const r = (delta as Record<string, unknown>).reasoning_content;
+              if (typeof r === "string") streamedChars += r.length;
+            }
+          }
+        }
+        if (chunk.usage && typeof chunk.usage === "object") {
+          const u = chunk.usage as Record<string, unknown>;
+          const p = Number(u.prompt_tokens ?? u.input_tokens ?? 0);
+          const c = Number(u.completion_tokens ?? u.output_tokens ?? 0);
+          if (Number.isFinite(p)) promptTokens = Math.max(promptTokens, Math.floor(p));
+          if (Number.isFinite(c)) completionTokens = Math.max(completionTokens, Math.floor(c));
+          sawUsage = true;
+        }
+        const cost = extractUpstreamCost(chunk);
+        if (cost !== null) upstreamCost = cost;
+      } catch {
+        // Ignore partial or non-JSON SSE lines
+      }
+    };
+
+    const transform = new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        controller.enqueue(chunk);
+        sseBuffer += decoder.decode(chunk, { stream: true });
+        const lines = sseBuffer.split("\n");
+        sseBuffer = lines.pop() ?? "";
+        for (const line of lines) {
+          inspectLine(line);
+        }
+      },
+      async flush() {
+        if (sseBuffer.trim()) {
+          inspectLine(sseBuffer);
+        }
+        if (!sawUsage) {
+          promptTokens = estimatePromptTokens(body.messages);
+          completionTokens = streamedChars > 0 ? Math.max(1, Math.ceil(streamedChars / 4)) : 0;
+        }
+        const costDeducted = calculateCreditCost({
+          model: resolvedModel,
+          promptTokens,
+          completionTokens,
+          upstreamCost,
+        });
+        const { error: deductErr } = await admin.rpc("deduct_proxy_credits", {
+          p_user_id: user.id,
+          p_model: resolvedModel,
+          p_prompt_tokens: promptTokens,
+          p_completion_tokens: completionTokens,
+          p_cost: costDeducted,
+        });
+        if (deductErr) {
+          console.error("[straitly-proxy] stream deduct_proxy_credits error:", deductErr.message);
+        }
+      },
+    });
+
+    return new Response(upstreamResp.body.pipeThrough(transform), {
+      status: 200,
+      headers: {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        Connection: "keep-alive",
+        ...PROXY_CORS_HEADERS,
+      },
+    });
+  }
+
+  // 6b. Standard JSON response handling
+  const rawResponseText = await upstreamResp.text();
+  try {
+    const parsed = JSON.parse(rawResponseText) as Record<string, unknown>;
+    const resolvedModel =
+      typeof parsed.model === "string" && parsed.model.trim() ? parsed.model.trim() : requestedModel;
+    const usage = parsed.usage && typeof parsed.usage === "object"
+      ? (parsed.usage as Record<string, unknown>)
+      : null;
+
+    const promptTokens = usage
+      ? Math.max(0, Math.floor(Number(usage.prompt_tokens ?? usage.input_tokens ?? 0)))
+      : estimatePromptTokens(body.messages);
+    const completionTokens = usage
+      ? Math.max(0, Math.floor(Number(usage.completion_tokens ?? usage.output_tokens ?? 0)))
+      : 0;
+    const upstreamCost = extractUpstreamCost(parsed);
+
+    const costDeducted = calculateCreditCost({
+      model: resolvedModel,
+      promptTokens,
+      completionTokens,
+      upstreamCost,
+    });
+
+    const { error: deductErr } = await admin.rpc("deduct_proxy_credits", {
+      p_user_id: user.id,
+      p_model: resolvedModel,
+      p_prompt_tokens: promptTokens,
+      p_completion_tokens: completionTokens,
+      p_cost: costDeducted,
+    });
+    if (deductErr) {
+      console.error("[straitly-proxy] deduct_proxy_credits error:", deductErr.message);
+    }
+  } catch (err) {
+    console.error("[straitly-proxy] failed to parse upstream JSON for usage logging:", err);
+  }
+
+  return new Response(rawResponseText, {
+    status: upstreamResp.status,
+    headers: {
+      "Content-Type": upstreamResp.headers.get("content-type") ?? "application/json",
+      "Cache-Control": "no-store",
+      ...PROXY_CORS_HEADERS,
+    },
+  });
+});

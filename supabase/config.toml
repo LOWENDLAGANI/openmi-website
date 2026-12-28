@@ -41,3 +41,18 @@ verify_jwt = false
 # user-specific and first-purchase eligibility (resolved server-side).
 [functions.discounts]
 verify_jwt = false
+
+# Authenticated dashboard API for Straitly.ai credit proxy (balance, key rotation, usage logs).
+[functions.proxy-dashboard]
+verify_jwt = true
+
+# OpenAI-compatible AI credit proxy (/api/v1/chat/completions):
+# Authenticates requests using custom `Authorization: Bearer opm_live_...` keys (SHA-256 hashed in `public.users`).
+[functions.straitly-proxy]
+verify_jwt = false
+
+# Admin manual credit top-up endpoint (/api/admin/topup):
+# Protected by `ADMIN_SECRET` via `x-admin-secret` or `Authorization: Bearer` header.
+[functions.admin-topup]
+verify_jwt = false
+

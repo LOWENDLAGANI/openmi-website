@@ -118,6 +118,12 @@
 
       <!-- Signed-in usage metrics -->
       <section id="usage-section" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
+        <div class="dashboard-tabs" role="tablist" aria-label="Dashboard sections">
+          <button type="button" class="dashboard-tab is-active" id="tab-btn-overview" role="tab" aria-selected="true" aria-controls="tab-panel-overview" data-dashboard-tab="overview">Overview</button>
+          <button type="button" class="dashboard-tab" id="tab-btn-api-proxy" role="tab" aria-selected="false" aria-controls="tab-panel-api-proxy" data-dashboard-tab="api-proxy">API Proxy</button>
+        </div>
+
+        <div id="tab-panel-overview" class="dashboard-tab-panel" role="tabpanel" aria-labelledby="tab-btn-overview">
         <section id="onboarding-card" class="pass-strip" style="border-color:#f59ec7;background:#fff8fc;flex-direction:column;align-items:stretch;gap:12px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <div>
@@ -256,11 +262,121 @@
           </div>
           <div id="convert-status-msg" class="metric-sub" style="padding:0 20px 14px;display:none;"></div>
         </section>
+        </div>
+
+        <!-- API Proxy Tab Panel -->
+        <div id="tab-panel-api-proxy" class="dashboard-tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-api-proxy">
+          <div id="proxy-error" class="alert alert-error hidden" role="alert"></div>
+
+          <div class="metrics-grid">
+            <article class="metric-card">
+              <div class="metric-head">
+                <span class="metric-label">Proxy Credit Balance</span>
+                <span class="badge badge-free" id="proxy-balance-badge">Loading…</span>
+              </div>
+              <div class="metric-value mono" id="proxy-credits-value">—</div>
+              <div class="metric-sub" id="proxy-credits-sub">Used for OpenAI-compatible API requests via Straitly.ai</div>
+            </article>
+
+            <article class="metric-card">
+              <div class="metric-head">
+                <span class="metric-label">Active API Key</span>
+                <span class="badge badge-free mono" id="proxy-key-status">Not set</span>
+              </div>
+              <div class="metric-value mono" style="font-size:18px;" id="proxy-key-prefix">—</div>
+              <div class="metric-sub">Only the SHA-256 hash and short prefix are stored.</div>
+            </article>
+
+            <article class="metric-card">
+              <div class="metric-head">
+                <span class="metric-label">Recent Requests</span>
+                <button type="button" class="link-btn" id="btn-proxy-refresh">Refresh</button>
+              </div>
+              <div class="metric-value mono" id="proxy-requests-count">0</div>
+              <div class="metric-sub" id="proxy-total-spent">Total logged cost: $0.0000</div>
+            </article>
+          </div>
+
+          <section class="panel" aria-labelledby="proxy-key-heading">
+            <div class="panel-head">
+              <div>
+                <h2 id="proxy-key-heading">API Key &amp; Openmi Setup</h2>
+                <p class="page-desc" style="margin:2px 0 0;">Point Openmi (or any OpenAI-compatible client) to the Base URL below with your <span class="mono">opm_live_</span> key.</p>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-generate-proxy-key">Generate API Key</button>
+            </div>
+
+            <div class="proxy-panel-body">
+              <div id="proxy-new-key-banner" class="proxy-key-reveal hidden" role="status" aria-live="polite">
+                <div class="proxy-key-reveal-head">
+                  <strong>Your new API key (shown once)</strong>
+                  <span class="badge badge-paid">Copy now</span>
+                </div>
+                <p class="proxy-key-reveal-warn">Save this key in Openmi now. For your security, we only store its SHA-256 hash and cannot show the full key again.</p>
+                <div class="proxy-code-row">
+                  <code class="mono" id="proxy-new-key-value"></code>
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-copy-new-proxy-key">Copy Key</button>
+                </div>
+              </div>
+
+              <div class="proxy-setup-grid">
+                <div class="proxy-setup-item">
+                  <span class="metric-label">OpenAI-Compatible Base URL</span>
+                  <div class="proxy-code-row">
+                    <code class="mono" id="proxy-base-url">https://www.openmi.space/api/v1</code>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-proxy-base-url">Copy</button>
+                  </div>
+                </div>
+                <div class="proxy-setup-item">
+                  <span class="metric-label">Key Prefix</span>
+                  <div class="proxy-code-row">
+                    <code class="mono" id="proxy-setup-prefix">Generate a key to view prefix</code>
+                  </div>
+                </div>
+              </div>
+
+              <div class="proxy-setup-item" style="margin-top:4px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <span class="metric-label">Quick Test (cURL)</span>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-proxy-curl">Copy cURL</button>
+                </div>
+                <pre class="proxy-curl-pre mono" id="proxy-curl-snippet"></pre>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="proxy-logs-heading">
+            <div class="panel-head">
+              <div>
+                <h2 id="proxy-logs-heading">Recent API Usage Logs</h2>
+                <p class="page-desc" style="margin:2px 0 0;">Latest 50 requests billed against your proxy credit balance.</p>
+              </div>
+            </div>
+            <div class="proxy-table-wrap">
+              <table class="proxy-table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Model</th>
+                    <th class="num">Prompt</th>
+                    <th class="num">Completion</th>
+                    <th class="num">Cost</th>
+                  </tr>
+                </thead>
+                <tbody id="proxy-usage-tbody">
+                  <tr>
+                    <td colspan="5" class="proxy-empty-cell">Loading usage logs…</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
       </section>
     </main>
   </div>
 
-  <script type="module" src="/dashboard.js?v=20261226d"></script>
+  <script type="module" src="/dashboard.js?v=20261228a"></script>
   <script src="/nav.js"></script>
 </body>
 </html>
