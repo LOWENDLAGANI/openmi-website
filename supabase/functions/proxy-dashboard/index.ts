@@ -166,8 +166,8 @@ Deno.serve(async (req: Request) => {
           topup_requests: (topupsRes.data ?? []).map((r) => ({
             id: r.id,
             reference_code: r.reference_code,
-            amount_usd: Number(r.amount_usd ?? 0),
-            paid_currency: r.paid_currency || "MYR",
+            amount_usd: r.amount_usd !== null && r.amount_usd !== undefined ? Number(r.amount_usd) : null,
+            paid_currency: r.paid_currency || "ANY",
             paid_amount: r.paid_amount !== null && r.paid_amount !== undefined ? Number(r.paid_amount) : null,
             sociabuzz_name: r.sociabuzz_name || "",
             status: r.status || "pending",
@@ -208,23 +208,7 @@ Deno.serve(async (req: Request) => {
       const action = String(body.action ?? "create_key").trim();
 
       if (action === "create_topup_request") {
-        const amountUsd = Number(body.amount_usd);
-        if (!Number.isFinite(amountUsd) || amountUsd < 1 || amountUsd > 10000) {
-          return jsonResponse(
-            { error: "invalid_amount", message: "Top-up amount must be between $1 and $10,000 USD." },
-            400,
-            undefined,
-            req,
-          );
-        }
-        const paidCurrency = String(body.paid_currency ?? "MYR").trim().toUpperCase().slice(0, 12) || "MYR";
-        const rawPaidAmount = body.paid_amount;
-        const paidAmount =
-          rawPaidAmount !== null && rawPaidAmount !== undefined && rawPaidAmount !== "" && Number.isFinite(Number(rawPaidAmount)) && Number(rawPaidAmount) > 0
-            ? Math.round(Number(rawPaidAmount) * 100) / 100
-            : null;
         const sociabuzzName = String(body.sociabuzz_name ?? "").trim().slice(0, 120);
-
         const referenceCode = generateTopupReferenceCode();
         const { data: createdReq, error: reqErr } = await admin
           .from("proxy_topup_requests")
@@ -232,13 +216,13 @@ Deno.serve(async (req: Request) => {
             user_id: userId,
             email: profile.email,
             reference_code: referenceCode,
-            amount_usd: Math.round(amountUsd * 100) / 100,
-            paid_currency: paidCurrency,
-            paid_amount: paidAmount,
+            amount_usd: null,
+            paid_currency: "ANY",
+            paid_amount: null,
             sociabuzz_name: sociabuzzName,
             status: "pending",
           })
-          .select("id, reference_code, amount_usd, paid_currency, paid_amount, sociabuzz_name, status, created_at")
+          .select("id, reference_code, amount_usd, paid_currency, sociabuzz_name, status, created_at")
           .single();
 
         if (reqErr) throw reqErr;
@@ -249,8 +233,7 @@ Deno.serve(async (req: Request) => {
             payment_link: paymentLink,
             request: {
               ...createdReq,
-              amount_usd: Number(createdReq.amount_usd ?? amountUsd),
-              paid_amount: createdReq.paid_amount !== null && createdReq.paid_amount !== undefined ? Number(createdReq.paid_amount) : null,
+              amount_usd: createdReq.amount_usd !== null && createdReq.amount_usd !== undefined ? Number(createdReq.amount_usd) : null,
             },
           },
           200,

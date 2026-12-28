@@ -1436,12 +1436,17 @@ function renderUserTopupRequests() {
           : r.status === "rejected"
             ? '<span class="badge badge-danger">Rejected</span>'
             : '<span class="badge badge-warn">Pending</span>';
+      const creditedText =
+        r.status === "approved" && r.amount_usd !== null && Number.isFinite(Number(r.amount_usd))
+          ? fmtUsdCredit(r.amount_usd)
+          : r.status === "rejected"
+            ? "—"
+            : "Pending review";
       return `<tr>
         <td>${escapeHtml(fmtDateTime(r.created_at))}</td>
         <td class="mono"><strong>${escapeHtml(r.reference_code)}</strong></td>
-        <td class="num">${escapeHtml(fmtUsdCredit(r.amount_usd))}</td>
-        <td class="mono">${escapeHtml(r.paid_currency || "MYR")} &rarr; USD</td>
         <td>${statusBadge}</td>
+        <td class="num">${escapeHtml(creditedText)}</td>
       </tr>`;
     })
     .join("");
@@ -1523,42 +1528,21 @@ $("btn-proxy-refresh")?.addEventListener("click", () => {
   loadProxyDashboard();
 });
 
-document.querySelectorAll("[data-user-topup-preset]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const val = Number(btn.getAttribute("data-user-topup-preset"));
-    const input = $("proxy-topup-usd");
-    if (input && Number.isFinite(val)) {
-      input.value = String(val);
-    }
-  });
-});
-
 $("proxy-user-topup-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!currentSession?.access_token) return;
-  const amountInput = $("proxy-topup-usd");
-  const currSelect = $("proxy-topup-currency");
   const sbNameInput = $("proxy-topup-sb-name");
   const btn = $("btn-submit-user-topup");
-  const amountUsd = Number(amountInput?.value);
-
-  if (!Number.isFinite(amountUsd) || amountUsd < 1) {
-    setProxyError("Minimum top-up amount is $1 USD.");
-    amountInput?.focus();
-    return;
-  }
 
   if (btn) {
     btn.disabled = true;
-    btn.textContent = "Creating…";
+    btn.textContent = "Generating…";
   }
   setProxyError("");
 
   try {
     const data = await callProxyKeyAction({
       action: "create_topup_request",
-      amount_usd: amountUsd,
-      paid_currency: currSelect?.value || "MYR",
       sociabuzz_name: (sbNameInput?.value || "").trim(),
     });
     const refCode = data?.request?.reference_code || "";
@@ -1570,11 +1554,11 @@ $("proxy-user-topup-form")?.addEventListener("submit", async (e) => {
     $("proxy-topup-instructions")?.classList.remove("hidden");
     await loadProxyDashboard();
   } catch (err) {
-    setProxyError(`Could not create top-up request: ${err.message}`);
+    setProxyError(`Could not generate payment code: ${err.message}`);
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.textContent = "Get Code & Pay on SociaBuzz";
+      btn.textContent = "Generate Payment Code";
     }
   }
 });

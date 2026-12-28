@@ -2039,25 +2039,27 @@
       </div>
 
       <div class="analytics-card" style="margin-bottom:16px;">
-        <div class="analytics-card-head">
-          <h3>SociaBuzz API Top-Up Requests</h3>
-          <span class="hint">Match <span class="mono">API-XXXXXX</span> in SociaBuzz messages, enter the exact USD amount after conversion, and click Approve</span>
+        <div class="analytics-card-head" style="flex-wrap:wrap;gap:10px;">
+          <div>
+            <h3>API Payment Codes (Owner Lookup &amp; Credit)</h3>
+            <span class="hint">Paste any <span class="mono">API-XXXXXX</span> code from SociaBuzz to see who it belongs to and add their converted USD balance</span>
+          </div>
+          <input type="search" id="proxy-topup-search" class="input mono" style="min-width:220px;" placeholder="Search API-XXXXXX or email…" aria-label="Search API payment codes" />
         </div>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Time</th>
-                <th>Reference</th>
-                <th>User</th>
-                <th>Currency</th>
-                <th>USD to Credit</th>
+                <th>Payment Code</th>
+                <th>Belongs To</th>
+                <th>Created</th>
                 <th>Status</th>
+                <th>Add Balance (USD)</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody id="proxy-topups-tbody">
-              <tr><td colspan="7" class="empty-cell">Loading SociaBuzz top-up requests…</td></tr>
+              <tr><td colspan="6" class="empty-cell">Loading API payment codes…</td></tr>
             </tbody>
           </table>
         </div>

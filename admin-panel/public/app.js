@@ -5106,6 +5106,61 @@ function fmtProxyTimestamp(iso) {
 }
 
 let proxyModelsCache = [];
+let proxyTopupsCache = [];
+
+function renderProxyTopupCodes() {
+  const topupsTbody = $("proxy-topups-tbody");
+  if (!topupsTbody) return;
+  const q = ($("proxy-topup-search")?.value || "").trim().toLowerCase();
+  const filtered = q
+    ? proxyTopupsCache.filter((r) => {
+        const hay = `${r.reference_code || ""} ${r.email || ""} ${r.user_id || ""} ${r.sociabuzz_name || ""} ${r.status || ""}`.toLowerCase();
+        return hay.includes(q);
+      })
+    : proxyTopupsCache;
+
+  if (filtered.length === 0) {
+    topupsTbody.innerHTML = q
+      ? '<tr><td colspan="6" class="empty-cell">No payment codes match that search.</td></tr>'
+      : '<tr><td colspan="6" class="empty-cell">No API payment codes generated yet.</td></tr>';
+    return;
+  }
+
+  topupsTbody.innerHTML = filtered
+    .map((r) => {
+      const statusBadge =
+        r.status === "approved"
+          ? '<span class="badge badge-ok">Approved</span>'
+          : r.status === "rejected"
+            ? '<span class="badge badge-danger">Rejected</span>'
+            : '<span class="badge badge-warn">Pending</span>';
+      const sbSub = r.sociabuzz_name ? `<div class="hint">SociaBuzz: ${escapeHtml(r.sociabuzz_name)}</div>` : "";
+      const uidSub = r.user_id ? `<div class="hint mono" style="font-size:11px;">${escapeHtml(r.user_id)}</div>` : "";
+      const existingVal = r.amount_usd !== null && Number.isFinite(Number(r.amount_usd)) && Number(r.amount_usd) > 0
+        ? Number(r.amount_usd).toFixed(2)
+        : "";
+      const amountCell =
+        r.status === "pending"
+          ? `<input type="number" class="input mono" style="width:110px;padding:4px 8px;" step="0.01" min="0.01" placeholder="e.g. 5.00" value="${existingVal}" data-topup-usd-input="${escapeHtml(r.id)}" />`
+          : `<span class="mono">${r.amount_usd !== null ? escapeHtml(fmtProxyUsd(r.amount_usd)) : "—"}</span>`;
+      const actionsCell =
+        r.status === "pending"
+          ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-xs" data-proxy-topup-approve="${escapeHtml(r.id)}" data-ref-code="${escapeHtml(r.reference_code)}">Add Balance</button>
+              <button type="button" class="btn btn-danger btn-xs" data-proxy-topup-reject="${escapeHtml(r.id)}" data-ref-code="${escapeHtml(r.reference_code)}">Reject</button>
+            </div>`
+          : `<span class="hint">${escapeHtml(r.reviewed_at ? fmtProxyTimestamp(r.reviewed_at) : "—")}</span>`;
+      return `<tr>
+        <td class="mono"><strong>${escapeHtml(r.reference_code)}</strong></td>
+        <td><strong>${escapeHtml(r.email)}</strong>${sbSub}${uidSub}</td>
+        <td>${escapeHtml(fmtProxyTimestamp(r.created_at))}</td>
+        <td>${statusBadge}</td>
+        <td>${amountCell}</td>
+        <td>${actionsCell}</td>
+      </tr>`;
+    })
+    .join("");
+}
 
 function renderProxyCredits(payload) {
   const usersTbody = $("proxy-users-tbody");
@@ -5119,7 +5174,7 @@ function renderProxyCredits(payload) {
     usersTbody.innerHTML = `<tr><td colspan="5" class="empty-cell">${msg}</td></tr>`;
     logsTbody.innerHTML = `<tr><td colspan="9" class="empty-cell">${msg}</td></tr>`;
     if (modelsTbody) modelsTbody.innerHTML = `<tr><td colspan="6" class="empty-cell">${msg}</td></tr>`;
-    if (topupsTbody) topupsTbody.innerHTML = `<tr><td colspan="7" class="empty-cell">${msg}</td></tr>`;
+    if (topupsTbody) topupsTbody.innerHTML = `<tr><td colspan="6" class="empty-cell">${msg}</td></tr>`;
     return;
   }
 
@@ -5128,6 +5183,7 @@ function renderProxyCredits(payload) {
   const models = Array.isArray(payload.models) ? payload.models : [];
   const topups = Array.isArray(payload.topup_requests) ? payload.topup_requests : [];
   proxyModelsCache = models;
+  proxyTopupsCache = topups;
   const summary = payload.summary || {};
   const pendingCount = Number(summary.pending_topups ?? topups.filter((r) => r.status === "pending").length);
 
@@ -5140,43 +5196,7 @@ function renderProxyCredits(payload) {
     hideWhenZero: true,
   });
 
-  if (topupsTbody) {
-    if (topups.length === 0) {
-      topupsTbody.innerHTML = '<tr><td colspan="7" class="empty-cell">No SociaBuzz API top-up requests yet.</td></tr>';
-    } else {
-      topupsTbody.innerHTML = topups
-        .map((r) => {
-          const statusBadge =
-            r.status === "approved"
-              ? '<span class="badge badge-ok">Approved</span>'
-              : r.status === "rejected"
-                ? '<span class="badge badge-danger">Rejected</span>'
-                : '<span class="badge badge-warn">Pending</span>';
-          const sbSub = r.sociabuzz_name ? `<div class="hint">SociaBuzz: ${escapeHtml(r.sociabuzz_name)}</div>` : "";
-          const amountCell =
-            r.status === "pending"
-              ? `<input type="number" class="input mono" style="width:100px;padding:4px 8px;" step="0.01" min="0.01" value="${Number(r.amount_usd || 0).toFixed(2)}" data-topup-usd-input="${escapeHtml(r.id)}" />`
-              : `<span class="mono">${escapeHtml(fmtProxyUsd(r.amount_usd))}</span>`;
-          const actionsCell =
-            r.status === "pending"
-              ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-primary btn-xs" data-proxy-topup-approve="${escapeHtml(r.id)}" data-ref-code="${escapeHtml(r.reference_code)}">Approve &amp; Credit</button>
-                  <button type="button" class="btn btn-danger btn-xs" data-proxy-topup-reject="${escapeHtml(r.id)}" data-ref-code="${escapeHtml(r.reference_code)}">Reject</button>
-                </div>`
-              : `<span class="hint">${escapeHtml(r.reviewed_at ? fmtProxyTimestamp(r.reviewed_at) : "—")}</span>`;
-          return `<tr>
-            <td>${escapeHtml(fmtProxyTimestamp(r.created_at))}</td>
-            <td class="mono"><strong>${escapeHtml(r.reference_code)}</strong></td>
-            <td>${escapeHtml(r.email)}${sbSub}</td>
-            <td class="mono">${escapeHtml(r.paid_currency || "MYR")} &rarr; USD</td>
-            <td>${amountCell}</td>
-            <td>${statusBadge}</td>
-            <td>${actionsCell}</td>
-          </tr>`;
-        })
-        .join("");
-    }
-  }
+  renderProxyTopupCodes();
 
   if (users.length === 0) {
     usersTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No API proxy users yet. Top up any signed-up user email above to provision them.</td></tr>';
@@ -5271,6 +5291,10 @@ async function loadProxyCredits() {
   renderProxyCredits(data);
   return data;
 }
+
+$("proxy-topup-search")?.addEventListener("input", () => {
+  renderProxyTopupCodes();
+});
 
 $("proxy-credits-refresh-btn")?.addEventListener("click", async (event) => {
   const btn = event.currentTarget;
