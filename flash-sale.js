@@ -26,10 +26,18 @@
     return String(Math.max(0, Math.floor(n))).padStart(2, "0");
   }
 
-  function formatMyr(v) {
-    const num = Number(v);
+  let currencyMod = null;
+
+  function formatDealPrice(amountMyr) {
+    const num = Number(amountMyr);
     if (!Number.isFinite(num)) return "";
-    return `RM ${Number.isInteger(num) ? num : num.toFixed(2).replace(/\.00$/, "")}`;
+    if (currencyMod) {
+      try {
+        const curr = currencyMod.getCurrencyState().currency;
+        return currencyMod.formatFromMyr(num, curr).text;
+      } catch (_) {}
+    }
+    return `MYR ${num.toFixed(2)}`;
   }
 
   function formatPct(v) {
@@ -94,12 +102,17 @@
             `<span class="om-flash-deal-badge">-${formatPct(d.percent)}% OFF</span>` +
             `<div class="om-flash-deal-info">` +
               `<div class="om-flash-deal-name">${d.name}</div>` +
-              `<div class="om-flash-deal-price"><s>${formatMyr(d.baseMyr)}</s>${formatMyr(d.finalMyr)}</div>` +
+              `<div class="om-flash-deal-price"><s>${formatDealPrice(d.baseMyr)}</s>${formatDealPrice(d.finalMyr)}</div>` +
               `<div class="om-flash-deal-note">${d.note}</div>` +
             `</div>` +
           `</div>`
       )
       .join("");
+  }
+
+  function refreshDealCards() {
+    const dealsEl = document.getElementById("om-flash-deals");
+    if (dealsEl) dealsEl.innerHTML = renderDealsHtml();
   }
 
   function mount() {
@@ -319,8 +332,25 @@
       setTimeout(openModal, 220);
     }
 
+    // Sync visitor country/currency conversion via shared currency.js
+    syncLocalCurrency();
+
     // Refresh live discount percentages from Supabase (cached 2 min in sessionStorage)
     syncLiveDiscounts();
+  }
+
+  function syncLocalCurrency() {
+    import("/currency.js")
+      .then((mod) => {
+        if (!mod || typeof mod.initCurrency !== "function") return;
+        currencyMod = mod;
+        mod.initCurrency();
+        refreshDealCards();
+        if (typeof mod.subscribeCurrency === "function") {
+          mod.subscribeCurrency(() => refreshDealCards());
+        }
+      })
+      .catch(() => {});
   }
 
   function applyLivePlans(plans) {
@@ -347,9 +377,7 @@
 
     if (!updated.length) return;
     deals = updated;
-
-    const dealsEl = document.getElementById("om-flash-deals");
-    if (dealsEl) dealsEl.innerHTML = renderDealsHtml();
+    refreshDealCards();
 
     const pctEl = document.getElementById("om-flash-bar-pct");
     if (pctEl) pctEl.textContent = `up to ${formatPct(getMaxPercent())}% OFF`;

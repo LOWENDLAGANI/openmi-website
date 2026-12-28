@@ -75,7 +75,7 @@
   }
   if (!window.__openmiFlashSaleMounted && !document.querySelector('script[src^="/flash-sale.js"]')) {
     const fs = document.createElement("script");
-    fs.src = "/flash-sale.js?v=20261228b";
+    fs.src = "/flash-sale.js?v=20261228c";
     fs.defer = true;
     document.head.appendChild(fs);
   }
