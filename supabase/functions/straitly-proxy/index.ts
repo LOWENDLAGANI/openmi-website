@@ -6,6 +6,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   API_KEY_PREFIX,
   calculateCreditCost,
+  maxAffordableCompletionTokens,
+  type ModelRatePerMillion,
   sha256Hex,
 } from "../_shared/proxy_crypto.ts";
 
@@ -269,8 +271,64 @@ Deno.serve(async (req: Request) => {
   const isStreaming = body.stream === true;
   const requestedModel = typeof body.model === "string" && body.model.trim() ? body.model.trim() : "unknown";
 
+  // Check if admin set custom per-1M rates in `public.proxy_models`
+  let customRate: ModelRatePerMillion | null = null;
+  try {
+    const { data: modelRow } = await admin
+      .from("proxy_models")
+      .select("prompt_price_per_1m, completion_price_per_1m")
+      .eq("model_id", requestedModel)
+      .maybeSingle();
+    if (
+      modelRow &&
+      modelRow.prompt_price_per_1m !== null &&
+      modelRow.completion_price_per_1m !== null &&
+      Number.isFinite(Number(modelRow.prompt_price_per_1m)) &&
+      Number.isFinite(Number(modelRow.completion_price_per_1m))
+    ) {
+      customRate = {
+        prompt: Number(modelRow.prompt_price_per_1m),
+        completion: Number(modelRow.completion_price_per_1m),
+      };
+    }
+  } catch {
+    // Non-fatal: fall back to built-in model rate map
+  }
+
+  // 4b. Pre-flight prompt cost check + budget-based max_tokens cap
+  const estimatedPromptTokens = estimatePromptTokens(body.messages);
+  const budget = maxAffordableCompletionTokens({
+    model: requestedModel,
+    creditsRemaining,
+    estimatedPromptTokens,
+    customRate,
+  });
+
+  if (budget.maxTokens !== null && budget.maxTokens < 1) {
+    return openAiError(
+      402,
+      "Your Openmi balance has run out. Please top up your credits to continue.",
+      "insufficient_quota",
+      "insufficient_balance",
+      null,
+    );
+  }
+
   // Ask upstream for usage in the final SSE chunk when streaming
   const upstreamPayload: Record<string, unknown> = { ...body };
+  if (budget.maxTokens !== null) {
+    const callerMaxTokens = Number(upstreamPayload.max_tokens);
+    const callerMaxCompTokens = Number(upstreamPayload.max_completion_tokens);
+    if (Number.isFinite(callerMaxCompTokens) && callerMaxCompTokens > 0) {
+      upstreamPayload.max_completion_tokens = Math.min(Math.floor(callerMaxCompTokens), budget.maxTokens);
+    } else if (Number.isFinite(callerMaxTokens) && callerMaxTokens > 0) {
+      upstreamPayload.max_tokens = Math.min(Math.floor(callerMaxTokens), budget.maxTokens);
+    } else if (budget.maxTokens < 16384) {
+      // Only inject max_tokens when remaining budget is tight, so large balances don't send oversized limits
+      upstreamPayload.max_tokens = budget.maxTokens;
+    }
+  }
+
   if (isStreaming) {
     const existingStreamOpts =
       upstreamPayload.stream_options && typeof upstreamPayload.stream_options === "object"
@@ -282,7 +340,8 @@ Deno.serve(async (req: Request) => {
     };
   }
 
-  // 5. Forward request to Straitly.ai
+  // 5. Forward request to upstream with AbortController for mid-stream cutoff
+  const upstreamAbort = new AbortController();
   let upstreamResp: Response;
   try {
     upstreamResp = await fetch(`${baseUrl}/chat/completions`, {
@@ -292,6 +351,7 @@ Deno.serve(async (req: Request) => {
         Authorization: `Bearer ${straitlyApiKey}`,
       },
       body: JSON.stringify(upstreamPayload),
+      signal: upstreamAbort.signal,
     });
   } catch (err) {
     console.error("[straitly-proxy] upstream fetch failed:", err);
@@ -311,9 +371,10 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  // 6a. Streaming (SSE) response handling
+  // 6a. Streaming (SSE) response handling with real-time balance auto-cutoff
   if (isStreaming && upstreamResp.body) {
     const decoder = new TextDecoder();
+    const encoder = new TextEncoder();
     let sseBuffer = "";
     let resolvedModel = requestedModel;
     let promptTokens = 0;
@@ -321,6 +382,42 @@ Deno.serve(async (req: Request) => {
     let upstreamCost: number | null = null;
     let streamedChars = 0;
     let sawUsage = false;
+    let cutoffTriggered = false;
+    let usageRecorded = false;
+
+    const recordUsageOnce = async (statusCode = 200) => {
+      if (usageRecorded) return;
+      usageRecorded = true;
+      const finalPrompt = sawUsage ? promptTokens : estimatedPromptTokens;
+      const finalCompletion = sawUsage
+        ? completionTokens
+        : streamedChars > 0
+          ? Math.max(1, Math.ceil(streamedChars / 4))
+          : 0;
+      const costDeducted = calculateCreditCost({
+        model: resolvedModel,
+        promptTokens: finalPrompt,
+        completionTokens: finalCompletion,
+        upstreamCost,
+        customRate,
+      });
+      const { error: deductErr } = await admin.rpc("deduct_proxy_credits", {
+        p_user_id: user.id,
+        p_model: resolvedModel,
+        p_prompt_tokens: finalPrompt,
+        p_completion_tokens: finalCompletion,
+        p_cost: costDeducted,
+        p_api_key_id: apiKeyMeta.id,
+        p_api_key_name: apiKeyMeta.name,
+        p_api_key_prefix: apiKeyMeta.prefix,
+        p_status_code: statusCode,
+        p_is_stream: true,
+        p_latency_ms: Math.max(0, Date.now() - startedAt),
+      });
+      if (deductErr) {
+        console.error("[straitly-proxy] stream deduct_proxy_credits error:", deductErr.message);
+      }
+    };
 
     const inspectLine = (line: string) => {
       const trimmed = line.trim();
@@ -341,6 +438,8 @@ Deno.serve(async (req: Request) => {
               if (typeof c === "string") streamedChars += c.length;
               const r = (delta as Record<string, unknown>).reasoning_content;
               if (typeof r === "string") streamedChars += r.length;
+              const tc = (delta as Record<string, unknown>).tool_calls;
+              if (Array.isArray(tc)) streamedChars += JSON.stringify(tc).length;
             }
           }
         }
@@ -360,45 +459,66 @@ Deno.serve(async (req: Request) => {
     };
 
     const transform = new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        controller.enqueue(chunk);
+      async transform(chunk, controller) {
+        if (cutoffTriggered) return;
+
         sseBuffer += decoder.decode(chunk, { stream: true });
         const lines = sseBuffer.split("\n");
         sseBuffer = lines.pop() ?? "";
         for (const line of lines) {
           inspectLine(line);
         }
+
+        const runningPrompt = sawUsage ? promptTokens : estimatedPromptTokens;
+        const runningCompletion = sawUsage
+          ? completionTokens
+          : streamedChars > 0
+            ? Math.ceil(streamedChars / 4)
+            : 0;
+        const runningCost = calculateCreditCost({
+          model: resolvedModel,
+          promptTokens: runningPrompt,
+          completionTokens: runningCompletion,
+          upstreamCost,
+          customRate,
+        });
+
+        if (runningCost >= creditsRemaining) {
+          cutoffTriggered = true;
+          try {
+            upstreamAbort.abort();
+          } catch {
+            // ignore abort error
+          }
+          const cutoffChunk = {
+            id: `chatcmpl-cutoff-${Date.now()}`,
+            object: "chat.completion.chunk",
+            created: Math.floor(Date.now() / 1000),
+            model: resolvedModel,
+            choices: [
+              {
+                index: 0,
+                delta: {
+                  content:
+                    "\n\n[Openmi: Balance exhausted — please top up your credits at https://www.openmi.space/dashboard#api-keys to continue.]",
+                },
+                finish_reason: "length",
+              },
+            ],
+          };
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(cutoffChunk)}\n\ndata: [DONE]\n\n`));
+          await recordUsageOnce(402);
+          controller.terminate();
+          return;
+        }
+
+        controller.enqueue(chunk);
       },
       async flush() {
         if (sseBuffer.trim()) {
           inspectLine(sseBuffer);
         }
-        if (!sawUsage) {
-          promptTokens = estimatePromptTokens(body.messages);
-          completionTokens = streamedChars > 0 ? Math.max(1, Math.ceil(streamedChars / 4)) : 0;
-        }
-        const costDeducted = calculateCreditCost({
-          model: resolvedModel,
-          promptTokens,
-          completionTokens,
-          upstreamCost,
-        });
-        const { error: deductErr } = await admin.rpc("deduct_proxy_credits", {
-          p_user_id: user.id,
-          p_model: resolvedModel,
-          p_prompt_tokens: promptTokens,
-          p_completion_tokens: completionTokens,
-          p_cost: costDeducted,
-          p_api_key_id: apiKeyMeta.id,
-          p_api_key_name: apiKeyMeta.name,
-          p_api_key_prefix: apiKeyMeta.prefix,
-          p_status_code: 200,
-          p_is_stream: true,
-          p_latency_ms: Math.max(0, Date.now() - startedAt),
-        });
-        if (deductErr) {
-          console.error("[straitly-proxy] stream deduct_proxy_credits error:", deductErr.message);
-        }
+        await recordUsageOnce(200);
       },
     });
 
@@ -425,7 +545,7 @@ Deno.serve(async (req: Request) => {
 
     const promptTokens = usage
       ? Math.max(0, Math.floor(Number(usage.prompt_tokens ?? usage.input_tokens ?? 0)))
-      : estimatePromptTokens(body.messages);
+      : estimatedPromptTokens;
     const completionTokens = usage
       ? Math.max(0, Math.floor(Number(usage.completion_tokens ?? usage.output_tokens ?? 0)))
       : 0;
@@ -436,6 +556,7 @@ Deno.serve(async (req: Request) => {
       promptTokens,
       completionTokens,
       upstreamCost,
+      customRate,
     });
 
     const { error: deductErr } = await admin.rpc("deduct_proxy_credits", {

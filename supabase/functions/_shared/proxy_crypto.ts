@@ -140,13 +140,14 @@ export function getCreditMarkup(): number {
 
 /**
  * Calculates final credit deduction (rounded to 6 decimal places).
- * Uses upstream cost directly when Straitly.ai returns it; otherwise computes from model pricing map.
+ * Uses upstream cost directly when returned; otherwise computes from custom DB rate or model pricing map.
  */
 export function calculateCreditCost(params: {
   model: string;
   promptTokens: number;
   completionTokens: number;
   upstreamCost?: number | null;
+  customRate?: ModelRatePerMillion | null;
 }): number {
   const markup = getCreditMarkup();
   const promptTokens = Math.max(0, Math.floor(params.promptTokens || 0));
@@ -156,10 +157,42 @@ export function calculateCreditCost(params: {
   if (typeof params.upstreamCost === "number" && Number.isFinite(params.upstreamCost) && params.upstreamCost > 0) {
     baseCost = params.upstreamCost;
   } else {
-    const rate = resolveModelRate(params.model);
+    const rate = params.customRate ?? resolveModelRate(params.model);
     baseCost = (promptTokens / 1_000_000) * rate.prompt + (completionTokens / 1_000_000) * rate.completion;
   }
 
   const finalCost = baseCost * markup;
   return Math.round(finalCost * 1_000_000) / 1_000_000;
 }
+
+/**
+ * Estimates maximum completion tokens affordable given remaining balance and prompt token estimate.
+ * Returns null if completion rate is 0 (free model), or 0 if balance cannot even cover prompt + 1 token.
+ */
+export function maxAffordableCompletionTokens(params: {
+  model: string;
+  creditsRemaining: number;
+  estimatedPromptTokens: number;
+  customRate?: ModelRatePerMillion | null;
+}): { estimatedPromptCost: number; maxTokens: number | null } {
+  const markup = getCreditMarkup();
+  const rate = params.customRate ?? resolveModelRate(params.model);
+  const promptTokens = Math.max(0, Math.floor(params.estimatedPromptTokens || 0));
+  const estimatedPromptCost = ((promptTokens / 1_000_000) * rate.prompt) * markup;
+
+  const remainingForCompletion = params.creditsRemaining - estimatedPromptCost;
+  if (remainingForCompletion <= 0) {
+    return { estimatedPromptCost, maxTokens: 0 };
+  }
+
+  const billedCompletionPerToken = (rate.completion * markup) / 1_000_000;
+  if (!Number.isFinite(billedCompletionPerToken) || billedCompletionPerToken <= 0) {
+    return { estimatedPromptCost, maxTokens: null };
+  }
+
+  return {
+    estimatedPromptCost,
+    maxTokens: Math.floor(remainingForCompletion / billedCompletionPerToken),
+  };
+}
+
