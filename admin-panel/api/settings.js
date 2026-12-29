@@ -273,6 +273,7 @@ function formatSettings(row, supabaseUrl) {
         free_pool_total_tokens: total,
         free_pool_remaining_tokens: remaining,
         free_pool_availability_pct: pct,
+        free_pool_meter_visible: row?.free_pool_meter_visible !== false,
       };
     })(),
     models: normalizeModels(row?.models, row?.models).map(publicModel),
@@ -399,6 +400,9 @@ export default async function handler(req, res) {
       const patch = { updated_at: new Date().toISOString() };
       if (typeof body.ai_enabled === "boolean") patch.ai_enabled = body.ai_enabled;
       if (typeof body.captcha_enabled === "boolean") patch.captcha_enabled = body.captcha_enabled;
+      if (typeof body.free_pool_meter_visible === "boolean") {
+        patch.free_pool_meter_visible = body.free_pool_meter_visible;
+      }
       if (typeof body.starter_require_turnstile === "boolean") {
         patch.starter_require_turnstile = body.starter_require_turnstile;
       }

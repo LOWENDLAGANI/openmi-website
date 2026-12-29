@@ -2,6 +2,7 @@
   const SUPABASE_URL = "https://umjlmqeghfrfpduhkits.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5VfWWlMRio4X-dCfq8IZnw_oYPbh6db";
   const MODELS_ENDPOINT = `${SUPABASE_URL}/functions/v1/models`;
+  const MODELS_CONFIG_ENDPOINT = `${SUPABASE_URL}/rest/v1/rpc/get_models_page_config`;
   const PROXY_MODELS_ENDPOINT = `${SUPABASE_URL}/rest/v1/proxy_models?select=model_id,display_name,description,category,context_window,prompt_price_per_1m,completion_price_per_1m,sort_order&is_enabled=eq.true&order=sort_order.asc,display_name.asc`;
   const POLL_INTERVAL_MS = 30000;
 
@@ -11,6 +12,7 @@
     models: [],
     apiModels: [],
     apiModelsLoaded: false,
+    freePoolMeterVisible: true,
     tier: "all",
     isFetching: false,
     pollTimer: null,
@@ -423,6 +425,44 @@
     }
   }
 
+  function applyPoolStripVisibility(visible) {
+    state.freePoolMeterVisible = visible !== false;
+    const strip = $("pool-strip");
+    const lead = $("models-lead");
+    if (strip) {
+      strip.classList.toggle("is-hidden", !state.freePoolMeterVisible);
+      strip.setAttribute("aria-hidden", String(!state.freePoolMeterVisible));
+    }
+    if (lead) {
+      lead.textContent = state.freePoolMeterVisible
+        ? "Live catalog & free pool."
+        : "Live catalog.";
+    }
+  }
+
+  async function fetchModelsPageConfig(signal) {
+    try {
+      const resp = await fetch(MODELS_CONFIG_ENDPOINT, {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+        },
+        body: "{}",
+        signal,
+      });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (data && typeof data.free_pool_meter_visible === "boolean") {
+        applyPoolStripVisibility(data.free_pool_meter_visible);
+      }
+    } catch (_) {
+      // Non-blocking: default to showing the Free Pool meter if config RPC is unavailable
+    }
+  }
+
   async function fetchModels() {
     if (state.isFetching) return;
     state.isFetching = true;
@@ -439,9 +479,18 @@
           signal: controller ? controller.signal : undefined,
         }),
         fetchApiProxyModels(controller ? controller.signal : undefined),
+        fetchModelsPageConfig(controller ? controller.signal : undefined),
       ]);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const payload = await resp.json();
+      if (
+        payload &&
+        typeof payload === "object" &&
+        !Array.isArray(payload) &&
+        typeof payload.free_pool_meter_visible === "boolean"
+      ) {
+        applyPoolStripVisibility(payload.free_pool_meter_visible);
+      }
       const list = Array.isArray(payload)
         ? payload
         : Array.isArray(payload?.models)

@@ -2774,6 +2774,41 @@ function renderFreePoolMeter(s) {
   if (remInput) remInput.value = String(remaining);
   if (totInput) totInput.value = String(total);
   updateFreePoolBudgetPreview();
+
+  const visible = s?.free_pool_meter_visible !== false;
+  const visibleToggle = $("fp-meter-visible-toggle");
+  const visibleHint = $("fp-meter-visible-hint");
+  if (visibleToggle) visibleToggle.checked = visible;
+  if (visibleHint) {
+    visibleHint.textContent = visible
+      ? "Visible to visitors on /models."
+      : "Hidden from visitors on /models.";
+  }
+}
+
+const fpMeterVisibleToggle = $("fp-meter-visible-toggle");
+if (fpMeterVisibleToggle) {
+  fpMeterVisibleToggle.addEventListener("change", async (e) => {
+    const free_pool_meter_visible = e.target.checked;
+    fpMeterVisibleToggle.disabled = true;
+    try {
+      const updated = await api("/api/settings", {
+        method: "POST",
+        body: JSON.stringify({ free_pool_meter_visible }),
+      });
+      renderSettings(updated);
+      showToast(
+        free_pool_meter_visible
+          ? "Free Pool meter is now visible on /models"
+          : "Free Pool meter is now hidden from /models",
+      );
+    } catch (err) {
+      fpMeterVisibleToggle.checked = !free_pool_meter_visible;
+      showToast(err.message, true);
+    } finally {
+      fpMeterVisibleToggle.disabled = false;
+    }
+  });
 }
 
 async function runFreePoolAdjustment(payload, successMsg, triggerBtn) {

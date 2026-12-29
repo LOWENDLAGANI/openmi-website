@@ -980,6 +980,26 @@ code, .mono {
   gap: 14px;
 }
 
+.fp-meter-visibility-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.fp-meter-visibility-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fp-meter-visibility-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .fp-meter-head {
   display: flex;
   align-items: center;
