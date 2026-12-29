@@ -52,8 +52,8 @@ function normalizeFreePoolModels(list) {
 
 // Normalizes the catalog. `existing` is the currently stored catalog so a blank per-model
 // `api_key` keeps the previously saved key (keys are never sent back to the browser).
-function normalizeModels(list, existing = [], { validateUrls = false } = {}) {
-  if (!Array.isArray(list) || list.length === 0) return DEFAULT_MODELS;
+function normalizeModels(list, existing = [], { validateUrls = false, allowEmpty = false } = {}) {
+  if (!Array.isArray(list) || list.length === 0) return allowEmpty ? [] : DEFAULT_MODELS;
   const existingById = new Map(
     (Array.isArray(existing) ? existing : [])
       .filter((m) => m && typeof m.id === "string")
@@ -277,6 +277,7 @@ function formatSettings(row, supabaseUrl) {
       };
     })(),
     models: normalizeModels(row?.models, row?.models).map(publicModel),
+    chat_models: normalizeModels(row?.chat_models, row?.chat_models, { allowEmpty: true }).map(publicModel),
     updated_at: row?.updated_at || null,
   };
 }
@@ -649,13 +650,21 @@ export default async function handler(req, res) {
         patch.version_block_message = String(body.version_block_message || "").trim().slice(0, 300);
       }
 
-      if (Array.isArray(body.models)) {
+      if (Array.isArray(body.models) || Array.isArray(body.chat_models)) {
         const current = await fetchRow();
-        const cleaned = normalizeModels(body.models, current?.models, { validateUrls: true });
-        if (cleaned.length === 0) {
-          return sendJson(res, 400, { error: "At least one model is required." });
+        if (Array.isArray(body.models)) {
+          const cleaned = normalizeModels(body.models, current?.models, { validateUrls: true });
+          if (cleaned.length === 0) {
+            return sendJson(res, 400, { error: "At least one model is required." });
+          }
+          patch.models = cleaned;
         }
-        patch.models = cleaned;
+        if (Array.isArray(body.chat_models)) {
+          patch.chat_models = normalizeModels(body.chat_models, current?.chat_models, {
+            validateUrls: true,
+            allowEmpty: true,
+          });
+        }
       }
 
       const updated = await supabaseFetch("/rest/v1/app_settings?id=eq.1", {

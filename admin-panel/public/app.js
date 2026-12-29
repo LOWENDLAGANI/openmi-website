@@ -3,6 +3,7 @@ const $ = (id) => document.getElementById(id);
 let state = {
   settings: null,
   models: [],
+  chat_models: [],
   users: [],
   payments: [],
   paymentsPendingCount: 0,
@@ -274,28 +275,32 @@ function fmtMinsLeft(iso) {
 
 function renderSettings(s) {
   state.settings = s;
-  const prevOpenIds = new Set(state.models.filter((m) => m._fallbacksOpen && m.id).map((m) => m.id));
-  state.models = (s.models || []).map((m) => ({
-    ...m,
-    token_multiplier: typeof m.token_multiplier === "number" && Number.isFinite(m.token_multiplier) ? m.token_multiplier : 1,
-    paid_only: Boolean(m.ultra_only) || Boolean(m.paid_only),
-    ultra_only: Boolean(m.ultra_only),
-    free_unlimited: Boolean(m.free_unlimited),
-    secret_daily_token_limit: Number.isFinite(Number(m.secret_daily_token_limit)) && Number(m.secret_daily_token_limit) > 0 ? Math.floor(Number(m.secret_daily_token_limit)) : 0,
-    secret_daily_request_limit: Number.isFinite(Number(m.secret_daily_request_limit)) && Number(m.secret_daily_request_limit) > 0 ? Math.floor(Number(m.secret_daily_request_limit)) : 0,
-    fallbacks: (Array.isArray(m.fallbacks) ? m.fallbacks : []).slice(0, 10).map((fb, fbIdx) => ({
-      ...fb,
-      api_key: "",
-      _orig_idx: fbIdx,
-    })),
-    free_pool_models: (Array.isArray(m.free_pool_models) ? m.free_pool_models : []).slice(0, 20).map((item) => ({
-      id: typeof item === "string" ? item : String(item?.id || ""),
-      label: typeof item === "object" && item ? String(item.label || "") : "",
-      active: typeof item === "object" && item ? Boolean(item.active) : false,
-      note: typeof item === "object" && item ? String(item.note || "") : "",
-    })),
-    _fallbacksOpen: prevOpenIds.has(m.id),
-  }));
+  const hydrateModelCatalog = (rawList, existingList) => {
+    const openIds = new Set((existingList || []).filter((m) => m._fallbacksOpen && m.id).map((m) => m.id));
+    return (rawList || []).map((m) => ({
+      ...m,
+      token_multiplier: typeof m.token_multiplier === "number" && Number.isFinite(m.token_multiplier) ? m.token_multiplier : 1,
+      paid_only: Boolean(m.ultra_only) || Boolean(m.paid_only),
+      ultra_only: Boolean(m.ultra_only),
+      free_unlimited: Boolean(m.free_unlimited),
+      secret_daily_token_limit: Number.isFinite(Number(m.secret_daily_token_limit)) && Number(m.secret_daily_token_limit) > 0 ? Math.floor(Number(m.secret_daily_token_limit)) : 0,
+      secret_daily_request_limit: Number.isFinite(Number(m.secret_daily_request_limit)) && Number(m.secret_daily_request_limit) > 0 ? Math.floor(Number(m.secret_daily_request_limit)) : 0,
+      fallbacks: (Array.isArray(m.fallbacks) ? m.fallbacks : []).slice(0, 10).map((fb, fbIdx) => ({
+        ...fb,
+        api_key: "",
+        _orig_idx: fbIdx,
+      })),
+      free_pool_models: (Array.isArray(m.free_pool_models) ? m.free_pool_models : []).slice(0, 20).map((item) => ({
+        id: typeof item === "string" ? item : String(item?.id || ""),
+        label: typeof item === "object" && item ? String(item.label || "") : "",
+        active: typeof item === "object" && item ? Boolean(item.active) : false,
+        note: typeof item === "object" && item ? String(item.note || "") : "",
+      })),
+      _fallbacksOpen: openIds.has(m.id),
+    }));
+  };
+  state.models = hydrateModelCatalog(s.models, state.models);
+  state.chat_models = hydrateModelCatalog(s.chat_models, state.chat_models);
 
   $("project-url").textContent = s.supabase_url || "Supabase";
 
@@ -393,6 +398,7 @@ function renderSettings(s) {
 
   renderFreePoolMeter(s);
   renderModels();
+  renderChatModels();
 }
 
 function renderPayments(requests = state.payments, pendingCount = state.paymentsPendingCount) {
@@ -612,15 +618,16 @@ document.getElementById("sim-webhook-form")?.addEventListener("submit", async (e
 
 const MAX_MODEL_FALLBACKS = 10;
 
-function renderModels() {
-  const tbody = $("models-tbody");
+function renderModelCatalogTable({ list, tbodyId, emptyMessage, onRerender }) {
+  const tbody = $(tbodyId);
+  if (!tbody) return;
   tbody.innerHTML = "";
-  if (state.models.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="13" class="empty-cell">No models configured. Click "+ Add Model".</td></tr>`;
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="13" class="empty-cell">${emptyMessage}</td></tr>`;
     return;
   }
 
-  state.models.forEach((m, idx) => {
+  list.forEach((m, idx) => {
     if (!Array.isArray(m.fallbacks)) m.fallbacks = [];
     const fbCount = m.fallbacks.length;
     const minPlan = m.ultra_only ? "ultra" : m.paid_only ? "paid" : "free";
@@ -693,30 +700,30 @@ function renderModels() {
       inp.addEventListener(eventName, () => {
         const field = inp.dataset.field;
         if (field === "context_window") {
-          state.models[idx][field] = Number(inp.value) || 128000;
+          list[idx][field] = Number(inp.value) || 128000;
         } else if (field === "token_multiplier") {
           const v = Number(inp.value);
-          state.models[idx][field] = Number.isFinite(v) && v >= 0 ? v : 1;
+          list[idx][field] = Number.isFinite(v) && v >= 0 ? v : 1;
         } else if (field === "free_unlimited") {
-          state.models[idx].free_unlimited = Boolean(inp.checked);
-          renderModels();
+          list[idx].free_unlimited = Boolean(inp.checked);
+          onRerender();
         } else if (field === "requires_data_consent") {
-          state.models[idx].requires_data_consent = Boolean(inp.checked);
+          list[idx].requires_data_consent = Boolean(inp.checked);
         } else if (field === "secret_daily_token_limit" || field === "secret_daily_request_limit") {
           const v = Number(inp.value);
-          state.models[idx][field] = Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+          list[idx][field] = Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
         } else if (field === "min_plan") {
           const val = inp.value;
-          state.models[idx].ultra_only = val === "ultra";
-          state.models[idx].paid_only = val === "paid" || val === "ultra";
+          list[idx].ultra_only = val === "ultra";
+          list[idx].paid_only = val === "paid" || val === "ultra";
         } else if (field === "supports_vision") {
           const val = inp.value;
-          state.models[idx].supports_vision = val === "yes" ? true : val === "no" ? false : null;
+          list[idx].supports_vision = val === "yes" ? true : val === "no" ? false : null;
         } else if (field === "display_name") {
-          state.models[idx].display_name = inp.value;
-          state.models[idx].label = inp.value.trim() || state.models[idx].id;
+          list[idx].display_name = inp.value;
+          list[idx].label = inp.value.trim() || list[idx].id;
         } else {
-          state.models[idx][field] = inp.value;
+          list[idx][field] = inp.value;
         }
       });
     });
@@ -724,19 +731,19 @@ function renderModels() {
     const clearBtn = tr.querySelector("[data-clear-key]");
     if (clearBtn) {
       clearBtn.addEventListener("click", () => {
-        state.models[idx].clear_api_key = !state.models[idx].clear_api_key;
-        renderModels();
+        list[idx].clear_api_key = !list[idx].clear_api_key;
+        onRerender();
       });
     }
 
     tr.querySelector("[data-toggle-fallbacks]").addEventListener("click", () => {
-      state.models[idx]._fallbacksOpen = !state.models[idx]._fallbacksOpen;
-      renderModels();
+      list[idx]._fallbacksOpen = !list[idx]._fallbacksOpen;
+      onRerender();
     });
 
     tr.querySelector(`[data-remove]`).addEventListener("click", () => {
-      state.models.splice(idx, 1);
-      renderModels();
+      list.splice(idx, 1);
+      onRerender();
     });
 
     tbody.appendChild(tr);
@@ -785,7 +792,7 @@ function renderModels() {
         const fbIdx = Number(item.dataset.fbIdx);
         item.querySelectorAll("input[data-fb-field]").forEach((inp) => {
           inp.addEventListener("input", () => {
-            state.models[idx].fallbacks[fbIdx][inp.dataset.fbField] = inp.value;
+            list[idx].fallbacks[fbIdx][inp.dataset.fbField] = inp.value;
           });
         });
       });
@@ -794,49 +801,66 @@ function renderModels() {
         btn.addEventListener("click", () => {
           const fbIdx = Number(btn.dataset.fbUp);
           if (fbIdx <= 0) return;
-          const arr = state.models[idx].fallbacks;
+          const arr = list[idx].fallbacks;
           [arr[fbIdx - 1], arr[fbIdx]] = [arr[fbIdx], arr[fbIdx - 1]];
-          renderModels();
+          onRerender();
         });
       });
 
       fbTr.querySelectorAll("[data-fb-down]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const fbIdx = Number(btn.dataset.fbDown);
-          const arr = state.models[idx].fallbacks;
+          const arr = list[idx].fallbacks;
           if (fbIdx >= arr.length - 1) return;
           [arr[fbIdx], arr[fbIdx + 1]] = [arr[fbIdx + 1], arr[fbIdx]];
-          renderModels();
+          onRerender();
         });
       });
 
       fbTr.querySelectorAll("[data-fb-clear-key]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const fbIdx = Number(btn.dataset.fbClearKey);
-          state.models[idx].fallbacks[fbIdx].clear_api_key = !state.models[idx].fallbacks[fbIdx].clear_api_key;
-          renderModels();
+          list[idx].fallbacks[fbIdx].clear_api_key = !list[idx].fallbacks[fbIdx].clear_api_key;
+          onRerender();
         });
       });
 
       fbTr.querySelectorAll("[data-fb-remove]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const fbIdx = Number(btn.dataset.fbRemove);
-          state.models[idx].fallbacks.splice(fbIdx, 1);
-          renderModels();
+          list[idx].fallbacks.splice(fbIdx, 1);
+          onRerender();
         });
       });
 
       fbTr.querySelector("[data-fb-add]").addEventListener("click", () => {
-        if (state.models[idx].fallbacks.length >= MAX_MODEL_FALLBACKS) return;
-        state.models[idx].fallbacks.push({ model: "", base_url: "", api_key: "" });
-        renderModels();
+        if (list[idx].fallbacks.length >= MAX_MODEL_FALLBACKS) return;
+        list[idx].fallbacks.push({ model: "", base_url: "", api_key: "" });
+        onRerender();
       });
 
       tbody.appendChild(fbTr);
     }
   });
+}
 
+function renderModels() {
+  renderModelCatalogTable({
+    list: state.models,
+    tbodyId: "models-tbody",
+    emptyMessage: 'No models configured. Click "+ Add Model".',
+    onRerender: renderModels,
+  });
   renderFreePoolEditor();
+}
+
+function renderChatModels() {
+  renderModelCatalogTable({
+    list: state.chat_models,
+    tbodyId: "chat-models-tbody",
+    emptyMessage: 'No Chat Mode models configured yet (falls back to main catalog). Click "+ Add Chat Model" to add dedicated models.',
+    onRerender: renderChatModels,
+  });
 }
 
 const MAX_FREE_POOL_MODELS = 20;
@@ -2595,8 +2619,8 @@ $("add-model-btn").addEventListener("click", () => {
   renderModels();
 });
 
-function serializeModelsForSave() {
-  return state.models.map(({ has_api_key, api_key_masked, _fallbacksOpen, fallbacks, free_pool_models, ...m }) => ({
+function serializeModelsForSave(list = state.models) {
+  return list.map(({ has_api_key, api_key_masked, _fallbacksOpen, fallbacks, free_pool_models, ...m }) => ({
     ...m,
     label: (m.display_name || "").trim() || m.label || m.id,
     fallbacks: (Array.isArray(fallbacks) ? fallbacks : [])
@@ -2621,7 +2645,7 @@ $("save-models-btn").addEventListener("click", async () => {
     const updated = await api("/api/settings", {
       method: "POST",
       body: JSON.stringify({
-        models: serializeModelsForSave(),
+        models: serializeModelsForSave(state.models),
       }),
     });
     renderSettings(updated);
@@ -2632,6 +2656,48 @@ $("save-models-btn").addEventListener("click", async () => {
     btn.disabled = false;
   }
 });
+
+const addChatModelBtn = $("add-chat-model-btn");
+if (addChatModelBtn) {
+  addChatModelBtn.addEventListener("click", () => {
+    state.chat_models.push({
+      id: "",
+      label: "",
+      context_window: 128000,
+      token_multiplier: 1,
+      paid_only: false,
+      ultra_only: false,
+      free_unlimited: false,
+      requires_data_consent: false,
+      secret_daily_token_limit: 0,
+      secret_daily_request_limit: 0,
+      fallbacks: [],
+      free_pool_models: [],
+    });
+    renderChatModels();
+  });
+}
+
+const saveChatModelsBtn = $("save-chat-models-btn");
+if (saveChatModelsBtn) {
+  saveChatModelsBtn.addEventListener("click", async () => {
+    saveChatModelsBtn.disabled = true;
+    try {
+      const updated = await api("/api/settings", {
+        method: "POST",
+        body: JSON.stringify({
+          chat_models: serializeModelsForSave(state.chat_models),
+        }),
+      });
+      renderSettings(updated);
+      showToast("Chat Mode models saved");
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      saveChatModelsBtn.disabled = false;
+    }
+  });
+}
 
 const addFreePoolBtn = $("add-free-pool-btn");
 if (addFreePoolBtn) {
