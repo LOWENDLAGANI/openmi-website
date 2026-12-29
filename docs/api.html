@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="theme-color" content="#F7F5F0" />
+  <meta name="description" content="Openmi OpenAI-compatible API reference: base URL https://www.openmi.space/api/v1, Bearer opm_live_ authentication, /chat/completions, /models, streaming SSE, and SDK examples." />
+  <title>OpenAI-Compatible API Reference | Openmi Docs</title>
+  <link rel="canonical" href="https://www.openmi.space/docs/api" />
+  <link rel="alternate" type="text/markdown" href="https://www.openmi.space/docs/api.md" title="Markdown version" />
+  <link rel="alternate" type="text/plain" href="https://www.openmi.space/llms.txt" title="LLM Index" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Openmi" />
+  <meta property="og:title" content="OpenAI-Compatible API Reference | Openmi Docs" />
+  <meta property="og:description" content="Call curated AI models using Openmi's OpenAI-compatible API at https://www.openmi.space/api/v1 with streaming SSE, named expiring API keys, and built-in spend protection." />
+  <meta property="og:url" content="https://www.openmi.space/docs/api" />
+  <meta property="og:image" content="https://www.openmi.space/og-image.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Openmi OpenAI-Compatible API Reference" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="OpenAI-Compatible API Reference | Openmi Docs" />
+  <meta name="twitter:description" content="Call curated AI models via https://www.openmi.space/api/v1 with any OpenAI SDK, curl, Python, or Node.js." />
+  <meta name="twitter:image" content="https://www.openmi.space/og-image.jpg" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "headline": "Openmi OpenAI-Compatible API Reference",
+        "description": "Use Openmi's OpenAI-compatible HTTP API at https://www.openmi.space/api/v1 with opm_live_ API keys, streaming SSE, and spend protection.",
+        "url": "https://www.openmi.space/docs/api",
+        "author": { "@type": "Organization", "name": "Openmi", "url": "https://www.openmi.space/" },
+        "publisher": { "@type": "Organization", "name": "Openmi", "url": "https://www.openmi.space/" }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.openmi.space/" },
+          { "@type": "ListItem", "position": 2, "name": "Docs", "item": "https://www.openmi.space/docs" },
+          { "@type": "ListItem", "position": 3, "name": "API Reference", "item": "https://www.openmi.space/docs/api" }
+        ]
+      }
+    ]
+  }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/site.css?v=20261221e" />
+  <link rel="stylesheet" href="/nav.css?v=20261221e" />
+  <style>
+    .ref-wrap { padding: 44px 0 64px; max-width: 860px; margin: 0 auto; }
+    .ref-crumb { font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .ref-crumb a { color: var(--ink-secondary); text-decoration: none; }
+    .ref-crumb a:hover { color: var(--accent); text-decoration: underline; }
+    .ref-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 26px 28px; margin-bottom: 20px; box-shadow: var(--shadow-sm); }
+    .ref-card h2 { margin: 0 0 10px; font-size: 20px; letter-spacing: -0.02em; color: var(--ink); }
+    .ref-card h3 { margin: 18px 0 8px; font-size: 15px; color: var(--ink); }
+    .ref-card p, .ref-card li { color: var(--ink-secondary); font-size: 14.5px; line-height: 1.65; }
+    .ref-pre { background: var(--surface-subtle); border: 1px solid var(--border-strong); border-radius: 8px; padding: 14px 16px; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6; overflow-x: auto; color: var(--ink); margin: 10px 0; }
+    .ref-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13.5px; }
+    .ref-table th, .ref-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--ink-secondary); vertical-align: top; }
+    .ref-table th { font-family: var(--font-mono); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-muted); }
+    .ref-meta-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div id="openmi-nav"></div>
+
+  <main>
+    <div class="container">
+      <div class="ref-wrap">
+        <nav class="ref-crumb" aria-label="Breadcrumb">
+          <a href="/">Home</a>
+          <span>/</span>
+          <a href="/docs">Docs</a>
+          <span>/</span>
+          <span aria-current="page">API Reference</span>
+        </nav>
+
+        <header style="margin-bottom:24px;">
+          <div class="section-kicker">API Reference</div>
+          <h1 class="section-title" style="font-size:clamp(28px,4vw,40px);margin-bottom:8px;">OpenAI-Compatible API</h1>
+          <p class="section-desc" style="margin:0;">Call curated Openmi Cloud models from any OpenAI SDK, IDE extension, or script using your Openmi API credit balance.</p>
+          <div class="ref-meta-links">
+            <a href="/dashboard" class="btn btn-hero">Manage API Keys</a>
+            <a href="/models" class="btn btn-secondary">View Models</a>
+            <a href="/docs/api.md" class="btn btn-secondary">Markdown (.md)</a>
+          </div>
+        </header>
+
+        <section class="ref-card" id="endpoints">
+          <h2>1. Base URL &amp; Endpoints</h2>
+          <table class="ref-table">
+            <thead>
+              <tr><th>Endpoint</th><th>Method</th><th>Description</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>https://www.openmi.space/api/v1</code></td><td>Base URL</td><td>Drop-in OpenAI SDK <code>baseURL</code>.</td></tr>
+              <tr><td><code>/api/v1/chat/completions</code></td><td><code>POST</code></td><td>Create chat completions. Supports streaming SSE (<code>"stream": true</code>) and JSON responses.</td></tr>
+              <tr><td><code>/api/v1/models</code></td><td><code>GET</code></td><td>List available API models and IDs.</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="ref-card" id="auth">
+          <h2>2. Authentication &amp; Key Management</h2>
+          <p>
+            Authenticate requests using a Bearer token in the <code>Authorization</code> header with an API key generated in <a href="/dashboard">Dashboard &rarr; API Keys</a>. Keys use the <code>opm_live_</code> prefix.
+          </p>
+          <ul>
+            <li>Create multiple named keys with optional expiration dates.</li>
+            <li>Inspect full per-request usage and credit history in the Dashboard.</li>
+            <li>Top up your API credit balance via SociaBuzz or PayGate on <a href="/pay">Pricing</a> or the Dashboard.</li>
+          </ul>
+        </section>
+
+        <section class="ref-card" id="safety">
+          <h2>3. Built-in Spend Protection</h2>
+          <ul>
+            <li><strong>Prompt budget check:</strong> Validates credit availability before forwarding upstream.</li>
+            <li><strong><code>max_tokens</code> cap:</strong> Automatically bounds completion tokens to what your balance can afford.</li>
+            <li><strong>Mid-stream balance auto-cutoff:</strong> Stops streaming cleanly if your balance reaches zero mid-response.</li>
+          </ul>
+        </section>
+
+        <section class="ref-card" id="examples">
+          <h2>4. Code Examples</h2>
+          <h3>cURL</h3>
+          <pre class="ref-pre">curl https://www.openmi.space/api/v1/chat/completions \
+  -H "Authorization: Bearer opm_live_YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gpt-4o-mini",
+    "messages": [{"role": "user", "content": "Hello from Openmi API!"}]
+  }'</pre>
+
+          <h3>Node.js / TypeScript (OpenAI SDK)</h3>
+          <pre class="ref-pre">import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.OPENMI_API_KEY,
+  baseURL: "https://www.openmi.space/api/v1",
+});
+
+const completion = await client.chat.completions.create({
+  model: "gpt-4o-mini",
+  messages: [{ role: "user", content: "Hello from Openmi API!" }],
+});
+console.log(completion.choices[0].message.content);</pre>
+
+          <h3>Python (OpenAI SDK)</h3>
+          <pre class="ref-pre">import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["OPENMI_API_KEY"],
+    base_url="https://www.openmi.space/api/v1",
+)
+
+res = client.chat.completions.create(
+    model="gpt-4o-mini",
+    messages=[{"role": "user", "content": "Hello from Openmi API!"}],
+)
+print(res.choices[0].message.content)</pre>
+        </section>
+
+        <section class="ref-card" id="related">
+          <h2>Related Documentation</h2>
+          <ul>
+            <li><a href="/docs">Main Documentation</a> &mdash; Quickstart, commands, skills, hooks, and MCP servers.</li>
+            <li><a href="/docs/platforms">Platforms &amp; Installation Guide</a> &mdash; Windows Desktop, Android, CLI, and Web.</li>
+            <li><a href="/docs/faq">Frequently Asked Questions</a> &mdash; Billing, BYOK, security, and Claude Code compatibility.</li>
+            <li><a href="/features">All Feature Guides</a> &mdash; TUI, Undo Checkpoints, Headless CI, BYOK, Termux, Skills, and Claude Code.</li>
+            <li><a href="/llms.txt">llms.txt</a> / <a href="/llms-full.txt">llms-full.txt</a> &mdash; Plain-text AI search references.</li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-static-fallback">
+        <a href="/">Home</a> &middot; <a href="/docs">Docs</a> &middot; <a href="/docs/platforms">Platforms</a> &middot; <a href="/docs/faq">FAQ</a> &middot; <a href="/features">Features</a> &middot; <a href="/models">Models</a> &middot; <a href="/pay">Pricing</a> &middot; <a href="/download">Download</a> &middot; <a href="/llms.txt">llms.txt</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/site.js"></script>
+  <script src="/nav.js"></script>
+</body>
+</html>

@@ -16,6 +16,7 @@ const ALLOWED_EXTENSIONS = new Set([
   ".ico",
   ".txt",
   ".xml",
+  ".md",
 ]);
 
 rmSync(distDir, { recursive: true, force: true });
@@ -24,9 +25,11 @@ mkdirSync(distDir, { recursive: true });
 for (const entry of readdirSync(rootDir)) {
   const fullPath = join(rootDir, entry);
   const stat = statSync(fullPath);
-  if (stat.isFile() && ALLOWED_EXTENSIONS.has(extname(entry).toLowerCase())) {
-    cpSync(fullPath, join(distDir, entry));
-  }
+  const ext = extname(entry).toLowerCase();
+  if (!stat.isFile() || !ALLOWED_EXTENSIONS.has(ext)) continue;
+  // Skip repo meta Markdown files (README.md, AGENTS.md, CLAUDE.md, etc.) while keeping public mirrors like docs.md
+  if (ext === ".md" && entry !== entry.toLowerCase()) continue;
+  cpSync(fullPath, join(distDir, entry));
 }
 
 async function fetchLatestReleaseVersion(repo) {
@@ -135,10 +138,24 @@ if (existsSync(featuresDir)) {
   cpSync(featuresDir, join(distDir, "features"), { recursive: true });
 }
 
-const screenshotsDir = join(rootDir, "docs", "screenshots");
-if (existsSync(screenshotsDir)) {
-  mkdirSync(join(distDir, "docs"), { recursive: true });
-  cpSync(screenshotsDir, join(distDir, "docs", "screenshots"), { recursive: true });
+const docsDir = join(rootDir, "docs");
+if (existsSync(docsDir)) {
+  const distDocsDir = join(distDir, "docs");
+  mkdirSync(distDocsDir, { recursive: true });
+  for (const entry of readdirSync(docsDir)) {
+    const fullPath = join(docsDir, entry);
+    const stat = statSync(fullPath);
+    if (!stat.isFile()) continue;
+    const ext = extname(entry).toLowerCase();
+    // Copy public docs subpages (HTML + lowercase Markdown mirrors); skip internal uppercase docs
+    if (ext === ".html" || (ext === ".md" && entry === entry.toLowerCase())) {
+      cpSync(fullPath, join(distDocsDir, entry));
+    }
+  }
+  const screenshotsDir = join(docsDir, "screenshots");
+  if (existsSync(screenshotsDir)) {
+    cpSync(screenshotsDir, join(distDocsDir, "screenshots"), { recursive: true });
+  }
 }
 
 console.log("Assembled clean Vercel output in dist/");

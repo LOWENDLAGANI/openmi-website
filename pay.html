@@ -8,6 +8,7 @@
   <meta name="description" content="Plans and billing for Openmi. Start with 2M starter tokens free, upgrade to 15-Day, 30-Day Pro, or 30-Day Ultra Passes, top up never-expiring Quota tokens, or use BYOK." />
   <title>Plans &amp; Billing | Openmi</title>
   <link rel="canonical" href="https://www.openmi.space/pay" />
+  <link rel="alternate" type="text/plain" href="https://www.openmi.space/llms.txt" title="LLM Index" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Openmi" />
   <meta property="og:title" content="Plans &amp; Billing | Openmi" />
@@ -24,9 +25,32 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "WebPage",
-    "name": "Plans & Billing — Openmi",
-    "url": "https://www.openmi.space/pay"
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "name": "Plans & Billing — Openmi",
+        "url": "https://www.openmi.space/pay",
+        "description": "Start with 2M starter tokens free, upgrade to one-time 15-Day, 30-Day Pro, or 30-Day Ultra Passes, top up never-expiring Quota tokens, or use BYOK."
+      },
+      {
+        "@type": "OfferCatalog",
+        "name": "Openmi Plans & Quota",
+        "itemListElement": [
+          { "@type": "Offer", "name": "Starter (2M Free Tokens)", "price": "0", "priceCurrency": "MYR" },
+          { "@type": "Offer", "name": "15-Day Pass", "price": "14.99", "priceCurrency": "MYR" },
+          { "@type": "Offer", "name": "30-Day Pro Pass", "price": "29", "priceCurrency": "MYR" },
+          { "@type": "Offer", "name": "30-Day Ultra Pass", "price": "89", "priceCurrency": "MYR" },
+          { "@type": "Offer", "name": "Quota Top-Up (1M Never-Expiring Tokens)", "price": "1", "priceCurrency": "MYR" }
+        ]
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.openmi.space/" },
+          { "@type": "ListItem", "position": 2, "name": "Pricing", "item": "https://www.openmi.space/pay" }
+        ]
+      }
+    ]
   }
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1215,7 +1239,7 @@
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-inner"></div>
+    <div class="container footer-inner"><div class="footer-static-fallback"><a href="/">Home</a> &middot; <a href="/docs">Docs</a> &middot; <a href="/docs/platforms">Platforms</a> &middot; <a href="/docs/api">API</a> &middot; <a href="/docs/faq">FAQ</a> &middot; <a href="/features">Features</a> &middot; <a href="/models">Models</a> &middot; <a href="/pay">Pricing</a> &middot; <a href="/download">Download</a> &middot; <a href="/llms.txt">llms.txt</a></div></div>
   </footer>
 
   <!-- Sociabuzz payment instructions modal -->

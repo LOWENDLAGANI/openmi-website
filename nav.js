@@ -143,6 +143,7 @@
       heading: "Resources",
       links: [
         { label: "Documentation", href: "/docs" },
+        { label: "Features", href: "/features" },
         { label: "Changelog", href: "/changelog" },
         { label: "System Status", href: "/status" },
         { label: "Support", href: "/support" },

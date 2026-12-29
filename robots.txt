@@ -1,8 +1,127 @@
+# Openmi (https://www.openmi.space)
+# AI-readable index: https://www.openmi.space/llms.txt
+# AI full reference: https://www.openmi.space/llms-full.txt
+
 User-agent: *
 Allow: /
 Disallow: /verify
 Disallow: /login
 Disallow: /settings
 Disallow: /dashboard
+Disallow: /receipt
+Disallow: /claim
+Disallow: /waitlist
+Disallow: /api/
+
+# Explicitly welcome AI search and assistant crawlers
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /verify
+Disallow: /login
+Disallow: /settings
+Disallow: /dashboard
+Disallow: /receipt
+Disallow: /claim
+Disallow: /api/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /verify
+Disallow: /login
+Disallow: /settings
+Disallow: /dashboard
+Disallow: /receipt
+Disallow: /claim
+Disallow: /api/
+
+User-agent: GPTBot
+Allow: /
+Disallow: /verify
+Disallow: /login
+Disallow: /settings
+Disallow: /dashboard
+Disallow: /receipt
+Disallow: /claim
+Disallow: /api/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /verify
+Disallow: /login
+Disallow: /settings
+Disallow: /dashboard
+Disallow: /receipt
+Disallow: /claim
+Disallow: /api/
+
+User-agent: Perplexity-User
+Allow: /
+Disallow: /verify
+Disallow: /login
+Disallow: /settings
+Disallow: /dashboard
+Disallow: /receipt
+Disallow: /claim
+Disallow: /api/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /verify
+Disallow: /login
+Disallow: /settings
+Disallow: /dashboard
+Disallow: /receipt
+Disallow: /claim
+Disallow: /api/
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /verify
+Disallow: /login
+Disallow: /settings
+Disallow: /dashboard
+Disallow: /receipt
+Disallow: /claim
+Disallow: /api/
+
+User-agent: Claude-User
+Allow: /
+Disallow: /verify
+Disallow: /login
+Disallow: /settings
+Disallow: /dashboard
+Disallow: /receipt
+Disallow: /claim
+Disallow: /api/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /verify
+Disallow: /login
+Disallow: /settings
+Disallow: /dashboard
+Disallow: /receipt
+Disallow: /claim
+Disallow: /api/
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /verify
+Disallow: /login
+Disallow: /settings
+Disallow: /dashboard
+Disallow: /receipt
+Disallow: /claim
+Disallow: /api/
+
+User-agent: DuckAssistBot
+Allow: /
+Disallow: /verify
+Disallow: /login
+Disallow: /settings
+Disallow: /dashboard
+Disallow: /receipt
+Disallow: /claim
+Disallow: /api/
 
 Sitemap: https://www.openmi.space/sitemap.xml

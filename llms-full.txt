@@ -1,0 +1,197 @@
+# Openmi — Complete Reference (llms-full.txt)
+
+Canonical website: https://www.openmi.space/
+Support email: support@openmi.space
+GitHub organization: https://github.com/LOWENDLAGANI
+
+---
+
+## 1. What is Openmi?
+
+Openmi ("Making for everyone") is a multi-platform AI coding agent and OpenAI-compatible AI cloud platform. It lets developers read codebases, plan edits, modify files with exact-byte undo safety, run shell commands, and connect MCP servers across four environments that share one Openmi Cloud account:
+
+1. **Windows Desktop (`Openmi-Desktop`)** — Standalone local-first Windows desktop coding agent (`.exe` installer) with PathGuard sandboxing, live reviewable diffs, exact-byte `/undo`, MCP servers, local BYOK, and Openmi Cloud sync.
+2. **Android (`Openmi-Android`)** — Native Kotlin app with Material 3 UI and an embedded local Linux shell (Alpine or Ubuntu), slash commands, Skills screen, project rules, hooks, MCP screen, custom agents, undo checkpoints, and chat export.
+3. **Terminal CLI (`Openmi-cli`)** — Native Rust (`ratatui`) interactive terminal UI and headless CI/CD coding agent for macOS, Linux, Windows, and Android Termux (`aarch64`). *(Note: Terminal CLI downloads are periodically updated; check https://www.openmi.space/download for live status.)*
+4. **Web Repo Chat (`/try`)** — Read-only browser chat for inspecting any public GitHub repository with zero install and no sign-up required.
+
+All Openmi client apps are MIT open-source and connect to the shared Openmi Cloud backend for authentication, synced BYOK providers, model routing, and quota management.
+
+---
+
+## 2. Platforms & Installation
+
+### Windows Desktop
+- Download page: https://www.openmi.space/download#desktop
+- Latest release: https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/latest
+- Repository: https://github.com/LOWENDLAGANI/Openmi-Desktop
+- Install steps:
+  1. Download `Openmi-Desktop-Setup-*-x64.exe` from GitHub Releases.
+  2. Run the installer (includes an optional "Open with Openmi" folder context menu).
+  3. Open a project folder and sign in to Openmi Cloud or configure local BYOK in Settings.
+
+### Android
+- Download page: https://www.openmi.space/download#android
+- Direct APK: https://www.openmi.space/apk (redirects to latest GitHub Release `openmi-android.apk`)
+- Checksums: https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/SHA256SUMS.txt
+- Repository: https://github.com/LOWENDLAGANI/Openmi-Android
+- Install steps:
+  1. Download `openmi-android.apk`.
+  2. Open from browser or Files app and allow unknown sources if prompted.
+  3. Install and select Alpine or Ubuntu for the built-in Linux environment.
+
+### Terminal CLI
+- Download page: https://www.openmi.space/download#cli
+- Repository: https://github.com/LOWENDLAGANI/Openmi-cli
+- Package install:
+  ```bash
+  npm install -g @minetallestmc/openmi
+  openmi login
+  openmi
+  ```
+- Also supports Android Termux (`aarch64`) natively with zero OpenSSL issues.
+
+### Web Repo Chat
+- URL: https://www.openmi.space/try
+- Paste any public GitHub repository URL to ask questions and explore code directly in the browser without installing anything.
+
+---
+
+## 3. Pricing, Free Quota & Billing
+
+Pricing page: https://www.openmi.space/pay
+
+- **Starter (Free):** 2,000,000 (2M) free starter tokens on sign-up. No credit card required. No daily reset.
+- **15-Day Pass:** RM 14.99 (one-time payment, no auto-renewal). Access to all Paid models for 15 days.
+- **30-Day Pro Pass:** RM 29 (one-time payment, no auto-renewal). Access to all Paid models for 30 days.
+- **30-Day Ultra Pass:** RM 89 (one-time payment, no auto-renewal). Access to all Paid & Ultra models for 30 days.
+- **Quota Top-Up (Wallet):** RM 1 = 1,000,000 never-expiring tokens.
+- **BYOK (Bring Your Own Key):** 0x Openmi token cost. Connect your own API keys at https://www.openmi.space/provider.
+- **Payment methods:** SociaBuzz and PayGate.to (local currency conversion shown on `/pay`).
+- **Auto-renewal:** None. Every pass is a one-time payment.
+- **Refund policy:** Non-refundable once provisioned (https://www.openmi.space/refund-policy). Users are encouraged to test with the 2M free starter tokens first.
+
+---
+
+## 4. OpenAI-Compatible Cloud API
+
+API documentation: https://www.openmi.space/docs/api
+Live model catalog: https://www.openmi.space/models
+
+Openmi exposes an OpenAI-compatible HTTP API backed by your Openmi API credit balance:
+
+- **Base URL:** `https://www.openmi.space/api/v1`
+- **Chat Completions:** `POST https://www.openmi.space/api/v1/chat/completions` (supports `stream: true` SSE and standard JSON responses)
+- **List Models:** `GET https://www.openmi.space/api/v1/models`
+- **Authentication:** `Authorization: Bearer opm_live_...`
+- **API Keys:** Create multiple named, optionally expiring API keys and inspect request history in the Dashboard (`/dashboard` → API Keys).
+- **Safety:** Enforces prompt budget checks, `max_tokens` caps, and mid-stream balance auto-cutoff so spending never exceeds available credits.
+
+Example `curl`:
+```bash
+curl https://www.openmi.space/api/v1/chat/completions \
+  -H "Authorization: Bearer opm_live_YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gpt-4o-mini",
+    "messages": [{"role": "user", "content": "Explain PathGuard in one sentence."}]
+  }'
+```
+
+---
+
+## 5. Commands & Workflows
+
+### Interactive Slash Commands (CLI & Android)
+- `/plan` — Plan changes before editing (read-only planning mode).
+- `/diff` — View session diffs.
+- `/undo [file|run_id]` — Exact-byte rollback preserving UTF-8 BOM and CRLF line endings.
+- `/model [name]` — Switch AI model or BYOK provider.
+- `/skills` — List, install, remove, and reload Markdown skills.
+- `/agents` — List and inspect built-in and custom helper agents.
+- `/rewind` — Restore an earlier turn (chat only, files only, or both).
+- `/context` — Inspect context window usage.
+- `/compact` — Summarize older messages to free context space (Android).
+- `/status` — Show session, model, permission mode, and folder trust status.
+- `/doctor` — Diagnose local setup issues.
+- `/export [md|json]` — Export conversation as Markdown or JSON.
+- `/add-dir <path>` — Grant session access to an additional directory.
+- `/permissions` — Inspect and edit permission mode and allow/ask/block rules.
+- `/mcp` / `/mcp add` — Manage local stdio or remote HTTP MCP servers.
+- `/<skill-name> [args]` — Invoke any installed skill.
+
+### Terminal Subcommands (CLI)
+- `openmi run "<prompt>" --json` — Headless JSONL execution for CI/CD (GitHub Actions, GitLab CI, shell scripts).
+- `openmi skills list` — List installed skills and sources.
+- `openmi skills install <file-or-url> [--project] [--force]` — Install a skill from a local `.md` file or HTTPS URL.
+- `openmi skills remove <name> [--project]` — Remove a skill.
+- `openmi import-claude [--dry-run] [--force]` — Preview or copy Claude Code project config into `.openmi/`.
+- `openmi mcp add` — Configure an MCP server from the terminal.
+
+---
+
+## 6. Project Rules, Trust & Sandboxing
+
+### Project Rules
+Openmi automatically reads project instructions once a folder is trusted:
+- Root priority order: `OPENMI.md` → `CLAUDE.md` → `AGENTS.md`.
+- Subfolder rules: When reading or editing inside a subdirectory, Openmi also loads that subdirectory's rule file.
+- File includes: Write `@path/to/file.md` inside a rule file to include other Markdown files (up to 5 levels deep, cycle-safe).
+
+### PathGuard & Permissions
+`PathGuard` confines file tools to the active workspace. Modes:
+- `read-only` — Inspect files only.
+- `ask` — Confirm writes and shell commands (default).
+- `trusted` — Auto-approve actions (`--yes`).
+- `full access` (Android) — Requires a typed confirmation phrase.
+Fine-grained allow/ask/block rules live in `.openmi/settings.json`.
+
+### Folder Trust
+Until you explicitly trust a workspace folder, the CLI loads **no** project rule files, project skills/commands/agents (`.openmi/`, `.claude/`), project hooks, or project MCP servers (`.openmi/mcp.json`, `.mcp.json`). Global configuration under `~/.config/openmi/` still loads.
+
+---
+
+## 7. Extensibility: Skills, Agents, Hooks & MCP
+
+- **Skills:** Plain Markdown files with YAML frontmatter stored globally (`~/.config/openmi/skills/`) or per-project (`.openmi/skills/`, `.claude/skills/`, `.claude/commands/`). Guide: https://www.openmi.space/features/skills
+- **Custom Helper Agents:** Built-in helpers (`explore`, `researcher`, `worker`) plus custom Markdown agent definitions in `.openmi/agents/`, `~/.config/openmi/agents/`, or `.claude/agents/` specifying `name`, `description`, `tools`, and optional `model`.
+- **Hooks:** Shell commands in `.openmi/settings.json` or `~/.config/openmi/settings.json` triggered on `PreToolUse`, `PostToolUse`, `Stop`, `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PermissionRequest`, `PreCompact`, `Notification`, and `SubagentStop`. A non-zero exit from `PreToolUse` blocks the tool call.
+- **MCP Servers:** Configured in `~/.config/openmi/mcp.json`, `.openmi/mcp.json`, or `.mcp.json`. Supports local stdio and remote HTTP MCP servers with OAuth sign-in.
+- **Claude Code Compatibility:** Openmi natively reads `CLAUDE.md`, `.claude/skills`, `.claude/commands`, `.claude/agents`, and `.mcp.json`. Run `openmi import-claude --dry-run` to preview copying them into `.openmi/` (creates automatic timestamped backups before modifying anything). Guide: https://www.openmi.space/features/claude-code
+
+---
+
+## 8. Cloud-Synced BYOK (Bring Your Own Key)
+
+Manage at: https://www.openmi.space/provider
+Feature guide: https://www.openmi.space/features/byok
+
+- Supports any OpenAI-compatible provider: OpenRouter, DeepSeek, Groq, Google Gemini, Mistral, Cerebras, SambaNova, OpenAI, and custom endpoints.
+- Keys are encrypted with AES-256-GCM and synced across Desktop, Android, and CLI.
+- Costs **0x Openmi tokens**.
+
+---
+
+## 9. Web Search & Researcher Sub-agent
+
+Openmi CLI and Android include built-in read-only web research tools backed by the authenticated, rate-limited Openmi Cloud search proxy:
+- `web_search` — Search documentation, releases, and errors with `max_results` (up to 10), `domains` filter, and `recency` (`day`, `week`, `month`, `year`).
+- `web_fetch` — Fetch clean Markdown/text from public web pages (HTTPS-only on Android, SSRF-protected on CLI, capped at 16 KB).
+- `spawn_agent` (`subagent_type: "researcher"`) — Isolated read-only research sub-agent that searches, cross-checks sources, and returns a cited summary.
+
+---
+
+## 10. Quick Links
+
+- Website: https://www.openmi.space/
+- Documentation: https://www.openmi.space/docs
+- Platforms Guide: https://www.openmi.space/docs/platforms
+- API Reference: https://www.openmi.space/docs/api
+- FAQ: https://www.openmi.space/docs/faq
+- Features Directory: https://www.openmi.space/features
+- Models: https://www.openmi.space/models
+- Pricing: https://www.openmi.space/pay
+- Download: https://www.openmi.space/download
+- System Status: https://www.openmi.space/status
+- Changelog: https://www.openmi.space/changelog
+- Support: https://www.openmi.space/support

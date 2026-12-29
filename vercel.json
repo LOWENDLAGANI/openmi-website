@@ -2,8 +2,24 @@
   "buildCommand": "node scripts/assemble-dist.mjs",
   "outputDirectory": "dist",
   "redirects": [
+    { "source": "/index.html", "destination": "/", "permanent": true },
     { "source": "/waitlist", "destination": "/download", "permanent": true },
     { "source": "/waitlist.html", "destination": "/download", "permanent": true },
+    { "source": "/try.html", "destination": "/try", "permanent": true },
+    { "source": "/download.html", "destination": "/download", "permanent": true },
+    { "source": "/pay.html", "destination": "/pay", "permanent": true },
+    { "source": "/provider.html", "destination": "/provider", "permanent": true },
+    { "source": "/privacy.html", "destination": "/privacy", "permanent": true },
+    { "source": "/terms.html", "destination": "/terms", "permanent": true },
+    { "source": "/refund-policy.html", "destination": "/refund-policy", "permanent": true },
+    { "source": "/support.html", "destination": "/support", "permanent": true },
+    { "source": "/docs.html", "destination": "/docs", "permanent": true },
+    { "source": "/models.html", "destination": "/models", "permanent": true },
+    { "source": "/changelog.html", "destination": "/changelog", "permanent": true },
+    { "source": "/status.html", "destination": "/status", "permanent": true },
+    { "source": "/features/index.html", "destination": "/features", "permanent": true },
+    { "source": "/features/:slug.html", "destination": "/features/:slug", "permanent": true },
+    { "source": "/docs/:slug.html", "destination": "/docs/:slug", "permanent": true },
     { "source": "/apk", "destination": "https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/openmi-android.apk", "permanent": false },
     { "source": "/download/android", "destination": "https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/openmi-android.apk", "permanent": false }
   ],
@@ -28,9 +44,13 @@
     { "source": "/refund-policy", "destination": "/refund-policy.html" },
     { "source": "/support", "destination": "/support.html" },
     { "source": "/docs", "destination": "/docs.html" },
+    { "source": "/docs/api", "destination": "/docs/api.html" },
+    { "source": "/docs/faq", "destination": "/docs/faq.html" },
+    { "source": "/docs/platforms", "destination": "/docs/platforms.html" },
     { "source": "/models", "destination": "/models.html" },
     { "source": "/changelog", "destination": "/changelog.html" },
     { "source": "/status", "destination": "/status.html" },
+    { "source": "/features", "destination": "/features/index.html" },
     { "source": "/features/tui", "destination": "/features/tui.html" },
     { "source": "/features/undo-checkpoints", "destination": "/features/undo-checkpoints.html" },
     { "source": "/features/headless-ci", "destination": "/features/headless-ci.html" },
@@ -55,6 +75,18 @@
       ]
     },
     {
+      "source": "/(dashboard|settings|verify|login|receipt|claim)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
       "source": "/(.*)\\.(css|js)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
@@ -73,8 +105,15 @@
       ]
     },
     {
-      "source": "/(robots\\.txt|sitemap\\.xml)",
+      "source": "/(robots\\.txt|sitemap\\.xml|llms\\.txt|llms-full\\.txt)",
       "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=3600" }
+      ]
+    },
+    {
+      "source": "/(.*)\\.md",
+      "headers": [
+        { "key": "Content-Type", "value": "text/markdown; charset=utf-8" },
         { "key": "Cache-Control", "value": "public, max-age=3600" }
       ]
     }

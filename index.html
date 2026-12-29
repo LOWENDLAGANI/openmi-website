@@ -5,44 +5,93 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta name="theme-color" content="#f8f6f1" />
-  <meta name="description" content="Openmi — Making for everyone. An AI coding agent for Android, Terminal CLI, and read-only Web Repo Chat. Start with 2M free starter tokens, no card required. MIT open-source clients." />
-  <title>Openmi — Making for everyone | AI Coding Agent for Android, Terminal, and Web</title>
+  <meta name="description" content="Openmi — Making for everyone. An AI coding agent for Windows Desktop, Android, Terminal CLI, and read-only Web Repo Chat. Start with 2M free starter tokens, no card required. MIT open-source clients." />
+  <title>Openmi — Making for everyone | AI Coding Agent for Desktop, Android, Terminal, and Web</title>
   <link rel="canonical" href="https://www.openmi.space/" />
+  <link rel="alternate" type="text/plain" href="https://www.openmi.space/llms.txt" title="LLM Index" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Openmi" />
   <meta property="og:title" content="Openmi — Making for everyone" />
-  <meta property="og:description" content="Making for everyone. Edit code, run shell commands, and inspect GitHub repos across Android, terminal, and read-only browser repo chat. Start with 2M free tokens." />
+  <meta property="og:description" content="Making for everyone. Edit code, run shell commands, and inspect GitHub repos across Windows Desktop, Android, terminal, and read-only browser repo chat. Start with 2M free tokens." />
   <meta property="og:url" content="https://www.openmi.space/" />
   <meta property="og:image" content="https://www.openmi.space/og-image.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Openmi — Making for everyone. AI coding agent on Android, Terminal CLI, and Web." />
+  <meta property="og:image:alt" content="Openmi — Making for everyone. AI coding agent on Desktop, Android, Terminal CLI, and Web." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Openmi — Making for everyone" />
-  <meta name="twitter:description" content="Making for everyone. Edit code, run shell commands, and inspect GitHub repos across Android, terminal, and read-only browser repo chat." />
+  <meta name="twitter:description" content="Making for everyone. Edit code, run shell commands, and inspect GitHub repos across Windows Desktop, Android, terminal, and read-only browser repo chat." />
   <meta name="twitter:image" content="https://www.openmi.space/og-image.jpg" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "WebSite",
+        "@type": "Organization",
+        "@id": "https://www.openmi.space/#organization",
         "name": "Openmi",
-        "url": "https://www.openmi.space/"
+        "url": "https://www.openmi.space/",
+        "logo": "https://www.openmi.space/logo.svg",
+        "email": "support@openmi.space",
+        "sameAs": [
+          "https://github.com/LOWENDLAGANI",
+          "https://github.com/LOWENDLAGANI/Openmi-Desktop",
+          "https://github.com/LOWENDLAGANI/Openmi-Android",
+          "https://github.com/LOWENDLAGANI/Openmi-cli",
+          "https://github.com/LOWENDLAGANI/openmi-website"
+        ]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://www.openmi.space/#website",
+        "name": "Openmi",
+        "url": "https://www.openmi.space/",
+        "publisher": { "@id": "https://www.openmi.space/#organization" }
       },
       {
         "@type": "SoftwareApplication",
         "name": "Openmi",
-        "operatingSystem": "Android, Windows, Linux, macOS, Web",
+        "operatingSystem": "Windows, Android, Linux, macOS, Web",
         "applicationCategory": "DeveloperApplication",
         "url": "https://www.openmi.space/",
         "downloadUrl": "https://www.openmi.space/download",
+        "license": "https://opensource.org/licenses/MIT",
+        "author": { "@id": "https://www.openmi.space/#organization" },
         "offers": {
           "@type": "Offer",
           "price": "0",
           "priceCurrency": "MYR"
         },
-        "description": "Making for everyone. AI coding agent for Android, Terminal CLI, and read-only Web Repo Chat."
+        "description": "Making for everyone. MIT open-source AI coding agent for Windows Desktop, Android, Terminal CLI, and read-only Web Repo Chat, plus an OpenAI-compatible Cloud API."
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Do passes auto-renew?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Every pass is a one-time payment."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does BYOK cost Openmi tokens?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. 0 tokens. Keys are AES-256-GCM encrypted on Providers (https://www.openmi.space/provider)."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What is the refund policy?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Non-refundable once provisioned. Test with 2M free tokens first."
+            }
+          }
+        ]
       }
     ]
   }
@@ -534,6 +583,7 @@
             <div class="lp-foot-heading">Resources</div>
             <ul class="lp-foot-list">
               <li><a href="/docs">Documentation</a></li>
+              <li><a href="/features">Features</a></li>
               <li><a href="/changelog">Changelog</a></li>
               <li><a href="/status">System Status</a></li>
               <li><a href="/support">Support</a></li>
