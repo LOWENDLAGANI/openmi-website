@@ -1,7 +1,7 @@
 {
-  "version": "0.4.0",
-  "cli": "0.4.0",
+  "version": "1.7.4",
   "android": "1.7.2",
-  "desktop": "1.0.0",
+  "desktop": "1.7.4",
+  "desktop_exe_url": "https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/download/v1.7.4/Openmi-Desktop-Setup-1.7.4-x64.exe",
   "starter_tokens": "2M"
 }

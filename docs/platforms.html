@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta name="theme-color" content="#F7F5F0" />
-  <meta name="description" content="Compare and install Openmi across Windows Desktop (.exe), Android (Kotlin APK + embedded Alpine/Ubuntu Linux), Terminal CLI (Rust TUI & Termux), and read-only Web Repo Chat." />
+  <meta name="description" content="Compare and install Openmi across Windows Desktop (.exe), Android (Kotlin APK + embedded Alpine/Ubuntu Linux), and read-only Web Repo Chat." />
   <title>Platforms &amp; Installation Guide | Openmi Docs</title>
   <link rel="canonical" href="https://www.openmi.space/docs/platforms" />
   <link rel="alternate" type="text/markdown" href="https://www.openmi.space/docs/platforms.md" title="Markdown version" />
@@ -13,7 +13,7 @@
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="Openmi" />
   <meta property="og:title" content="Platforms &amp; Installation Guide | Openmi Docs" />
-  <meta property="og:description" content="Side-by-side comparison and setup steps for Openmi Windows Desktop, Android, Terminal CLI, and Web Repo Chat." />
+  <meta property="og:description" content="Side-by-side comparison and setup steps for Openmi Windows Desktop, Android, and Web Repo Chat." />
   <meta property="og:url" content="https://www.openmi.space/docs/platforms" />
   <meta property="og:image" content="https://www.openmi.space/og-image.jpg" />
   <meta property="og:image:width" content="1200" />
@@ -21,7 +21,7 @@
   <meta property="og:image:alt" content="Openmi Platforms and Installation Guide" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Platforms &amp; Installation Guide | Openmi Docs" />
-  <meta name="twitter:description" content="Install and compare Openmi on Windows Desktop, Android, Terminal CLI, and Web." />
+  <meta name="twitter:description" content="Install and compare Openmi on Windows Desktop, Android, and Web." />
   <meta name="twitter:image" content="https://www.openmi.space/og-image.jpg" />
   <script type="application/ld+json">
   {
@@ -30,7 +30,7 @@
       {
         "@type": "TechArticle",
         "headline": "Openmi Platforms & Installation Guide",
-        "description": "Comparison and installation guide for Openmi across Windows Desktop, Android, Terminal CLI, and Web Repo Chat.",
+        "description": "Comparison and installation guide for Openmi across Windows Desktop, Android, and Web Repo Chat.",
         "url": "https://www.openmi.space/docs/platforms",
         "author": { "@type": "Organization", "name": "Openmi", "url": "https://www.openmi.space/" },
         "publisher": { "@type": "Organization", "name": "Openmi", "url": "https://www.openmi.space/" }
@@ -82,7 +82,7 @@
         <header style="margin-bottom:24px;">
           <div class="section-kicker">Platforms</div>
           <h1 class="section-title" style="font-size:clamp(28px,4vw,40px);margin-bottom:8px;">Platforms &amp; Installation</h1>
-          <p class="section-desc" style="margin:0;">Four MIT open-source clients sharing one Openmi Cloud account, synced BYOK providers, and consistent safety controls.</p>
+          <p class="section-desc" style="margin:0;">Three MIT open-source clients sharing one Openmi Cloud account, synced BYOK providers, and consistent safety controls.</p>
           <div class="ref-meta-links">
             <a href="/download" class="btn btn-hero">Download Openmi</a>
             <a href="/docs/platforms.md" class="btn btn-secondary">Markdown (.md)</a>
@@ -116,12 +116,6 @@
                   <td>Cloud BYOK, MCP screen, Skills</td>
                 </tr>
                 <tr>
-                  <td><strong>Terminal CLI</strong></td>
-                  <td>Rust binary / npm</td>
-                  <td>Interactive TUI &amp; headless CI (<code>--json</code>)</td>
-                  <td>Cloud BYOK, stdio &amp; HTTP MCP</td>
-                </tr>
-                <tr>
                   <td><strong>Web Repo Chat</strong></td>
                   <td>Browser (<code>/try</code>)</td>
                   <td>Read-only GitHub repository chat</td>
@@ -136,7 +130,7 @@
           <h2>1. Windows Desktop (<code>Openmi-Desktop</code>)</h2>
           <p>Standalone local-first Windows coding agent with PathGuard sandboxing, live reviewable diffs, exact-byte <code>/undo</code>, MCP servers, local BYOK, and Openmi Cloud.</p>
           <ol>
-            <li>Download <code>Openmi-Desktop-Setup-*-x64.exe</code> from <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.</li>
+            <li>Download the latest <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/download/v1.7.4/Openmi-Desktop-Setup-1.7.4-x64.exe" data-openmi-desktop-download>Windows installer (<code>.exe</code>)</a>.</li>
             <li>Run the installer (includes optional <strong>Open with Openmi</strong> folder context menu).</li>
             <li>Open any project folder and sign in to Openmi Cloud or configure local BYOK in Settings.</li>
           </ol>
@@ -152,14 +146,8 @@
           </ol>
         </section>
 
-        <section class="ref-card" id="cli">
-          <h2>3. Terminal CLI (<code>Openmi-cli</code>)</h2>
-          <p>Native Rust <code>ratatui</code> interactive TUI and headless CI coding agent for macOS, Linux, Windows, and Android Termux (<code>aarch64</code>). Supports <code>/plan</code>, <code>/undo</code>, <code>/rewind</code>, MCP servers, and Claude Code project import. Check <a href="/download#cli">Download</a> for current release status.</p>
-          <p>Related guides: <a href="/features/tui">Interactive Rust TUI</a>, <a href="/features/headless-ci">Headless CI/CD</a>, <a href="/features/termux">Android Termux</a>.</p>
-        </section>
-
         <section class="ref-card" id="web">
-          <h2>4. Web Repo Chat (<code>/try</code>)</h2>
+          <h2>3. Web Repo Chat (<code>/try</code>)</h2>
           <p>Open <a href="/try">www.openmi.space/try</a> and paste any public GitHub repository URL to inspect code and ask questions directly in your browser without installing anything or signing up.</p>
         </section>
       </div>

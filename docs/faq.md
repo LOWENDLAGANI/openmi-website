@@ -5,7 +5,7 @@ Canonical URL: https://www.openmi.space/docs/faq
 ## General
 
 ### What is Openmi?
-Openmi is an MIT open-source AI coding agent and OpenAI-compatible AI cloud platform available on Windows Desktop, Android (with a built-in Alpine/Ubuntu Linux shell), Terminal CLI (Rust TUI & headless CI), and read-only Web Repo Chat.
+Openmi is an MIT open-source AI coding agent and OpenAI-compatible AI cloud platform available on Windows Desktop, Android (with a built-in Alpine/Ubuntu Linux shell), and read-only Web Repo Chat.
 
 ### Is Openmi free to try?
 Yes. Every new account starts with 2,000,000 (2M) free starter tokens with no credit card required and no daily reset. You can also try read-only Web Repo Chat at https://www.openmi.space/try without signing up, or use your own API keys (BYOK) at 0x Openmi token cost.
@@ -13,7 +13,6 @@ Yes. Every new account starts with 2,000,000 (2M) free starter tokens with no cr
 ### Which platforms does Openmi support?
 - Windows Desktop (`.exe` installer, `Openmi-Desktop`)
 - Android (native Kotlin APK with embedded Alpine/Ubuntu Linux shell, `Openmi-Android`)
-- Terminal CLI (macOS, Linux, Windows, and Android Termux `aarch64`, `Openmi-cli`)
 - Web Repo Chat (any modern browser at https://www.openmi.space/try)
 
 ## Pricing & Billing

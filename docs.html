@@ -215,7 +215,7 @@
       <div class="docs-layout">
         <aside class="docs-toc" aria-label="Documentation sections">
           <div class="docs-toc-title">On this page</div>
-          <a href="#quickstart">Quickstart (CLI &amp; Android)</a>
+          <a href="#quickstart">Quickstart (Desktop &amp; Android)</a>
           <a href="#commands">Commands &amp; slash commands</a>
           <a href="#project-guides">Project rules &amp; includes</a>
           <a href="#permissions">PathGuard &amp; Permissions</a>
@@ -247,20 +247,11 @@
 
           <section class="docs-section" id="quickstart">
             <h2>1. Quickstart</h2>
-            <h3>CLI</h3>
-            <div class="docs-code-block">
-              <div class="docs-code-head">
-                <span>bash <span class="docs-scroll-hint">scroll &rarr;</span></span>
-                <button type="button" class="copy-btn" data-copy="npm install -g @minetallestmc/openmi&#10;openmi login&#10;openmi" aria-label="Copy quickstart commands">
-                  <span data-copy-label>Copy</span>
-                </button>
-              </div>
-              <div class="docs-code-scroll-wrap">
-                <pre class="docs-pre">npm install -g @minetallestmc/openmi
-openmi login
-openmi</pre>
-              </div>
-            </div>
+            <h3>Windows Desktop</h3>
+            <p>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/download/v1.7.4/Openmi-Desktop-Setup-1.7.4-x64.exe" data-openmi-desktop-download class="btn btn-hero" style="margin-right:8px;">Download for Windows (.exe)</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Releases</a>
+            </p>
             <h3>Android</h3>
             <p>
               <a href="https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/openmi-android.apk" class="btn btn-hero" style="margin-right:8px;">Download APK</a>
@@ -268,13 +259,13 @@ openmi</pre>
             </p>
             <h3>Coming from Claude Code?</h3>
             <p>
-              Nothing to convert first. Openmi reads <code>CLAUDE.md</code>, <code>.claude/skills</code>, <code>.claude/commands</code>, <code>.claude/agents</code>, and <code>.mcp.json</code> in a folder you trust. Run <code>openmi import-claude --dry-run</code> to preview a copy into <code>.openmi/</code>. See <a href="/features/claude-code">Coming from Claude Code</a>.
+              Nothing to convert first. Openmi reads <code>CLAUDE.md</code>, <code>.claude/skills</code>, <code>.claude/commands</code>, <code>.claude/agents</code>, and <code>.mcp.json</code> in a folder you trust. See <a href="/features/claude-code">Coming from Claude Code</a>.
             </p>
           </section>
 
           <section class="docs-section" id="commands">
             <h2>2. Commands</h2>
-            <h3>Slash commands (CLI)</h3>
+            <h3>Slash commands</h3>
             <table class="docs-table">
               <thead>
                 <tr><th>Command</th><th>Action</th></tr>

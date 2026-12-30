@@ -32,7 +32,7 @@ for (const entry of readdirSync(rootDir)) {
   cpSync(fullPath, join(distDir, entry));
 }
 
-async function fetchLatestReleaseVersion(repo) {
+async function fetchLatestRelease(repo) {
   const headers = {
     Accept: "application/vnd.github+json",
     "User-Agent": "openmi-website-build",
@@ -48,7 +48,15 @@ async function fetchLatestReleaseVersion(repo) {
     if (!resp.ok) return null;
     const data = await resp.json();
     const tag = typeof data?.tag_name === "string" ? data.tag_name.trim().replace(/^v/i, "") : "";
-    return /^\d+\.\d+\.\d+/.test(tag) ? tag : null;
+    const version = /^\d+\.\d+\.\d+/.test(tag) ? tag : null;
+    const assets = Array.isArray(data?.assets) ? data.assets : [];
+    const exeAsset = assets.find(
+      (a) => typeof a?.name === "string" && a.name.toLowerCase().endsWith(".exe") && typeof a?.browser_download_url === "string",
+    );
+    return {
+      version,
+      exeUrl: exeAsset ? exeAsset.browser_download_url : null,
+    };
   } catch {
     return null;
   }
@@ -57,41 +65,53 @@ async function fetchLatestReleaseVersion(repo) {
 const versionFile = join(rootDir, "version.json");
 const fallbackVersions = existsSync(versionFile)
   ? JSON.parse(readFileSync(versionFile, "utf8"))
-  : { version: "0.3.27", cli: "0.3.27", android: "1.4.7" };
+  : { version: "1.7.4", android: "1.7.2", desktop: "1.7.4" };
 
 const skipGithubFetch = (process.env.SKIP_GITHUB_VERSION_FETCH || "").trim().toLowerCase() === "true";
-const [liveCli, liveAndroid, liveDesktop] = skipGithubFetch
-  ? [null, null, null]
+const [liveAndroidRel, liveDesktopRel] = skipGithubFetch
+  ? [null, null]
   : await Promise.all([
-      fetchLatestReleaseVersion("LOWENDLAGANI/Openmi-cli"),
-      fetchLatestReleaseVersion("LOWENDLAGANI/Openmi-Android"),
-      fetchLatestReleaseVersion("LOWENDLAGANI/Openmi-Desktop"),
+      fetchLatestRelease("LOWENDLAGANI/Openmi-Android"),
+      fetchLatestRelease("LOWENDLAGANI/Openmi-Desktop"),
     ]);
 
-const resolvedCli = liveCli || fallbackVersions.cli || fallbackVersions.version;
-const resolvedAndroid = liveAndroid || fallbackVersions.android;
-const resolvedDesktop = liveDesktop || fallbackVersions.desktop || "1.0.0";
+const resolvedAndroid = liveAndroidRel?.version || fallbackVersions.android || "1.7.2";
+const resolvedDesktop = liveDesktopRel?.version || fallbackVersions.desktop || "1.7.4";
+const resolvedDesktopExeUrl =
+  liveDesktopRel?.exeUrl ||
+  fallbackVersions.desktop_exe_url ||
+  `https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/download/v${resolvedDesktop}/Openmi-Desktop-Setup-${resolvedDesktop}-x64.exe`;
 const resolvedStarterTokens = fallbackVersions.starter_tokens || "2M";
 
 const generatedVersionPayload = {
-  version: resolvedCli,
-  cli: resolvedCli,
+  version: resolvedDesktop,
   android: resolvedAndroid,
   desktop: resolvedDesktop,
+  desktop_exe_url: resolvedDesktopExeUrl,
   starter_tokens: resolvedStarterTokens,
 };
 writeFileSync(join(distDir, "version.json"), `${JSON.stringify(generatedVersionPayload, null, 2)}\n`, "utf8");
 console.log(
-  `Generated dist/version.json (cli=${resolvedCli}${liveCli ? " [github]" : " [fallback]"}, android=${resolvedAndroid}${liveAndroid ? " [github]" : " [fallback]"}, desktop=${resolvedDesktop}${liveDesktop ? " [github]" : " [fallback]"})`,
+  `Generated dist/version.json (android=${resolvedAndroid}${liveAndroidRel?.version ? " [github]" : " [fallback]"}, desktop=${resolvedDesktop}${liveDesktopRel?.version ? " [github]" : " [fallback]"})`,
 );
 
 const distNavPath = join(distDir, "nav.js");
 if (existsSync(distNavPath)) {
   let navSrc = readFileSync(distNavPath, "utf8");
-  if (resolvedCli) {
+  if (resolvedDesktop) {
     navSrc = navSrc.replace(
       /const DEFAULT_VERSION = "[^"]+";/,
-      `const DEFAULT_VERSION = ${JSON.stringify(String(resolvedCli))};`,
+      `const DEFAULT_VERSION = ${JSON.stringify(String(resolvedDesktop))};`,
+    );
+    navSrc = navSrc.replace(
+      /const DEFAULT_DESKTOP_VERSION = "[^"]+";/,
+      `const DEFAULT_DESKTOP_VERSION = ${JSON.stringify(String(resolvedDesktop))};`,
+    );
+  }
+  if (resolvedDesktopExeUrl) {
+    navSrc = navSrc.replace(
+      /const DEFAULT_DESKTOP_EXE_URL = "[^"]+";/,
+      `const DEFAULT_DESKTOP_EXE_URL = ${JSON.stringify(String(resolvedDesktopExeUrl))};`,
     );
   }
   if (resolvedAndroid) {
@@ -100,22 +120,22 @@ if (existsSync(distNavPath)) {
       `const DEFAULT_ANDROID_VERSION = ${JSON.stringify(String(resolvedAndroid))};`,
     );
   }
-  if (resolvedDesktop) {
-    navSrc = navSrc.replace(
-      /const DEFAULT_DESKTOP_VERSION = "[^"]+";/,
-      `const DEFAULT_DESKTOP_VERSION = ${JSON.stringify(String(resolvedDesktop))};`,
-    );
-  }
   writeFileSync(distNavPath, navSrc, "utf8");
 }
 
 const distLandingPath = join(distDir, "landing.js");
 if (existsSync(distLandingPath)) {
   let landingSrc = readFileSync(distLandingPath, "utf8");
-  if (resolvedCli) {
+  if (resolvedDesktop) {
     landingSrc = landingSrc.replace(
-      /cliVersion:\s*"[^"]+"/,
-      `cliVersion: ${JSON.stringify(String(resolvedCli))}`,
+      /desktopVersion:\s*"[^"]+"/,
+      `desktopVersion: ${JSON.stringify(String(resolvedDesktop))}`,
+    );
+  }
+  if (resolvedDesktopExeUrl) {
+    landingSrc = landingSrc.replace(
+      /desktopExeUrl:\s*"[^"]+"/,
+      `desktopExeUrl: ${JSON.stringify(String(resolvedDesktopExeUrl))}`,
     );
   }
   if (resolvedAndroid) {

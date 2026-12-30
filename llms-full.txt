@@ -8,12 +8,11 @@ GitHub organization: https://github.com/LOWENDLAGANI
 
 ## 1. What is Openmi?
 
-Openmi ("Making for everyone") is a multi-platform AI coding agent and OpenAI-compatible AI cloud platform. It lets developers read codebases, plan edits, modify files with exact-byte undo safety, run shell commands, and connect MCP servers across four environments that share one Openmi Cloud account:
+Openmi ("Making for everyone") is a multi-platform AI coding agent and OpenAI-compatible AI cloud platform. It lets developers read codebases, plan edits, modify files with exact-byte undo safety, run shell commands, and connect MCP servers across three environments that share one Openmi Cloud account:
 
 1. **Windows Desktop (`Openmi-Desktop`)** — Standalone local-first Windows desktop coding agent (`.exe` installer) with PathGuard sandboxing, live reviewable diffs, exact-byte `/undo`, MCP servers, local BYOK, and Openmi Cloud sync.
 2. **Android (`Openmi-Android`)** — Native Kotlin app with Material 3 UI and an embedded local Linux shell (Alpine or Ubuntu), slash commands, Skills screen, project rules, hooks, MCP screen, custom agents, undo checkpoints, and chat export.
-3. **Terminal CLI (`Openmi-cli`)** — Native Rust (`ratatui`) interactive terminal UI and headless CI/CD coding agent for macOS, Linux, Windows, and Android Termux (`aarch64`). *(Note: Terminal CLI downloads are periodically updated; check https://www.openmi.space/download for live status.)*
-4. **Web Repo Chat (`/try`)** — Read-only browser chat for inspecting any public GitHub repository with zero install and no sign-up required.
+3. **Web Repo Chat (`/try`)** — Read-only browser chat for inspecting any public GitHub repository with zero install and no sign-up required.
 
 All Openmi client apps are MIT open-source and connect to the shared Openmi Cloud backend for authentication, synced BYOK providers, model routing, and quota management.
 
@@ -22,11 +21,11 @@ All Openmi client apps are MIT open-source and connect to the shared Openmi Clou
 ## 2. Platforms & Installation
 
 ### Windows Desktop
-- Download page: https://www.openmi.space/download#desktop
+- Download page: https://www.openmi.space/download#desktop (always downloads the latest Windows `.exe` installer)
 - Latest release: https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/latest
 - Repository: https://github.com/LOWENDLAGANI/Openmi-Desktop
 - Install steps:
-  1. Download `Openmi-Desktop-Setup-*-x64.exe` from GitHub Releases.
+  1. Click "Download for Windows (.exe)" on https://www.openmi.space/download#desktop to download the latest `Openmi-Desktop-Setup-*-x64.exe`.
   2. Run the installer (includes an optional "Open with Openmi" folder context menu).
   3. Open a project folder and sign in to Openmi Cloud or configure local BYOK in Settings.
 
@@ -39,17 +38,6 @@ All Openmi client apps are MIT open-source and connect to the shared Openmi Clou
   1. Download `openmi-android.apk`.
   2. Open from browser or Files app and allow unknown sources if prompted.
   3. Install and select Alpine or Ubuntu for the built-in Linux environment.
-
-### Terminal CLI
-- Download page: https://www.openmi.space/download#cli
-- Repository: https://github.com/LOWENDLAGANI/Openmi-cli
-- Package install:
-  ```bash
-  npm install -g @minetallestmc/openmi
-  openmi login
-  openmi
-  ```
-- Also supports Android Termux (`aarch64`) natively with zero OpenSSL issues.
 
 ### Web Repo Chat
 - URL: https://www.openmi.space/try

@@ -11,25 +11,18 @@ Sub-guides:
 
 ## 1. Quickstart
 
-### CLI
-```bash
-npm install -g @minetallestmc/openmi
-openmi login
-openmi
-```
-
 ### Windows Desktop
-Download `Openmi-Desktop-Setup-*-x64.exe` from https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/latest, run the installer, open a project folder, and sign in to Openmi Cloud or configure local BYOK.
+Download the latest Windows installer (`.exe`) from https://www.openmi.space/download#desktop, run the installer, open a project folder, and sign in to Openmi Cloud or configure local BYOK.
 
 ### Android
 Download `openmi-android.apk` from https://www.openmi.space/apk (checksums at https://github.com/LOWENDLAGANI/Openmi-Android/releases/latest/download/SHA256SUMS.txt), install, and pick Alpine or Ubuntu for the built-in Linux shell.
 
 ### Coming from Claude Code
-Openmi reads `CLAUDE.md`, `.claude/skills`, `.claude/commands`, `.claude/agents`, and `.mcp.json` automatically in trusted folders. Run `openmi import-claude --dry-run` to preview copying them into `.openmi/`.
+Openmi reads `CLAUDE.md`, `.claude/skills`, `.claude/commands`, `.claude/agents`, and `.mcp.json` automatically in trusted folders.
 
 ## 2. Commands
 
-### Slash commands (CLI)
+### Slash commands
 - `/plan` — Plan changes before editing.
 - `/diff` — View session diffs.
 - `/undo [file|run_id]` — Exact-byte rollback.

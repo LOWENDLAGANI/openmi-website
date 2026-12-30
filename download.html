@@ -29,7 +29,7 @@
       {
         "@type": "SoftwareApplication",
         "name": "Openmi",
-        "operatingSystem": "Windows, Android, Linux, macOS, Web",
+        "operatingSystem": "Windows, Android, Web",
         "applicationCategory": "DeveloperApplication",
         "url": "https://www.openmi.space/download",
         "downloadUrl": "https://www.openmi.space/download",
@@ -54,11 +54,11 @@
   <style>
     .dl-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 20px;
       margin-top: 28px;
     }
-    @media (max-width: 860px) {
+    @media (max-width: 960px) {
       .dl-grid { grid-template-columns: 1fr; }
     }
     .dl-card {
@@ -111,49 +111,6 @@
       font-size: 14.5px;
       line-height: 1.6;
     }
-    .dl-tabs {
-      display: flex;
-      flex-wrap: nowrap;
-      gap: 6px;
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-    .dl-tabs::-webkit-scrollbar {
-      display: none;
-    }
-    .dl-tab {
-      flex: 0 0 auto;
-      padding: 6px 10px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--surface-subtle);
-      color: var(--ink-secondary);
-      font-family: var(--font-mono);
-      font-size: 12px;
-      font-weight: 500;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-    .dl-tab.is-active {
-      background: var(--accent);
-      color: var(--accent-ink);
-      border-color: var(--accent);
-    }
-    .dl-panel { display: none; }
-    .dl-panel.is-active { display: block; }
-    .dl-card .cmd-box {
-      flex-wrap: nowrap;
-      gap: 8px;
-      align-items: center;
-      padding: 10px 12px;
-    }
-    .dl-card .cmd-text {
-      white-space: nowrap;
-      overflow-x: auto;
-      font-size: 12px;
-      flex: 1 1 auto;
-      min-width: 0;
-    }
     .dl-actions {
       display: flex;
       flex-wrap: wrap;
@@ -181,76 +138,6 @@
       color: var(--accent);
       text-decoration-color: var(--accent);
     }
-    /* ── CLI under maintenance ── */
-    .dl-card.is-maintenance {
-      position: relative;
-      overflow: hidden;
-    }
-    .dl-card.is-maintenance::before {
-      content: "";
-      position: absolute;
-      inset: 0 0 auto 0;
-      height: 5px;
-      background: repeating-linear-gradient(
-        -45deg,
-        #f6c40a 0 12px,
-        #15130f 12px 24px
-      );
-    }
-    .dl-badge.is-maintenance {
-      background: #f6c40a;
-      color: #15130f;
-      border: 1px solid #15130f;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    .maint-sign-wrap {
-      display: flex;
-      justify-content: center;
-      padding: 6px 0 2px;
-    }
-    .maint-sign {
-      display: block;
-      width: 100%;
-      max-width: 440px;
-      height: auto;
-      transform: rotate(-1.4deg);
-      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.16));
-    }
-    .maint-note {
-      margin: 0;
-      color: var(--ink-secondary);
-      font-size: 13.5px;
-      line-height: 1.55;
-    }
-    .dl-card.is-maintenance .dl-tab,
-    .dl-card.is-maintenance .dl-tab.is-active {
-      background: var(--surface-subtle);
-      color: var(--ink-muted);
-      border-color: var(--border);
-      cursor: not-allowed;
-      opacity: 0.6;
-      text-decoration: line-through;
-    }
-    .maint-locked {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      padding: 12px 14px;
-      border: 1px dashed var(--border-strong);
-      border-radius: 8px;
-      background: var(--surface-subtle);
-      color: var(--ink-muted);
-      font-family: var(--font-mono);
-      font-size: 12px;
-      line-height: 1.4;
-      user-select: none;
-    }
-    .maint-locked svg {
-      flex-shrink: 0;
-      width: 15px;
-      height: 15px;
-    }
   </style>
 </head>
 <body>
@@ -270,23 +157,23 @@
           <article class="dl-card" id="desktop">
             <div class="dl-card-head">
               <h2>Windows Desktop</h2>
-              <span class="dl-badge is-available"><span data-openmi-desktop-version>v1.0.0</span></span>
+              <span class="dl-badge is-available"><span data-openmi-desktop-version>v1.7.4</span></span>
             </div>
             <p class="dl-desc">Standalone local-first Windows coding agent with PathGuard sandboxing, live reviewable diffs, exact-byte <code>/undo</code>, MCP servers, local BYOK, and Openmi Cloud.</p>
             <div class="dl-actions">
-              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-hero">Download for Windows (.exe)</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/download/v1.7.4/Openmi-Desktop-Setup-1.7.4-x64.exe" data-openmi-desktop-download class="btn btn-hero">Download for Windows (.exe)</a>
               <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Releases</a>
             </div>
             <details style="background:var(--surface-subtle);border:1px solid var(--border);border-radius:6px;padding:10px 12px;font-size:13px;color:var(--ink-secondary);">
               <summary style="cursor:pointer;font-weight:600;color:var(--ink);">Install steps</summary>
               <ol style="margin:8px 0 0;padding-left:18px;line-height:1.6;">
-                <li>Download <code>Openmi-Desktop-Setup-*-x64.exe</code> from Releases.</li>
+                <li>Download the latest Windows installer (<code>Openmi-Desktop-Setup-*-x64.exe</code>) above.</li>
                 <li>Run the installer (adds optional <strong>Open with Openmi</strong> folder context menu).</li>
                 <li>Pick a project folder and sign in to Openmi Cloud or configure local BYOK in Settings.</li>
               </ol>
             </details>
             <div class="dl-links">
-              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases" target="_blank" rel="noopener noreferrer">Notes</a>
+              <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/latest" target="_blank" rel="noopener noreferrer">Notes</a>
               <a href="https://github.com/LOWENDLAGANI/Openmi-Desktop" target="_blank" rel="noopener noreferrer">GitHub</a>
             </div>
           </article>
@@ -318,71 +205,6 @@
             </div>
           </article>
 
-          <!-- 2. Terminal CLI (under maintenance) -->
-          <article class="dl-card is-maintenance" id="cli" aria-describedby="cli-maintenance-note">
-            <div class="dl-card-head">
-              <h2>Terminal CLI</h2>
-              <span class="dl-badge is-maintenance">Under maintenance</span>
-            </div>
-            <p class="dl-desc">macOS, Linux, Windows, and Termux.</p>
-
-            <div class="maint-sign-wrap">
-              <svg class="maint-sign" viewBox="0 0 900 210" role="img" aria-label="Under maintenance sign">
-                <defs>
-                  <filter id="maint-wear" x="-2%" y="-2%" width="104%" height="104%">
-                    <feTurbulence type="fractalNoise" baseFrequency="0.55 0.85" numOctaves="3" seed="17" result="grain" />
-                    <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 13 -8.9" result="specks" />
-                    <feComposite in="SourceGraphic" in2="specks" operator="out" result="worn" />
-                    <feTurbulence type="fractalNoise" baseFrequency="0.035 0.06" numOctaves="2" seed="5" result="blotch" />
-                    <feColorMatrix in="blotch" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 4.2 -2.75" result="scuffs" />
-                    <feComposite in="worn" in2="scuffs" operator="out" />
-                  </filter>
-                  <pattern id="maint-stripes" width="32" height="32" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                    <rect width="32" height="32" fill="#f6c40a" />
-                    <rect width="16" height="32" fill="#15130f" />
-                  </pattern>
-                  <clipPath id="maint-inner-clip">
-                    <rect x="26" y="28" width="848" height="156" rx="14" />
-                  </clipPath>
-                </defs>
-                <g filter="url(#maint-wear)">
-                  <rect x="5" y="6" width="890" height="197" rx="28" fill="#f6c40a" stroke="#15130f" stroke-width="7" />
-                  <rect x="23" y="25" width="854" height="162" rx="17" fill="#f6c40a" stroke="#15130f" stroke-width="5" />
-                  <g clip-path="url(#maint-inner-clip)">
-                    <rect x="26" y="28" width="848" height="42" fill="url(#maint-stripes)" />
-                    <rect x="26" y="142" width="848" height="42" fill="url(#maint-stripes)" />
-                    <rect x="26" y="70" width="848" height="72" fill="#f6c40a" />
-                  </g>
-                  <path d="M28 70 H872 M28 142 H872" stroke="#15130f" stroke-width="5" />
-                  <text x="450" y="128" text-anchor="middle" font-family="'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue', Arial, sans-serif" font-size="76" font-weight="900" letter-spacing="1" textLength="800" lengthAdjust="spacingAndGlyphs" fill="#15130f">UNDER MAINTENANCE</text>
-                </g>
-              </svg>
-            </div>
-
-            <p class="maint-note" id="cli-maintenance-note">CLI downloads are paused while we ship the next release. Install commands are disabled for now &mdash; please check back soon.</p>
-
-            <div class="dl-tabs" role="tablist" aria-label="Terminal CLI install methods (temporarily disabled)">
-              <button type="button" class="dl-tab" data-dl-tab="npm" disabled aria-disabled="true">npm</button>
-              <button type="button" class="dl-tab" data-dl-tab="curl" disabled aria-disabled="true">curl</button>
-              <button type="button" class="dl-tab" data-dl-tab="ps" disabled aria-disabled="true">PowerShell</button>
-              <button type="button" class="dl-tab" data-dl-tab="termux" disabled aria-disabled="true">Termux</button>
-              <button type="button" class="dl-tab" data-dl-tab="cargo" disabled aria-disabled="true">Cargo</button>
-            </div>
-
-            <div class="maint-locked" aria-disabled="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="4" y="11" width="16" height="10" rx="2" />
-                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-              </svg>
-              <span>Installer temporarily unavailable</span>
-            </div>
-
-            <div class="dl-links">
-              <a href="https://github.com/LOWENDLAGANI/Openmi-cli" target="_blank" rel="noopener noreferrer">GitHub</a>
-              <a href="/docs">Docs</a>
-            </div>
-          </article>
-
           <!-- 3. Web Repo Chat -->
           <article class="dl-card" id="web">
             <div class="dl-card-head">
@@ -408,19 +230,6 @@
   </footer>
 
   <script src="/site.js"></script>
-  <script src="/nav.js?v=20261221e"></script>
-  <script>
-    (function () {
-      const tabs = document.querySelectorAll("[data-dl-tab]");
-      const panels = document.querySelectorAll("[data-dl-panel]");
-      tabs.forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const target = btn.getAttribute("data-dl-tab");
-          tabs.forEach((b) => b.classList.toggle("is-active", b === btn));
-          panels.forEach((p) => p.classList.toggle("is-active", p.getAttribute("data-dl-panel") === target));
-        });
-      });
-    })();
-  </script>
+  <script src="/nav.js?v=20261230b"></script>
 </body>
 </html>

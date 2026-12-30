@@ -1,7 +1,8 @@
 (function () {
-  const DEFAULT_VERSION = "0.4.0";
+  const DEFAULT_VERSION = "1.7.4";
   const DEFAULT_ANDROID_VERSION = "1.7.2";
-  const DEFAULT_DESKTOP_VERSION = "1.0.0";
+  const DEFAULT_DESKTOP_VERSION = "1.7.4";
+  const DEFAULT_DESKTOP_EXE_URL = "https://github.com/LOWENDLAGANI/Openmi-Desktop/releases/download/v1.7.4/Openmi-Desktop-Setup-1.7.4-x64.exe";
   const THEME_STORAGE_KEY = "openmi_landing_theme";
 
   // Apply persisted dark mode immediately before paint to keep theme synced across all pages
@@ -205,7 +206,15 @@
     return `v${clean || DEFAULT_VERSION}`;
   }
 
-  function applyVersion(versionText, androidVersionText, desktopVersionText) {
+  function applyDesktopExeUrl(url) {
+    if (!url) return;
+    document.querySelectorAll("[data-openmi-desktop-download]").forEach((el) => {
+      el.setAttribute("href", url);
+      el.removeAttribute("target");
+    });
+  }
+
+  function applyVersion(versionText, androidVersionText, desktopVersionText, desktopExeUrl) {
     const label = formatVersion(versionText);
     document.querySelectorAll("[data-openmi-version]").forEach((el) => {
       el.textContent = label;
@@ -222,6 +231,82 @@
         el.textContent = desktopLabel;
       });
     }
+    applyDesktopExeUrl(desktopExeUrl || DEFAULT_DESKTOP_EXE_URL);
+  }
+
+  let desktopReleasePromise = null;
+  let desktopReleaseResolved = false;
+
+  function syncLatestDesktopRelease() {
+    if (desktopReleasePromise) return desktopReleasePromise;
+    if (typeof fetch !== "function") {
+      desktopReleaseResolved = true;
+      return Promise.resolve(DEFAULT_DESKTOP_EXE_URL);
+    }
+    const cacheKey = "openmi_latest_desktop_release_v1";
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
+      if (cached && cached.tag && cached.exeUrl && Date.now() - cached.ts < 5 * 60 * 1000) {
+        const label = formatVersion(cached.tag);
+        document.querySelectorAll("[data-openmi-desktop-version]").forEach((el) => {
+          el.textContent = label;
+        });
+        applyDesktopExeUrl(cached.exeUrl);
+        desktopReleaseResolved = true;
+        desktopReleasePromise = Promise.resolve(cached.exeUrl);
+        return desktopReleasePromise;
+      }
+    } catch (_) {}
+
+    desktopReleasePromise = fetch("https://api.github.com/repos/LOWENDLAGANI/Openmi-Desktop/releases/latest", {
+      headers: { Accept: "application/vnd.github+json" },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((rel) => {
+        const tag = rel && typeof rel.tag_name === "string" ? rel.tag_name.trim() : "";
+        const assets = Array.isArray(rel && rel.assets) ? rel.assets : [];
+        const exeAsset = assets.find(
+          (a) => typeof a?.name === "string" && a.name.toLowerCase().endsWith(".exe") && typeof a?.browser_download_url === "string",
+        );
+        const exeUrl = exeAsset ? exeAsset.browser_download_url : "";
+        if (tag) {
+          const label = formatVersion(tag);
+          document.querySelectorAll("[data-openmi-desktop-version]").forEach((el) => {
+            el.textContent = label;
+          });
+        }
+        if (exeUrl) {
+          applyDesktopExeUrl(exeUrl);
+        }
+        if (tag && exeUrl) {
+          try {
+            sessionStorage.setItem(cacheKey, JSON.stringify({ tag, exeUrl, ts: Date.now() }));
+          } catch (_) {}
+        }
+        desktopReleaseResolved = true;
+        return exeUrl || DEFAULT_DESKTOP_EXE_URL;
+      })
+      .catch(() => {
+        desktopReleaseResolved = true;
+        return DEFAULT_DESKTOP_EXE_URL;
+      });
+    return desktopReleasePromise;
+  }
+
+  function bindDesktopDownloadLinks() {
+    document.querySelectorAll("[data-openmi-desktop-download]").forEach((el) => {
+      if (el.dataset.desktopBound === "1") return;
+      el.dataset.desktopBound = "1";
+      el.addEventListener("click", (event) => {
+        if (desktopReleaseResolved) return;
+        event.preventDefault();
+        const fallback = el.getAttribute("href") || DEFAULT_DESKTOP_EXE_URL;
+        const timeout = new Promise((resolve) => setTimeout(() => resolve(fallback), 2500));
+        Promise.race([syncLatestDesktopRelease(), timeout]).then((url) => {
+          window.location.href = url || fallback;
+        });
+      });
+    });
   }
 
   function syncLatestAndroidRelease() {
@@ -256,21 +341,24 @@
   }
 
   function syncVersionFromConfig() {
+    bindDesktopDownloadLinks();
     if (typeof fetch !== "function") return;
     fetch("/version.json", { cache: "no-cache" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data && (data.cli || data.version || data.android || data.desktop)) {
+        if (data && (data.version || data.android || data.desktop || data.desktop_exe_url)) {
           applyVersion(
-            data.cli || data.version || DEFAULT_VERSION,
+            data.desktop || data.version || DEFAULT_VERSION,
             data.android || DEFAULT_ANDROID_VERSION,
             data.desktop || DEFAULT_DESKTOP_VERSION,
+            data.desktop_exe_url || DEFAULT_DESKTOP_EXE_URL,
           );
         }
       })
       .catch(() => {})
       .finally(() => {
         syncLatestAndroidRelease();
+        syncLatestDesktopRelease();
       });
   }
 
@@ -279,7 +367,7 @@
     if (!sidebar) return;
     const brandSub = sidebar.querySelector(".brand-sub");
     if (brandSub) {
-      brandSub.textContent = "Android · CLI · Web";
+      brandSub.textContent = "Desktop · Android · Web";
     }
     const sideNav = sidebar.querySelector(".side-nav");
     if (sideNav) {

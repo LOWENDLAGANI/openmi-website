@@ -1,6 +1,6 @@
 # Openmi
 
-> Openmi is an AI coding agent and OpenAI-compatible AI cloud platform available across Windows Desktop, Android (with embedded Linux shell), Terminal CLI (Rust TUI & headless CI), and read-only Web Repo Chat. Start with 2M free starter tokens (no card required), bring your own API keys (BYOK) at 0x Openmi token cost, or purchase one-time passes and never-expiring Quota tokens. Openmi clients are MIT open-source.
+> Openmi is an AI coding agent and OpenAI-compatible AI cloud platform available across Windows Desktop, Android (with embedded Linux shell), and read-only Web Repo Chat. Start with 2M free starter tokens (no card required), bring your own API keys (BYOK) at 0x Openmi token cost, or purchase one-time passes and never-expiring Quota tokens. Openmi clients are MIT open-source.
 
 For the complete single-file reference optimized for AI search and context loading, read:
 - [Full Reference (llms-full.txt)](https://www.openmi.space/llms-full.txt)
@@ -8,8 +8,8 @@ For the complete single-file reference optimized for AI search and context loadi
 
 ## Core Pages
 
-- [Home](https://www.openmi.space/): Product overview for Android, Windows Desktop, Terminal CLI, and Web Repo Chat.
-- [Download](https://www.openmi.space/download): Installers and packages for Windows Desktop (.exe), Android (APK), Terminal CLI, and Web Repo Chat.
+- [Home](https://www.openmi.space/): Product overview for Windows Desktop, Android, and Web Repo Chat.
+- [Download](https://www.openmi.space/download): Installers and packages for Windows Desktop (.exe), Android (APK), and Web Repo Chat.
 - [Models](https://www.openmi.space/models): Live catalog of Free, Pro, Ultra, and API models available on Openmi Cloud.
 - [Pricing & Plans](https://www.openmi.space/pay): 2M free starter tokens, one-time 15-Day / 30-Day Pro / 30-Day Ultra Passes, and never-expiring Quota top-ups.
 - [Try Openmi (Web Repo Chat)](https://www.openmi.space/try): Read-only browser chat over any public GitHub repository with no sign-up required.
@@ -18,24 +18,21 @@ For the complete single-file reference optimized for AI search and context loadi
 ## Documentation & Reference
 
 - [Documentation Hub](https://www.openmi.space/docs): Quickstart, commands, project rules, permissions, folder trust, skills, custom helper agents, hooks, MCP servers, rewind, and BYOK. ([Markdown](https://www.openmi.space/docs.md))
-- [Platforms Guide](https://www.openmi.space/docs/platforms): Detailed comparison and installation guide for Windows Desktop, Android, Terminal CLI, and Web Repo Chat. ([Markdown](https://www.openmi.space/docs/platforms.md))
+- [Platforms Guide](https://www.openmi.space/docs/platforms): Detailed comparison and installation guide for Windows Desktop, Android, and Web Repo Chat. ([Markdown](https://www.openmi.space/docs/platforms.md))
 - [OpenAI-Compatible API Reference](https://www.openmi.space/docs/api): Base URL (`https://www.openmi.space/api/v1`), authentication (`opm_live_...`), `/chat/completions`, `/models`, streaming, and code examples. ([Markdown](https://www.openmi.space/docs/api.md))
 - [Frequently Asked Questions (FAQ)](https://www.openmi.space/docs/faq): Answers on billing, passes, BYOK, security, PathGuard sandboxing, Claude Code compatibility, and troubleshooting. ([Markdown](https://www.openmi.space/docs/faq.md))
 
 ## Feature Guides
 
 - [All Features Index](https://www.openmi.space/features): Directory of all Openmi technical feature guides.
-- [Interactive Rust TUI](https://www.openmi.space/features/tui): Native ratatui terminal interface with `/plan`, `@path` completion, MCP, and SSH/tmux support.
 - [Exact-Byte Undo Checkpoints](https://www.openmi.space/features/undo-checkpoints): Pre-write snapshots preserving UTF-8 BOM and CRLF endings for `/diff` and `/undo`.
-- [Headless CI/CD & Sandboxing](https://www.openmi.space/features/headless-ci): `openmi run --json` for GitHub Actions, GitLab CI, and shell pipelines with PathGuard sandboxing.
 - [BYOK (Bring Your Own Key)](https://www.openmi.space/features/byok): Cloud-synced AES-256-GCM encrypted API keys with 0x Openmi token cost.
-- [Android Termux (aarch64)](https://www.openmi.space/features/termux): Native Rust coding agent running directly inside Android Termux without OpenSSL issues.
-- [Skills (Reusable Slash Commands)](https://www.openmi.space/features/skills): Plain Markdown slash commands for CLI and Android.
-- [Coming from Claude Code](https://www.openmi.space/features/claude-code): Automatic loading of `CLAUDE.md`, `.claude/skills`, `.claude/commands`, `.claude/agents`, `.mcp.json`, and `openmi import-claude`.
+- [Skills (Reusable Slash Commands)](https://www.openmi.space/features/skills): Plain Markdown slash commands for Desktop and Android.
+- [Coming from Claude Code](https://www.openmi.space/features/claude-code): Automatic loading of `CLAUDE.md`, `.claude/skills`, `.claude/commands`, `.claude/agents`, and `.mcp.json`.
 
 ## Operations, Support & Legal
 
-- [Changelog](https://www.openmi.space/changelog): Release history across Android, CLI, Desktop, and Web.
+- [Changelog](https://www.openmi.space/changelog): Release history across Windows Desktop, Android, and Web.
 - [System Status](https://www.openmi.space/status): Live operational status for Openmi Cloud API, Auth, Models, and Website.
 - [Support](https://www.openmi.space/support): Contact Openmi via `support@openmi.space` or community channels.
 - [Privacy Policy](https://www.openmi.space/privacy): Data handling and privacy terms.
@@ -47,4 +44,3 @@ For the complete single-file reference optimized for AI search and context loadi
 - [Openmi Website](https://github.com/LOWENDLAGANI/openmi-website)
 - [Openmi Desktop (Windows)](https://github.com/LOWENDLAGANI/Openmi-Desktop)
 - [Openmi Android](https://github.com/LOWENDLAGANI/Openmi-Android)
-- [Openmi CLI](https://github.com/LOWENDLAGANI/Openmi-cli)

@@ -20,7 +20,7 @@
   <meta property="og:image:alt" content="Openmi Features Directory" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Features | Openmi AI Coding Agent" />
-  <meta name="twitter:description" content="Explore Openmi's technical feature guides across Desktop, Android, CLI, and Web." />
+  <meta name="twitter:description" content="Explore Openmi's technical feature guides across Windows Desktop, Android, and Web." />
   <meta name="twitter:image" content="https://www.openmi.space/og-image.jpg" />
   <script type="application/ld+json">
   {
@@ -30,18 +30,15 @@
         "@type": "CollectionPage",
         "name": "Openmi Features",
         "url": "https://www.openmi.space/features",
-        "description": "Technical feature guides for Openmi across Windows Desktop, Android, Terminal CLI, and Web."
+        "description": "Technical feature guides for Openmi across Windows Desktop, Android, and Web."
       },
       {
         "@type": "ItemList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Interactive Rust TUI", "url": "https://www.openmi.space/features/tui" },
-          { "@type": "ListItem", "position": 2, "name": "Exact-Byte Undo Checkpoints", "url": "https://www.openmi.space/features/undo-checkpoints" },
-          { "@type": "ListItem", "position": 3, "name": "Headless CI/CD & Workspace Sandboxing", "url": "https://www.openmi.space/features/headless-ci" },
-          { "@type": "ListItem", "position": 4, "name": "BYOK (Bring Your Own API Key)", "url": "https://www.openmi.space/features/byok" },
-          { "@type": "ListItem", "position": 5, "name": "Android Termux (aarch64)", "url": "https://www.openmi.space/features/termux" },
-          { "@type": "ListItem", "position": 6, "name": "Reusable Slash-Command Skills", "url": "https://www.openmi.space/features/skills" },
-          { "@type": "ListItem", "position": 7, "name": "Coming from Claude Code", "url": "https://www.openmi.space/features/claude-code" }
+          { "@type": "ListItem", "position": 1, "name": "Exact-Byte Undo Checkpoints", "url": "https://www.openmi.space/features/undo-checkpoints" },
+          { "@type": "ListItem", "position": 2, "name": "BYOK (Bring Your Own API Key)", "url": "https://www.openmi.space/features/byok" },
+          { "@type": "ListItem", "position": 3, "name": "Reusable Slash-Command Skills", "url": "https://www.openmi.space/features/skills" },
+          { "@type": "ListItem", "position": 4, "name": "Coming from Claude Code", "url": "https://www.openmi.space/features/claude-code" }
         ]
       },
       {
@@ -72,7 +69,7 @@
       <div class="container">
         <div class="section-kicker">Features</div>
         <h1 class="hero-title">Technical Guides.</h1>
-        <p class="hero-subtitle">Deep dives into Openmi's terminal UI, safety checkpoints, CI automation, BYOK encryption, Android Termux, skills, and Claude Code migration.</p>
+        <p class="hero-subtitle">Deep dives into Openmi's safety checkpoints, BYOK encryption, reusable skills, and Claude Code migration across Windows Desktop and Android.</p>
         <div class="hero-actions">
           <a href="/download" class="btn btn-hero">Download Openmi</a>
           <a href="/docs" class="btn btn-secondary" style="padding:14px 22px;">Read Full Docs</a>
@@ -84,24 +81,10 @@
       <div class="container">
         <div class="features-grid">
           <article class="feature-card">
-            <span class="feature-tag is-pink">Terminal</span>
-            <h2><a href="/features/tui" style="color:inherit;text-decoration:none;">Interactive Rust TUI</a></h2>
-            <p>Native <code>ratatui</code> interface with <code>/plan</code> mode, <code>@path</code> completion, MCP servers, and SSH/tmux compatibility.</p>
-            <a href="/features/tui" class="feat-index-link">Read guide &rarr;</a>
-          </article>
-
-          <article class="feature-card">
             <span class="feature-tag is-green">Safety</span>
             <h2><a href="/features/undo-checkpoints" style="color:inherit;text-decoration:none;">Exact-Byte Undo Checkpoints</a></h2>
             <p>Pre-write snapshots preserving UTF-8 BOM and CRLF line endings so <code>/diff</code> and <code>/undo</code> roll back cleanly.</p>
             <a href="/features/undo-checkpoints" class="feat-index-link">Read guide &rarr;</a>
-          </article>
-
-          <article class="feature-card">
-            <span class="feature-tag is-blue">Automation</span>
-            <h2><a href="/features/headless-ci" style="color:inherit;text-decoration:none;">Headless CI/CD &amp; Sandboxing</a></h2>
-            <p>Run <code>openmi run --json</code> in GitHub Actions, GitLab CI, and scripts with PathGuard workspace sandboxing.</p>
-            <a href="/features/headless-ci" class="feat-index-link">Read guide &rarr;</a>
           </article>
 
           <article class="feature-card">
@@ -112,23 +95,16 @@
           </article>
 
           <article class="feature-card">
-            <span class="feature-tag is-green">Mobile</span>
-            <h2><a href="/features/termux" style="color:inherit;text-decoration:none;">Android Termux (aarch64)</a></h2>
-            <p>Run a native Rust AI coding agent directly on Android Termux with zero OpenSSL issues and device-code login.</p>
-            <a href="/features/termux" class="feat-index-link">Read guide &rarr;</a>
-          </article>
-
-          <article class="feature-card">
             <span class="feature-tag is-pink">Extensibility</span>
             <h2><a href="/features/skills" style="color:inherit;text-decoration:none;">Reusable Slash-Command Skills</a></h2>
-            <p>Create, install, and share reusable slash-command workflows in CLI and Android using plain Markdown files.</p>
+            <p>Create, install, and share reusable slash-command workflows in Desktop and Android using plain Markdown files.</p>
             <a href="/features/skills" class="feat-index-link">Read guide &rarr;</a>
           </article>
 
           <article class="feature-card">
             <span class="feature-tag is-blue">Migration</span>
             <h2><a href="/features/claude-code" style="color:inherit;text-decoration:none;">Coming from Claude Code</a></h2>
-            <p>Automatic loading of <code>CLAUDE.md</code>, <code>.claude/skills</code>, <code>.claude/agents</code>, and <code>.mcp.json</code> plus <code>openmi import-claude</code>.</p>
+            <p>Automatic loading of <code>CLAUDE.md</code>, <code>.claude/skills</code>, <code>.claude/agents</code>, and <code>.mcp.json</code> in trusted folders.</p>
             <a href="/features/claude-code" class="feat-index-link">Read guide &rarr;</a>
           </article>
         </div>
