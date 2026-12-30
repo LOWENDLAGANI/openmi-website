@@ -66,16 +66,16 @@
     document.head.appendChild(ms);
   }
 
-  // Auto-load Flash Sale countdown bar & first-visit takeover modal
-  if (!document.querySelector('link[href^="/flash-sale.css"]')) {
+  // Auto-load First-Time Top-Up Promo bar
+  if (!document.querySelector('link[href^="/promo-banner.css"]')) {
     const fl = document.createElement("link");
     fl.rel = "stylesheet";
-    fl.href = "/flash-sale.css?v=20261228a";
+    fl.href = "/promo-banner.css?v=20261230a";
     document.head.appendChild(fl);
   }
-  if (!window.__openmiFlashSaleMounted && !document.querySelector('script[src^="/flash-sale.js"]')) {
+  if (!window.__openmiPromoBannerMounted && !document.querySelector('script[src^="/promo-banner.js"]')) {
     const fs = document.createElement("script");
-    fs.src = "/flash-sale.js?v=20261228c";
+    fs.src = "/promo-banner.js?v=20261230a";
     fs.defer = true;
     document.head.appendChild(fs);
   }

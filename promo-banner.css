@@ -1,0 +1,199 @@
+/* Openmi First-Time Top-Up Promo — Dismissible Sticky Top Bar
+ * Styled for both light (#f8f6f1) and dark (#151513) themes.
+ */
+
+:root {
+  --om-promo-bar-h: 0px;
+}
+
+/* Offset existing sticky headers & sidebars cleanly below the promo bar */
+html.has-promo-bar #openmi-nav,
+html.has-promo-bar .lp-header,
+html.has-promo-bar .site-header,
+html.has-promo-bar .pay-topbar,
+html.has-promo-bar .mobile-bar {
+  top: var(--om-promo-bar-h, 0px);
+}
+
+html.has-promo-bar .sidebar {
+  top: var(--om-promo-bar-h, 0px);
+  height: calc(100vh - var(--om-promo-bar-h, 0px));
+}
+
+.om-promo-bar {
+  position: sticky;
+  top: 0;
+  z-index: 95;
+  width: 100%;
+  background: linear-gradient(92deg, #134432 0%, #1f6b4e 48%, #18563e 100%);
+  color: #f8f6f1;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 2px 14px rgba(19, 68, 50, 0.24);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.om-promo-bar *,
+.om-promo-bar *::before,
+.om-promo-bar *::after {
+  box-sizing: border-box;
+}
+
+.om-promo-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.11) 46%,
+    rgba(255, 255, 255, 0.03) 56%,
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  animation: om-promo-sheen 6.5s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+@keyframes om-promo-sheen {
+  0%, 20% {
+    transform: translateX(-100%);
+  }
+  58%, 100% {
+    transform: translateX(100%);
+  }
+}
+
+.om-promo-bar-inner {
+  position: relative;
+  z-index: 1;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 8px 40px 8px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.om-promo-bar-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.om-promo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2.5px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #e6f9ef;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.om-promo-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #86efac;
+  box-shadow: 0 0 0 3px rgba(134, 239, 172, 0.25);
+  flex-shrink: 0;
+}
+
+.om-promo-msg {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #f8f6f1;
+  text-align: center;
+}
+
+.om-promo-msg strong {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.om-promo-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: #f8f6f1;
+  color: #134432;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+  white-space: nowrap;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.om-promo-cta:hover {
+  background: #ffffff;
+  transform: translateY(-1px);
+}
+
+.om-promo-close {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(248, 246, 241, 0.8);
+  font-size: 17px;
+  line-height: 1;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.om-promo-close:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+@media (max-width: 640px) {
+  .om-promo-bar-inner {
+    padding: 8px 36px 8px 12px;
+    gap: 6px 8px;
+  }
+
+  .om-promo-msg {
+    font-size: 12px;
+  }
+
+  .om-promo-cta {
+    font-size: 11.5px;
+    padding: 3.5px 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om-promo-bar::before {
+    animation: none;
+    display: none;
+  }
+}

@@ -805,6 +805,70 @@ a.proof-item:hover {
    4. Editorial Pricing Ledger (Hairline-Divided 3-Column Layout)
    ========================================================================== */
 
+.pricing-promo-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  margin-bottom: 24px;
+  border-radius: var(--radius-frame);
+  border: 1px solid rgba(31, 107, 78, 0.28);
+  background: rgba(31, 107, 78, 0.08);
+}
+
+:root[data-theme="dark"] .pricing-promo-strip {
+  border-color: rgba(82, 163, 130, 0.32);
+  background: rgba(82, 163, 130, 0.12);
+}
+
+.pricing-promo-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 240px;
+}
+
+.pricing-promo-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.pricing-promo-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.pricing-promo-copy strong {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink-strong);
+  line-height: 1.35;
+}
+
+.pricing-promo-copy span {
+  font-size: 13.5px;
+  color: var(--body);
+  line-height: 1.45;
+}
+
 .pricing-ledger {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

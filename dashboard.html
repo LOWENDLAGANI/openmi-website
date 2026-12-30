@@ -121,7 +121,7 @@
       <section id="usage-section" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
         <div class="dashboard-tabs" role="tablist" aria-label="Dashboard sections">
           <button type="button" class="dashboard-tab is-active" id="tab-btn-overview" role="tab" aria-selected="true" aria-controls="tab-panel-overview" data-dashboard-tab="overview">Overview</button>
-          <button type="button" class="dashboard-tab" id="tab-btn-api-proxy" role="tab" aria-selected="false" aria-controls="tab-panel-api-proxy" data-dashboard-tab="api-keys">API Keys</button>
+          <button type="button" class="dashboard-tab" id="tab-btn-api-proxy" role="tab" aria-selected="false" aria-controls="tab-panel-api-proxy" data-dashboard-tab="api-keys">API Keys <span class="tab-promo-badge">+$1 Free</span></button>
         </div>
 
         <div id="tab-panel-overview" class="dashboard-tab-panel" role="tabpanel" aria-labelledby="tab-btn-overview">
@@ -308,6 +308,16 @@
             </div>
 
             <div class="proxy-panel-body">
+              <div class="proxy-promo-banner" role="note" aria-label="First-time top-up bonus">
+                <div class="proxy-promo-banner-main">
+                  <span class="proxy-promo-pill">First-Time Bonus</span>
+                  <div class="proxy-promo-text">
+                    <strong>Get a free $1.00 USD bonus on your first top-up</strong>
+                    <span>Top up any amount in any currency on SociaBuzz &mdash; your first approved top-up receives an extra <strong>+$1.00 USD</strong> in API credits. One-time per account.</span>
+                  </div>
+                </div>
+              </div>
+
               <form id="proxy-user-topup-form" class="proxy-create-form" autocomplete="off">
                 <label class="proxy-field" style="flex:1;min-width:220px;">
                   <span class="metric-label">SociaBuzz Supporter Name (optional)</span>
@@ -321,7 +331,7 @@
                   <strong>Paste this code in the SociaBuzz Message box</strong>
                   <span class="badge badge-paid">Any Currency &rarr; USD</span>
                 </div>
-                <p class="proxy-key-reveal-warn">This code identifies your account. Pay any amount in any currency on SociaBuzz &mdash; it will be converted into <strong>USD</strong> and added to your API balance once manually approved.</p>
+                <p class="proxy-key-reveal-warn">This code identifies your account. Pay any amount in any currency on SociaBuzz &mdash; it will be converted into <strong>USD</strong> and added to your API balance once manually approved. First-time top-ups include a <strong>free +$1.00 USD bonus</strong>.</p>
                 <div class="proxy-code-row">
                   <code class="mono" id="proxy-topup-ref-code" style="font-size:15px;font-weight:600;">API-XXXXXX</code>
                   <div style="display:flex;gap:8px;flex-wrap:wrap;">

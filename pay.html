@@ -185,6 +185,64 @@
       line-height: 1.5;
     }
 
+    .pay-promo-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 14px 18px;
+      margin: 16px 0 18px;
+      border-radius: var(--radius);
+      border: 1px solid var(--ok-border);
+      background: var(--ok-bg);
+    }
+
+    .pay-promo-main {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      flex-wrap: wrap;
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .pay-promo-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .pay-promo-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .pay-promo-copy strong {
+      font-size: 14px;
+      font-weight: 650;
+      color: var(--ink);
+    }
+
+    .pay-promo-copy span {
+      font-size: 13px;
+      color: var(--ink-secondary);
+      line-height: 1.45;
+    }
+
     .billing-switch-wrap {
       display: flex;
       flex-direction: column;
@@ -1110,6 +1168,17 @@
           </p>
         </div>
         <div class="billing-switch-wrap" id="billing-switch-slot"></div>
+      </div>
+
+      <div class="pay-promo-banner" role="note" aria-label="First-time API credit top-up bonus">
+        <div class="pay-promo-main">
+          <span class="pay-promo-pill">First Top-Up Bonus</span>
+          <div class="pay-promo-copy">
+            <strong>Get $1.00 USD free on your first API credit top-up</strong>
+            <span>Top up any amount in any currency via SociaBuzz in the Dashboard &mdash; your first approved API credit top-up includes a free +$1.00 USD bonus.</span>
+          </div>
+        </div>
+        <a href="/dashboard#api-proxy" class="btn btn-primary btn-sm" style="width:auto;white-space:nowrap;">Top Up API Credits &rarr;</a>
       </div>
 
       <div class="plans-grid" id="plans-grid"></div>
