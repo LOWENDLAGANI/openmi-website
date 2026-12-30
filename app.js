@@ -324,6 +324,8 @@ $("toggle-mode").addEventListener("click", () => {
 });
 
 function setResetMode(active) {
+  $("oauth-stack")?.classList.toggle("hidden", active);
+  $("oauth-divider")?.classList.toggle("hidden", active);
   $("email-form")?.classList.toggle("hidden", active);
   $("mode-switch-row")?.classList.toggle("hidden", active);
   $("reset-form")?.classList.toggle("hidden", !active);
@@ -342,7 +344,9 @@ function setResetMode(active) {
   } else {
     if (titleEl) {
       titleEl.textContent = isCliFlow
-        ? "Authorize Openmi"
+        ? isDesktopClient
+          ? "Authorize Openmi Desktop"
+          : "Authorize Openmi"
         : isSignUpMode
           ? "Create your Openmi account"
           : "Sign in to Openmi";
@@ -381,14 +385,14 @@ $("reset-form")?.addEventListener("submit", async (e) => {
   showStatus("");
   try {
     const resetOptions = {
-      redirectTo: `${window.location.origin}/settings`,
+      redirectTo: `${window.location.origin}/settings?recovery=1`,
     };
     if (captchaToken) {
       resetOptions.captchaToken = captchaToken;
     }
     const { error } = await supabase.auth.resetPasswordForEmail(email, resetOptions);
     if (error) throw error;
-    showStatus("Password reset email sent! Check your inbox for a link to set a new password.", "ok");
+    showStatus("Password reset email sent! Check your inbox (and spam folder) for a link to set a new password.", "ok");
   } catch (err) {
     showStatus(err.message || "Could not send password reset email.", "error");
   } finally {
@@ -663,6 +667,20 @@ $("btn-deny").addEventListener("click", () => submitDecision("deny"));
 
 // Boot
 initDeviceCode();
+(() => {
+  const params = new URLSearchParams(window.location.search);
+  const prefillEmail = (params.get("email") || "").trim();
+  if (prefillEmail) {
+    if ($("email-input")) $("email-input").value = prefillEmail;
+    if ($("reset-email-input")) $("reset-email-input").value = prefillEmail;
+  }
+  const wantsReset =
+    window.location.pathname.startsWith("/forgot-password") ||
+    (params.get("mode") || "").trim().toLowerCase() === "reset";
+  if (wantsReset) {
+    setResetMode(true);
+  }
+})();
 supabase.auth.onAuthStateChange((_event, session) => {
   renderView(session);
 });

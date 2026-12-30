@@ -34,6 +34,7 @@
     { "source": "/download", "destination": "/download.html" },
     { "source": "/verify", "destination": "/verify.html" },
     { "source": "/login", "destination": "/verify.html" },
+    { "source": "/forgot-password", "destination": "/verify.html" },
     { "source": "/pay", "destination": "/pay.html" },
     { "source": "/pricing", "destination": "/pay.html" },
     { "source": "/receipt", "destination": "/receipt.html" },
@@ -75,7 +76,7 @@
       ]
     },
     {
-      "source": "/(dashboard|settings|verify|login|receipt|claim)",
+      "source": "/(dashboard|settings|verify|login|forgot-password|receipt|claim)",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
       ]

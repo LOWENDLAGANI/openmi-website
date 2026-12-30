@@ -15,6 +15,20 @@ const $ = (id) => document.getElementById(id);
 
 let currentSession = null;
 let currentIdentities = [];
+let isRecoveryMode = (() => {
+  try {
+    const url = new URL(window.location.href);
+    const hashParams = new URLSearchParams(url.hash.startsWith("#") ? url.hash.slice(1) : "");
+    return (
+      url.searchParams.get("recovery") === "1" ||
+      url.searchParams.get("type") === "recovery" ||
+      hashParams.get("type") === "recovery"
+    );
+  } catch (_) {
+    return false;
+  }
+})();
+let recoveryPanelOpened = false;
 
 function fmtDate(iso) {
   if (!iso) return "—";
@@ -214,14 +228,18 @@ function renderIdentities() {
   renderEmailRow(byProvider.get("email") || null, total);
 }
 
-function openPasswordPanel(isChange) {
+function openPasswordPanel(isChange, { isRecovery = false } = {}) {
   const emailInput = $("pw-email-input");
   const userEmail = currentSession?.user?.email || "";
   emailInput.value = userEmail;
   emailInput.readOnly = Boolean(userEmail);
   $("pw-new-input").value = "";
   $("pw-confirm-input").value = "";
-  $("btn-save-password").textContent = isChange ? "Update Password" : "Save Password";
+  $("btn-save-password").textContent = isRecovery
+    ? "Reset Password"
+    : isChange
+      ? "Update Password"
+      : "Save Password";
   $("password-panel").classList.remove("hidden");
   $("pw-new-input").focus();
 }
@@ -287,6 +305,19 @@ async function loadIdentities() {
   $("settings-skeleton")?.classList.add("hidden");
   $("settings-section")?.classList.remove("hidden");
   $("sidebar-account")?.classList.remove("hidden");
+
+  if (isRecoveryMode && !recoveryPanelOpened) {
+    recoveryPanelOpened = true;
+    openPasswordPanel(true, { isRecovery: true });
+    showBanner("Password reset link verified! Enter your new password below.", "success");
+    $("password-panel")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("recovery") || url.searchParams.has("type") || url.hash) {
+        window.history.replaceState({}, document.title, `${url.origin}${url.pathname}`);
+      }
+    } catch (_) {}
+  }
 }
 
 function applyAuth(session) {
@@ -350,11 +381,15 @@ $("password-form").addEventListener("submit", async (e) => {
       $("meta-email").textContent = data.user.email || "No email set";
     }
 
+    const wasRecovery = isRecoveryMode;
+    isRecoveryMode = false;
     const needsConfirm = !hadEmail && Boolean(email);
     showBanner(
-      needsConfirm
-        ? "Password saved! Check your inbox to confirm your email address."
-        : "Password saved! You can now sign in with Email & Password on this account.",
+      wasRecovery
+        ? "Password updated! You can now sign in with your new password across web, Android, Desktop, and CLI."
+        : needsConfirm
+          ? "Password saved! Check your inbox to confirm your email address."
+          : "Password saved! You can now sign in with Email & Password on this account.",
       "success",
     );
     await loadIdentities();
@@ -509,11 +544,14 @@ analyticsToggleEl?.addEventListener("change", () => {
 });
 syncAnalyticsToggleUi();
 
-// Boot: let Supabase process any OAuth callback params before cleaning the URL.
+// Boot: register auth listener first so PASSWORD_RECOVERY events from URL processing are captured.
+supabase.auth.onAuthStateChange((event, session) => {
+  if (event === "PASSWORD_RECOVERY") {
+    isRecoveryMode = true;
+  }
+  applyAuth(session);
+});
+
 const { data } = await supabase.auth.getSession();
 consumeRedirectFeedback();
 applyAuth(data.session);
-
-supabase.auth.onAuthStateChange((_event, session) => {
-  applyAuth(session);
-});
