@@ -1333,6 +1333,151 @@ body {
   border: 1px solid var(--warn-border);
 }
 
+.proxy-topup-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.proxy-topup-amount-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.proxy-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.proxy-preset-chip {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.proxy-preset-chip:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.proxy-preset-chip.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.proxy-topup-inputs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.proxy-usd-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.proxy-usd-prefix,
+.proxy-usd-suffix {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.proxy-usd-prefix {
+  left: 11px;
+}
+
+.proxy-usd-suffix {
+  right: 10px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.proxy-usd-input {
+  width: 100%;
+  min-width: 0;
+  padding-left: 24px;
+  padding-right: 44px;
+  font-weight: 600;
+}
+
+.proxy-topup-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+}
+
+.proxy-topup-preview-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.proxy-topup-preview-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+.proxy-topup-preview-local {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.proxy-topup-preview-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  font-size: 13px;
+  color: var(--ink-secondary);
+  text-align: right;
+}
+
+.proxy-topup-rate-note {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+@media (max-width: 640px) {
+  .proxy-topup-preview-meta {
+    align-items: flex-start;
+    text-align: left;
+  }
+}
+
+
 
 
 

@@ -27,6 +27,9 @@ async function sendNewPaymentCodeEmail(params: {
   email: string;
   userId: string;
   sociabuzzName: string;
+  amountUsd: number | null;
+  paidCurrency: string;
+  paidAmount: number | null;
   createdAt: string;
 }): Promise<boolean> {
   const apiKey = (Deno.env.get("RESEND_API_KEY") ?? "").trim();
@@ -41,6 +44,14 @@ async function sendNewPaymentCodeEmail(params: {
     .replace(/[\r\n]/g, "")
     .trim();
 
+  const amountLines: string[] = [];
+  if (params.amountUsd !== null) {
+    amountLines.push(`Requested Credit: $${params.amountUsd.toFixed(2)} USD`);
+  }
+  if (params.paidAmount !== null && params.paidCurrency && params.paidCurrency !== "ANY") {
+    amountLines.push(`Expected Local Payment: ${params.paidCurrency} ${params.paidAmount.toFixed(2)}`);
+  }
+
   const text = [
     "A user generated a new API payment code on Openmi.",
     "",
@@ -48,12 +59,13 @@ async function sendNewPaymentCodeEmail(params: {
     `User Email: ${params.email}`,
     `User ID: ${params.userId}`,
     `SociaBuzz Name: ${params.sociabuzzName || "Not provided"}`,
+    ...amountLines,
     `Created: ${params.createdAt}`,
     "",
     "Next step:",
     "1. Match this code in your SociaBuzz messages.",
     "2. Open the Openmi Admin Panel -> API Keys & Credits -> API Payment Codes.",
-    "3. Search the code, enter the converted USD amount, and click Add Balance.",
+    "3. Search the code, verify the USD amount, and click Add Balance.",
   ].join("\n");
 
   try {
@@ -269,6 +281,29 @@ Deno.serve(async (req: Request) => {
 
       if (action === "create_topup_request") {
         const sociabuzzName = String(body.sociabuzz_name ?? "").trim().slice(0, 120);
+        let amountUsd: number | null = null;
+        if (body.amount_usd !== undefined && body.amount_usd !== null && body.amount_usd !== "") {
+          const parsedUsd = Number(body.amount_usd);
+          if (!Number.isFinite(parsedUsd) || parsedUsd < 1 || parsedUsd > 10000) {
+            return jsonResponse(
+              { error: "invalid_amount", message: "Top-up amount must be between $1.00 and $10,000 USD." },
+              400,
+              undefined,
+              req,
+            );
+          }
+          amountUsd = Math.round(parsedUsd * 100) / 100;
+        }
+        const rawCurrency = String(body.paid_currency ?? "").trim().toUpperCase();
+        const paidCurrency = /^[A-Z]{3}$/.test(rawCurrency) ? rawCurrency : "ANY";
+        let paidAmount: number | null = null;
+        if (body.paid_amount !== undefined && body.paid_amount !== null && body.paid_amount !== "") {
+          const parsedLocal = Number(body.paid_amount);
+          if (Number.isFinite(parsedLocal) && parsedLocal > 0 && parsedLocal <= 1_000_000_000) {
+            paidAmount = Math.round(parsedLocal * 100) / 100;
+          }
+        }
+
         const referenceCode = generateTopupReferenceCode();
         const { data: createdReq, error: reqErr } = await admin
           .from("proxy_topup_requests")
@@ -276,13 +311,13 @@ Deno.serve(async (req: Request) => {
             user_id: userId,
             email: profile.email,
             reference_code: referenceCode,
-            amount_usd: null,
-            paid_currency: "ANY",
-            paid_amount: null,
+            amount_usd: amountUsd,
+            paid_currency: paidCurrency,
+            paid_amount: paidAmount,
             sociabuzz_name: sociabuzzName,
             status: "pending",
           })
-          .select("id, reference_code, amount_usd, paid_currency, sociabuzz_name, status, created_at")
+          .select("id, reference_code, amount_usd, paid_currency, paid_amount, sociabuzz_name, status, created_at")
           .single();
 
         if (reqErr) throw reqErr;
@@ -293,6 +328,9 @@ Deno.serve(async (req: Request) => {
             email: profile.email,
             userId,
             sociabuzzName,
+            amountUsd,
+            paidCurrency,
+            paidAmount,
             createdAt: createdReq.created_at ?? new Date().toISOString(),
           }),
         ]);
@@ -304,6 +342,7 @@ Deno.serve(async (req: Request) => {
             request: {
               ...createdReq,
               amount_usd: createdReq.amount_usd !== null && createdReq.amount_usd !== undefined ? Number(createdReq.amount_usd) : null,
+              paid_amount: createdReq.paid_amount !== null && createdReq.paid_amount !== undefined ? Number(createdReq.paid_amount) : null,
             },
           },
           200,

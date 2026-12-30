@@ -610,6 +610,68 @@ export function formatFromMyr(amountMyr, currencyCode) {
   };
 }
 
+export function convertFromUsd(amountUsd, currencyCode) {
+  const num = Number(amountUsd || 0);
+  const curr = String(currencyCode || "USD").toUpperCase();
+  if (curr === "USD") {
+    return { amount: num, currency: "USD", rate: 1, fallbackToUsd: false };
+  }
+  const usdPerMyr = state.rates.USD || FALLBACK_RATES_MYR.USD;
+  const currPerMyr = state.rates[curr];
+  if (
+    typeof currPerMyr === "number" &&
+    Number.isFinite(currPerMyr) &&
+    currPerMyr > 0 &&
+    typeof usdPerMyr === "number" &&
+    Number.isFinite(usdPerMyr) &&
+    usdPerMyr > 0
+  ) {
+    const rate = currPerMyr / usdPerMyr;
+    return { amount: num * rate, currency: curr, rate, fallbackToUsd: false };
+  }
+  return { amount: num, currency: "USD", rate: 1, fallbackToUsd: true };
+}
+
+export function formatExactMoney(amount, currencyCode) {
+  const curr = String(currencyCode || "USD").toUpperCase();
+  const isZeroDec = ZERO_DECIMAL_CURRENCIES.has(curr);
+  const value = isZeroDec ? Math.round(Number(amount || 0)) : Number(amount || 0);
+
+  if (curr === "MYR") {
+    return `MYR ${value.toFixed(2)}`;
+  }
+
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: curr,
+      currencyDisplay: "narrowSymbol",
+      minimumFractionDigits: isZeroDec ? 0 : 2,
+      maximumFractionDigits: isZeroDec ? 0 : 2,
+    }).format(value);
+  } catch {
+    return `${curr} ${isZeroDec ? value.toLocaleString() : value.toFixed(2)}`;
+  }
+}
+
+export function formatFromUsd(amountUsd, currencyCode) {
+  const conv = convertFromUsd(amountUsd, currencyCode);
+  const isZeroDec = ZERO_DECIMAL_CURRENCIES.has(conv.currency);
+  const roundedAmount = isZeroDec
+    ? Math.round(conv.amount)
+    : Math.round(conv.amount * 100) / 100;
+  return {
+    text: formatExactMoney(roundedAmount, conv.currency),
+    amount: conv.amount,
+    roundedAmount,
+    currency: conv.currency,
+    rate: conv.rate,
+    isUsd: conv.currency === "USD",
+    isZeroDec,
+    fallbackToUsd: conv.fallbackToUsd,
+  };
+}
+
 function escapeHtml(s) {
   return String(s ?? "")
     .replaceAll("&", "&amp;")

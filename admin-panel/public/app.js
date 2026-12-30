@@ -5236,14 +5236,23 @@ function renderProxyTopupCodes() {
             ? '<span class="badge badge-danger">Rejected</span>'
             : '<span class="badge badge-warn">Pending</span>';
       const sbSub = r.sociabuzz_name ? `<div class="hint">SociaBuzz: ${escapeHtml(r.sociabuzz_name)}</div>` : "";
+      const localPaySub =
+        r.paid_currency &&
+        r.paid_currency !== "ANY" &&
+        r.paid_amount !== null &&
+        r.paid_amount !== undefined &&
+        Number.isFinite(Number(r.paid_amount)) &&
+        Number(r.paid_amount) > 0
+          ? `<div class="hint mono">Pay: ${escapeHtml(r.paid_currency)} ${escapeHtml(Number(r.paid_amount).toFixed(2))}</div>`
+          : "";
       const uidSub = r.user_id ? `<div class="hint mono" style="font-size:11px;">${escapeHtml(r.user_id)}</div>` : "";
       const existingVal = r.amount_usd !== null && Number.isFinite(Number(r.amount_usd)) && Number(r.amount_usd) > 0
         ? Number(r.amount_usd).toFixed(2)
         : "";
       const amountCell =
         r.status === "pending"
-          ? `<input type="number" class="input mono" style="width:110px;padding:4px 8px;" step="0.01" min="0.01" placeholder="e.g. 5.00" value="${existingVal}" data-topup-usd-input="${escapeHtml(r.id)}" />`
-          : `<span class="mono">${r.amount_usd !== null ? escapeHtml(fmtProxyUsd(r.amount_usd)) : "—"}</span>`;
+          ? `<input type="number" class="input mono" style="width:110px;padding:4px 8px;" step="0.01" min="0.01" placeholder="e.g. 5.00" value="${existingVal}" data-topup-usd-input="${escapeHtml(r.id)}" />${localPaySub}`
+          : `<span class="mono">${r.amount_usd !== null ? escapeHtml(fmtProxyUsd(r.amount_usd)) : "—"}</span>${localPaySub}`;
       const actionsCell =
         r.status === "pending"
           ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">

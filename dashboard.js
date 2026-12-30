@@ -4,6 +4,8 @@ import {
   initCurrency,
   getCurrencyState,
   formatFromMyr,
+  formatFromUsd,
+  formatExactMoney,
   mountCountrySelector,
 } from "./currency.js";
 
@@ -1413,6 +1415,61 @@ function renderProxyDashboard(data) {
 
 let lastTopupRefCode = "";
 
+function getSelectedTopupUsd() {
+  const input = $("proxy-topup-amount-usd");
+  if (!input) return 5;
+  const parsed = Number(input.value);
+  if (!Number.isFinite(parsed) || parsed <= 0) return NaN;
+  return Math.round(parsed * 100) / 100;
+}
+
+function syncTopupPresetChips(amountUsd) {
+  document.querySelectorAll("[data-topup-usd]").forEach((btn) => {
+    const preset = Number(btn.dataset.topupUsd);
+    const matches = Number.isFinite(amountUsd) && Math.abs(amountUsd - preset) < 0.001;
+    btn.classList.toggle("is-active", matches);
+    btn.setAttribute("aria-pressed", String(matches));
+  });
+}
+
+function formatLocalWithCode(conv) {
+  if (conv.isUsd) return `$${conv.roundedAmount.toFixed(2)} USD`;
+  return conv.text.includes(conv.currency) ? conv.text : `${conv.text} ${conv.currency}`;
+}
+
+function updateTopupLocalPreview() {
+  const localEl = $("proxy-topup-local-amount");
+  const creditEl = $("proxy-topup-credit-summary");
+  const rateNoteEl = $("proxy-topup-rate-note");
+  if (!localEl || !creditEl || !rateNoteEl) return;
+
+  const usd = getSelectedTopupUsd();
+  syncTopupPresetChips(usd);
+
+  const currState = getCurrencyState();
+  if (!Number.isFinite(usd) || usd < 1) {
+    localEl.textContent = "Min $1.00 USD";
+    creditEl.innerHTML = "Enter at least <strong>$1.00 USD</strong> to see your local payment amount";
+    rateNoteEl.textContent = `${currState.flag} ${currState.countryName} · ${currState.currency}`;
+    return;
+  }
+
+  const conv = formatFromUsd(usd, currState.currency);
+  const usdFormatted = `$${usd.toFixed(2)} USD`;
+
+  localEl.textContent = formatLocalWithCode(conv);
+  creditEl.innerHTML = `You&rsquo;ll receive <strong>${escapeHtml(usdFormatted)}</strong> in API credits`;
+
+  if (conv.isUsd) {
+    rateNoteEl.textContent = `${currState.flag} ${currState.countryName} · Paying in USD · Switch country above to view another currency`;
+  } else {
+    const unitRateText = formatExactMoney(conv.rate, conv.currency);
+    const unitRateLabel = unitRateText.includes(conv.currency) ? unitRateText : `${unitRateText} ${conv.currency}`;
+    const rateSource = currState.ratesLive ? "Live FX rate" : "Estimated FX rate";
+    rateNoteEl.textContent = `${currState.flag} ${currState.countryName} · 1 USD ≈ ${unitRateLabel} · ${rateSource}`;
+  }
+}
+
 function renderUserTopupRequests() {
   const wrap = $("proxy-topup-history-wrap");
   const tbody = $("proxy-user-topups-tbody");
@@ -1436,12 +1493,24 @@ function renderUserTopupRequests() {
           : r.status === "rejected"
             ? '<span class="badge badge-danger">Rejected</span>'
             : '<span class="badge badge-warn">Pending</span>';
+      const hasUsd = r.amount_usd !== null && r.amount_usd !== undefined && Number.isFinite(Number(r.amount_usd)) && Number(r.amount_usd) > 0;
+      const hasLocal =
+        r.paid_currency &&
+        r.paid_currency !== "ANY" &&
+        r.paid_currency !== "USD" &&
+        r.paid_amount !== null &&
+        r.paid_amount !== undefined &&
+        Number.isFinite(Number(r.paid_amount)) &&
+        Number(r.paid_amount) > 0;
+      const localSuffix = hasLocal ? ` (${formatExactMoney(r.paid_amount, r.paid_currency)})` : "";
       const creditedText =
-        r.status === "approved" && r.amount_usd !== null && Number.isFinite(Number(r.amount_usd))
+        r.status === "approved" && hasUsd
           ? fmtUsdCredit(r.amount_usd)
           : r.status === "rejected"
             ? "—"
-            : "Pending review";
+            : hasUsd
+              ? `$${Number(r.amount_usd).toFixed(2)}${localSuffix}`
+              : "Pending review";
       return `<tr>
         <td>${escapeHtml(fmtDateTime(r.created_at))}</td>
         <td class="mono"><strong>${escapeHtml(r.reference_code)}</strong></td>
@@ -1528,11 +1597,35 @@ $("btn-proxy-refresh")?.addEventListener("click", () => {
   loadProxyDashboard();
 });
 
+document.querySelectorAll("[data-topup-usd]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const input = $("proxy-topup-amount-usd");
+    if (!input) return;
+    input.value = String(btn.dataset.topupUsd || "5");
+    updateTopupLocalPreview();
+  });
+});
+
+$("proxy-topup-amount-usd")?.addEventListener("input", () => {
+  updateTopupLocalPreview();
+});
+
 $("proxy-user-topup-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!currentSession?.access_token) return;
+  const amountInput = $("proxy-topup-amount-usd");
   const sbNameInput = $("proxy-topup-sb-name");
   const btn = $("btn-submit-user-topup");
+
+  const amountUsd = getSelectedTopupUsd();
+  if (!Number.isFinite(amountUsd) || amountUsd < 1 || amountUsd > 10000) {
+    setProxyError("Please enter a valid top-up amount between $1.00 and $10,000 USD.");
+    amountInput?.focus();
+    return;
+  }
+
+  const currState = getCurrencyState();
+  const conv = formatFromUsd(amountUsd, currState.currency);
 
   if (btn) {
     btn.disabled = true;
@@ -1543,11 +1636,25 @@ $("proxy-user-topup-form")?.addEventListener("submit", async (e) => {
   try {
     const data = await callProxyKeyAction({
       action: "create_topup_request",
+      amount_usd: amountUsd,
+      paid_currency: conv.currency,
+      paid_amount: conv.roundedAmount,
       sociabuzz_name: (sbNameInput?.value || "").trim(),
     });
     const refCode = data?.request?.reference_code || "";
     lastTopupRefCode = refCode;
+    const usdLabel = `$${amountUsd.toFixed(2)} USD`;
+    const payLabel = formatLocalWithCode(conv);
     if ($("proxy-topup-ref-code")) $("proxy-topup-ref-code").textContent = refCode;
+    if ($("proxy-topup-reveal-badge")) {
+      $("proxy-topup-reveal-badge").textContent = conv.isUsd
+        ? `Pay ${usdLabel}`
+        : `Pay ${payLabel} → ${usdLabel}`;
+    }
+    if ($("proxy-topup-reveal-summary")) {
+      $("proxy-topup-reveal-summary").innerHTML =
+        `Send <strong>${escapeHtml(payLabel)}</strong> on SociaBuzz for <strong>${escapeHtml(usdLabel)}</strong> in API credits, and paste this code in the <strong>SociaBuzz Message</strong> box. First-time top-ups include a <strong>free +$1.00 USD bonus</strong>.`;
+    }
     if ($("btn-open-sociabuzz") && data?.payment_link) {
       $("btn-open-sociabuzz").href = data.payment_link;
     }
@@ -1730,8 +1837,12 @@ if (
 }
 
 initCurrency();
-mountCountrySelector($("country-selector-slot"), updateUpgradeCtaCurrency);
+mountCountrySelector($("country-selector-slot"), () => {
+  updateUpgradeCtaCurrency();
+  updateTopupLocalPreview();
+});
 updateUpgradeCtaCurrency();
+updateTopupLocalPreview();
 
 supabase.auth.onAuthStateChange((_event, session) => {
   applyAuth(session);
