@@ -304,12 +304,18 @@ begin
     insert into public.ad_refill_claims (user_id, tokens_granted, ip_hash, platform, claimed_at)
     values (p_user_id, v_reward, p_ip_hash, coalesce(nullif(p_platform, ''), 'web'), v_now);
 
-    insert into public.credit_ledger (user_id, delta, kind, note)
+    insert into public.credit_ledger (
+        user_id, kind, daily_delta, wallet_delta, coin_delta, unit_delta, reference, note
+    )
     values (
         p_user_id,
+        'ad_refill',
+        0,
+        0,
+        0,
         v_reward,
         'ad_refill',
-        'Ad-supported free token refill (+100K tokens)'
+        format('Ad-supported free token refill (+%s tokens)', v_reward)
     );
 
     v_claims_24h := v_claims_24h + 1;
