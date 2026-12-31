@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="/dashboard.css?v=20261230a" />
   <link rel="stylesheet" href="/currency.css" />
   <link rel="stylesheet" href="/nav.css" />
+  <link rel="stylesheet" href="/ads.css" />
 </head>
 <body class="has-sidebar">
   <div id="openmi-nav"></div>
@@ -70,6 +71,7 @@
         <div class="header-actions">
           <div id="country-selector-slot"></div>
           <button type="button" class="btn btn-secondary" id="btn-refresh">Refresh</button>
+          <a href="/refill?from=web" class="btn btn-secondary hidden" id="btn-free-refill-cta">Free Refill (+100K)</a>
           <a href="/pay" class="btn btn-primary" id="btn-upgrade-cta">Manage Passes</a>
         </div>
       </div>
@@ -515,9 +517,13 @@
           </section>
         </div>
       </section>
+
+      <div id="dashboard-bottom-ad" data-ad-slot="banner_300x250" data-ad-deferred="true" data-ad-label="Sponsored" class="openmi-ad-slot--compact"></div>
     </main>
   </div>
 
+  <script src="/ads-config.js"></script>
+  <script src="/ads.js" defer></script>
   <script type="module" src="/dashboard.js?v=20261230a"></script>
   <script src="/nav.js"></script>
 </body>

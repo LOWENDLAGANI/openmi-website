@@ -55,7 +55,7 @@
   <link rel="stylesheet" href="/models.css?v=20261222a" />
   <link rel="stylesheet" href="/promo-banner.css?v=20261230a" />
 </head>
-<body>
+<body data-ad-social-bar="true">
   <header class="lp-header" id="lp-header">
     <div class="lp-header-inner">
       <a href="/" class="lp-brand" aria-label="Openmi Home">
@@ -148,6 +148,8 @@
         </div>
       </section>
 
+      <div data-ad-slot="banner_responsive" data-ad-label="Advertisement"></div>
+
       <section class="models-ledger" aria-label="Available models">
         <div class="models-list-head" aria-hidden="false">
           <span>Model</span>
@@ -239,6 +241,9 @@
     </div>
   </footer>
 
+  <link rel="stylesheet" href="/ads.css" />
+  <script src="/ads-config.js"></script>
+  <script src="/ads.js" defer></script>
   <script src="/analytics.js" defer></script>
   <script src="/error-reporter.js" defer></script>
   <script src="/promo-banner.js?v=20261230a" defer></script>

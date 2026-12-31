@@ -6,6 +6,7 @@
     { "source": "/waitlist", "destination": "/download", "permanent": true },
     { "source": "/waitlist.html", "destination": "/download", "permanent": true },
     { "source": "/try.html", "destination": "/try", "permanent": true },
+    { "source": "/refill.html", "destination": "/refill", "permanent": true },
     { "source": "/download.html", "destination": "/download", "permanent": true },
     { "source": "/pay.html", "destination": "/pay", "permanent": true },
     { "source": "/provider.html", "destination": "/provider", "permanent": true },
@@ -29,6 +30,7 @@
     { "source": "/api/admin/topup", "destination": "https://umjlmqeghfrfpduhkits.supabase.co/functions/v1/admin-topup" },
     { "source": "/try", "destination": "/try.html" },
     { "source": "/analyze", "destination": "/try.html" },
+    { "source": "/refill", "destination": "/refill.html" },
     { "source": "/dashboard", "destination": "/dashboard.html" },
     { "source": "/claim", "destination": "/claim.html" },
     { "source": "/download", "destination": "/download.html" },
@@ -76,7 +78,16 @@
       ]
     },
     {
-      "source": "/(dashboard|settings|verify|login|forgot-password|receipt|claim)",
+      "source": "/(refill|docs|docs/.*|features|features/.*|models|download|dashboard|verify|login)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data: blob:; connect-src 'self' https: wss://umjlmqeghfrfpduhkits.supabase.co; frame-src 'self' https: blob: data:; frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
+        }
+      ]
+    },
+    {
+      "source": "/(dashboard|settings|verify|login|forgot-password|receipt|claim|refill)",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
       ]

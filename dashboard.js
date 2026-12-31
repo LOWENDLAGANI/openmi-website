@@ -192,6 +192,12 @@ function renderCredits(c) {
   if ($("btn-upgrade-cta")) {
     $("btn-upgrade-cta").textContent = isPaid ? "Extend Pro" : "Upgrade to Pro";
   }
+  const isAdFree = isPaid || hasPaid;
+  window.OpenmiAds?.setAdFree?.(isAdFree);
+  $("btn-free-refill-cta")?.classList.toggle("hidden", isAdFree);
+  if (!isAdFree) {
+    window.OpenmiAds?.mount?.($("dashboard-bottom-ad"));
+  }
 
   const starterPct = Math.max(0, Math.min(100, Math.round((Math.max(0, quotaWallet) / Math.max(1, starterQuota)) * 100)));
   const passPct = passTotal > 0
@@ -891,6 +897,7 @@ $("btn-refresh").addEventListener("click", async () => {
 });
 
 $("btn-signout").addEventListener("click", async () => {
+  window.OpenmiAds?.clearAdFree?.();
   await supabase.auth.signOut();
   window.location.reload();
 });

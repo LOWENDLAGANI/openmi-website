@@ -500,6 +500,7 @@ $("email-form").addEventListener("submit", async (e) => {
 });
 
 $("btn-signout").addEventListener("click", async () => {
+  window.OpenmiAds?.clearAdFree?.();
   await supabase.auth.signOut();
   showStatus("");
   renderView(null);
@@ -649,6 +650,7 @@ async function submitDecision(action) {
       box.classList.remove("is-denied");
       $("done-title").textContent = "Device Approved";
       $("done-desc").textContent = "You're signed in! You can close this tab and return to Openmi.";
+      window.OpenmiAds?.mount?.($("verify-done-ad"));
     } else {
       box.classList.add("is-denied");
       $("done-title").textContent = "Request Denied";

@@ -67,7 +67,7 @@
     .ref-meta-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; font-size: 13px; }
   </style>
 </head>
-<body>
+<body data-ad-social-bar="true">
   <div id="openmi-nav"></div>
 
   <main>
@@ -180,6 +180,8 @@ print(res.choices[0].message.content)</pre>
         </section>
       </div>
     </div>
+  
+    <div class="container" style="margin-top:24px;margin-bottom:24px;"><div data-ad-slot="native_banner" class="openmi-ad-slot--native" data-ad-label="Sponsored"></div></div>
   </main>
 
   <footer class="site-footer">
@@ -192,5 +194,8 @@ print(res.choices[0].message.content)</pre>
 
   <script src="/site.js"></script>
   <script src="/nav.js"></script>
+  <link rel="stylesheet" href="/ads.css" />
+  <script src="/ads-config.js"></script>
+  <script src="/ads.js" defer></script>
 </body>
 </html>

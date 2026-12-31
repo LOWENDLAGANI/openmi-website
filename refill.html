@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="theme-color" content="#f8f6f1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="description" content="Claim +100,000 free Openmi tokens per claim (30s timer, up to 1M tokens/day) — supported by sponsors for free Starter accounts." />
+  <title>Free Token Refill — Openmi</title>
+  <link rel="canonical" href="https://www.openmi.space/refill" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/nav.css" />
+  <link rel="stylesheet" href="/ads.css" />
+  <style>
+    body { display: block; padding: 0; }
+    .refill-page { margin: 24px auto 48px; padding: 0 16px; max-width: 780px; }
+    .refill-card { padding: 28px; max-width: 560px; margin: 16px auto; }
+    .refill-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .refill-pill.is-loading { background: #f3f0ea; color: #52525b; }
+    .refill-pill.is-ok { background: #dcfce7; color: #166534; }
+    .refill-pill.is-warn { background: #fef3c7; color: #92400e; }
+    .refill-pill.is-err { background: #fee2e2; color: #991b1b; }
+    .refill-pill.is-info { background: #fce7f3; color: #9d174d; }
+    .refill-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 18px 0;
+    }
+    .refill-stat {
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--bg, #f8f6f1);
+      border: 1px solid var(--border, #e6e1d6);
+      text-align: center;
+    }
+    .refill-stat-label {
+      font-size: 11px;
+      color: var(--ink-muted, #71717a);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+    .refill-stat-value {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink, #141417);
+    }
+    .refill-timer-box {
+      margin: 16px 0;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: #fff8fc;
+      border: 1px solid #f59ec7;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13.5px;
+      color: #52525b;
+    }
+    .refill-timer-count {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: #e11d74;
+      white-space: nowrap;
+    }
+    .refill-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .refill-footnote {
+      margin-top: 16px;
+      font-size: 12.5px;
+      color: var(--ink-muted, #71717a);
+      line-height: 1.5;
+      text-align: center;
+    }
+    .refill-footnote a {
+      color: var(--accent, #e11d74);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .refill-footnote a:hover { text-decoration: underline; }
+    .refill-balance-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--bg, #f8f6f1);
+      border: 1px solid var(--border, #e6e1d6);
+      font-size: 13px;
+      color: var(--ink, #141417);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    html[data-theme="dark"] .refill-stat,
+    html[data-theme="dark"] .refill-balance-box {
+      background: #1b1b22;
+      border-color: #2d2d38;
+      color: #f4f4f5;
+    }
+    html[data-theme="dark"] .refill-stat-value { color: #f4f4f5; }
+    html[data-theme="dark"] .refill-timer-box {
+      background: rgba(225, 29, 116, 0.1);
+      border-color: rgba(225, 29, 116, 0.35);
+      color: #d4d4d8;
+    }
+    @media (max-width: 520px) {
+      .refill-stats { grid-template-columns: 1fr; }
+      .refill-card { padding: 20px; }
+    }
+  </style>
+</head>
+<body data-ad-social-bar="true">
+  <div id="openmi-nav"></div>
+
+  <main class="refill-page">
+    <!-- Top Responsive Banner (728x90 Desktop / 320x50 Mobile) — Free users only -->
+    <div data-ad-slot="banner_responsive" data-ad-label="Sponsored"></div>
+
+    <div class="card refill-card">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M54.3 11.2A37.5 38.8 0 1 0 54.3 88.8A37.5 38.8 0 1 0 54.3 11.2ZM54.3 23.4A21.7 26.6 0 1 1 54.3 76.6A21.7 26.6 0 1 1 54.3 23.4Z"/>
+            <rect x="8" y="36.2" width="78" height="13.8"/>
+          </svg>
+        </span>
+        <div>
+          <h1 id="refill-title">Free Token Refill</h1>
+          <p class="subtitle" id="refill-subtitle">Claim +100,000 permanent tokens per click (30s timer, up to 1M/day).</p>
+        </div>
+      </div>
+
+      <!-- Loading -->
+      <section id="view-loading" class="section">
+        <div class="refill-pill is-loading">Checking eligibility…</div>
+        <p class="subtitle" id="loading-text">Loading your Openmi account…</p>
+      </section>
+
+      <!-- Signed Out -->
+      <section id="view-signed-out" class="section hidden">
+        <div class="refill-pill is-info">Sign in required</div>
+        <p style="font-size:14px;color:var(--ink-muted,#52525b);line-height:1.6;margin:0 0 16px;">
+          Sign in to your free Openmi account to claim <strong>+100,000 permanent tokens</strong> per refill (up to 1M/day). Tokens sync immediately to Openmi Android, Desktop, and CLI.
+        </p>
+        <div class="refill-actions">
+          <a id="btn-signin-refill" class="btn btn-primary" href="/login?next=%2Frefill">Sign in to Claim Free Tokens</a>
+        </div>
+      </section>
+
+      <!-- Paid / Ad-Free Account -->
+      <section id="view-paid" class="section hidden">
+        <div class="refill-pill is-ok">Ad-Free Account</div>
+        <p style="font-size:14px;color:var(--ink-muted,#52525b);line-height:1.6;margin:0 0 14px;">
+          Thank you for supporting Openmi! Paying accounts are <strong>100% ad-free</strong> across the website and apps.
+        </p>
+        <div class="refill-balance-box" id="paid-balance-box"></div>
+        <div class="refill-actions">
+          <a class="btn btn-primary" href="/dashboard">Open Dashboard</a>
+        </div>
+      </section>
+
+      <!-- Ready to Claim -->
+      <section id="view-ready" class="section hidden">
+        <div class="refill-pill is-info" id="ready-pill">Starter Refill Available</div>
+
+        <div class="refill-stats">
+          <div class="refill-stat">
+            <div class="refill-stat-label">Reward</div>
+            <div class="refill-stat-value" id="stat-reward">+100K</div>
+          </div>
+          <div class="refill-stat">
+            <div class="refill-stat-label">Today's Claims</div>
+            <div class="refill-stat-value" id="stat-claims">0 / 10</div>
+          </div>
+          <div class="refill-stat">
+            <div class="refill-stat-label">Wallet Balance</div>
+            <div class="refill-stat-value" id="stat-wallet">—</div>
+          </div>
+        </div>
+
+        <div class="refill-timer-box" id="refill-timer-box">
+          <span id="refill-timer-label">Preparing your free refill… please wait 30 seconds while our sponsor loads.</span>
+          <span class="refill-timer-count" id="refill-timer-count">30s</span>
+        </div>
+
+        <!-- Optional Adsterra Smartlink button (shown only if smartlink.url is configured) -->
+        <div id="smartlink-wrap" class="hidden" style="margin:12px 0;">
+          <a id="btn-smartlink" class="btn btn-secondary" href="#" target="_blank" rel="noopener noreferrer" style="width:100%;text-align:center;">
+            Support Openmi Sponsor (Optional)
+          </a>
+        </div>
+
+        <div id="turnstile-refill" style="margin:14px 0;display:flex;justify-content:center;"></div>
+
+        <div class="refill-actions">
+          <button type="button" id="btn-claim-refill" class="btn btn-primary" disabled>
+            Wait 30s to Claim +100,000 Tokens
+          </button>
+        </div>
+      </section>
+
+      <!-- Cooldown / Daily Limit -->
+      <section id="view-cooldown" class="section hidden">
+        <div class="refill-pill is-warn" id="cooldown-pill">Daily Limit Reached</div>
+        <p id="cooldown-message" style="font-size:14px;color:var(--ink-muted,#52525b);line-height:1.6;margin:0 0 14px;"></p>
+        <div class="refill-balance-box" id="cooldown-balance-box"></div>
+        <div class="refill-actions">
+          <button type="button" id="btn-cooldown-refresh" class="btn btn-primary hidden">Check Again</button>
+          <a class="btn btn-primary" href="/pay">Upgrade to Pro (Ad-Free + More Quota)</a>
+          <a class="btn btn-secondary" href="/dashboard">Back to Dashboard</a>
+        </div>
+      </section>
+
+      <!-- Claim Success -->
+      <section id="view-success" class="section hidden">
+        <div class="refill-pill is-ok">Tokens Added!</div>
+        <p id="success-message" style="font-size:14px;color:var(--ink-muted,#52525b);line-height:1.6;margin:0 0 14px;">
+          +100,000 permanent tokens have been added to your account. Return to Openmi Android, Desktop, or CLI to continue coding!
+        </p>
+        <div class="refill-balance-box" id="success-balance-box"></div>
+        <div class="refill-actions">
+          <button type="button" id="btn-claim-another" class="btn btn-primary hidden">Claim Another +100,000 Tokens (30s)</button>
+          <a class="btn btn-secondary" href="/dashboard">View Dashboard</a>
+        </div>
+      </section>
+
+      <!-- Error -->
+      <section id="view-error" class="section hidden">
+        <div class="refill-pill is-err" id="error-pill">Unable to Claim</div>
+        <p id="error-message" style="font-size:14px;color:var(--ink-muted,#52525b);line-height:1.6;margin:0 0 14px;"></p>
+        <div class="refill-actions">
+          <button type="button" id="btn-retry-refill" class="btn btn-primary">Try Again</button>
+          <a class="btn btn-secondary" href="/dashboard">Back to Dashboard</a>
+        </div>
+      </section>
+
+      <div id="status-msg" class="status-msg hidden" role="alert"></div>
+
+      <p class="refill-footnote">
+        Free refills are funded by sponsors for Starter accounts. <a href="/pay">Upgrade to Pro or Quota</a> to remove all ads permanently.
+      </p>
+    </div>
+
+    <!-- Bottom Native Banner — Free users only -->
+    <div data-ad-slot="native_banner" class="openmi-ad-slot--native" data-ad-label="Sponsored"></div>
+  </main>
+
+  <script src="/ads-config.js"></script>
+  <script src="/ads.js" defer></script>
+  <script src="/turnstile.js"></script>
+  <script type="module" src="/refill.js?v=20261231a"></script>
+  <script src="/nav.js"></script>
+</body>
+</html>
