@@ -1,3 +1,4 @@
+import { mountTurnstile, getTurnstileToken, resetTurnstile } from "/turnstile.js?v=20261223a";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = "https://umjlmqeghfrfpduhkits.supabase.co";
@@ -156,9 +157,9 @@ function mountTurnstileIfNeeded() {
     return;
   }
   wrap.classList.remove("hidden");
-  if (turnstileMounted || !window.OpenmiTurnstile) return;
+  if (turnstileMounted) return;
   turnstileMounted = true;
-  window.OpenmiTurnstile.mount("turnstile-refill");
+  mountTurnstile("turnstile-refill");
 }
 
 function setupSmartlink() {
@@ -251,8 +252,8 @@ async function handleClaim() {
   showStatus("");
 
   let turnstileToken = "";
-  if (captchaRequired && window.OpenmiTurnstile) {
-    turnstileToken = window.OpenmiTurnstile.getToken("turnstile-refill") || "";
+  if (captchaRequired) {
+    turnstileToken = getTurnstileToken("turnstile-refill") || "";
     if (!turnstileToken) {
       showStatus("Please complete the verification check above first.", true);
       return;
@@ -310,8 +311,8 @@ async function handleClaim() {
       return;
     }
 
-    if (captchaRequired && window.OpenmiTurnstile) {
-      window.OpenmiTurnstile.reset("turnstile-refill");
+    if (captchaRequired) {
+      resetTurnstile("turnstile-refill");
     }
     showStatus(data.message || data.error || "Could not claim refill. Please try again.", true);
   } catch (err) {
