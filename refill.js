@@ -25,6 +25,9 @@ const sourcePlatform = (() => {
 let activeSession = null;
 let countdownTimer = null;
 let secondsLeft = COUNTDOWN_SECONDS;
+// null = still checking, true = an ad rendered, false = ads blocked / failed to load
+let adsVerified = null;
+let adsRequired = true;
 let captchaRequired = true;
 let turnstileMounted = false;
 let claiming = false;
@@ -127,6 +130,19 @@ function updateClaimButton() {
     if (timerCount) timerCount.textContent = `${secondsLeft}s`;
     if (timerLabel) timerLabel.textContent = "Preparing your free refill… please wait 30 seconds while our sponsor loads.";
     if (timerBox) timerBox.style.borderColor = "";
+    return;
+  }
+
+  if (adsRequired && adsVerified !== true) {
+    btn.disabled = true;
+    btn.textContent = adsVerified === false ? "Ads failed to load" : "Checking sponsor ad…";
+    if (timerCount) timerCount.textContent = adsVerified === false ? "Blocked" : "…";
+    if (timerLabel) {
+      timerLabel.textContent = adsVerified === false
+        ? "The sponsor ad did not load. Turn off your ad blocker / VPN for openmi.space, then reload this page. Refills are funded by these ads."
+        : "Checking that the sponsor ad has loaded…";
+    }
+    if (timerBox) timerBox.style.borderColor = adsVerified === false ? "#fca5a5" : "";
     return;
   }
 
@@ -248,6 +264,7 @@ async function loadRefillStatus(session) {
 }
 
 async function handleClaim() {
+  if (adsRequired && adsVerified !== true) return;
   if (claiming || secondsLeft > 0 || !activeSession?.access_token) return;
   showStatus("");
 
@@ -331,4 +348,24 @@ $("btn-claim-another")?.addEventListener("click", () => window.location.reload()
 (async () => {
   const { data } = await supabase.auth.getSession();
   await loadRefillStatus(data?.session || null);
+})();
+
+// Ads must actually render before a refill can be claimed (blocked ads => no refill).
+(async () => {
+  const ads = window.OpenmiAds;
+  const cfg = window.OPENMI_ADS_CONFIG;
+  if (!ads || !cfg?.enabled) {
+    adsVerified = ads ? true : false;
+    adsRequired = Boolean(ads);
+    if (!ads) adsVerified = false, adsRequired = true;
+    updateClaimButton();
+    return;
+  }
+  if (await ads.isAdFree()) {
+    adsRequired = false;
+    updateClaimButton();
+    return;
+  }
+  adsVerified = await ads.waitForAdLoad(20000);
+  updateClaimButton();
 })();

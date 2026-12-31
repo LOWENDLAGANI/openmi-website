@@ -340,7 +340,38 @@ window.atOptions = {
     await maybeLoadSocialBar();
   }
 
+  // Resolves true once at least one mounted ad slot actually rendered creative content
+  // (not just an empty frame, which is what an ad blocker leaves behind). Polls until timeout.
+  function slotHasCreative(slotEl) {
+    try {
+      const container = slotEl.querySelector("[id^='container-']");
+      if (container) return container.children.length > 0 && container.offsetHeight > 20;
+      const frame = slotEl.querySelector("iframe.openmi-ad-iframe");
+      if (!frame) return false;
+      const doc = frame.contentDocument;
+      if (!doc || !doc.body) return false;
+      return Boolean(doc.body.querySelector("iframe, img, ins, a, canvas, object, embed"));
+    } catch {
+      // Cross-origin access means the network replaced the frame content: treat as rendered.
+      return true;
+    }
+  }
+
+  function waitForAdLoad(timeoutMs) {
+    const limit = Date.now() + (Number(timeoutMs) || 20000);
+    return new Promise((resolve) => {
+      const tick = () => {
+        const slots = Array.from(document.querySelectorAll("[data-ad-slot][data-ad-mounted='1']"));
+        if (slots.some(slotHasCreative)) return resolve(true);
+        if (Date.now() >= limit) return resolve(false);
+        setTimeout(tick, 500);
+      };
+      tick();
+    });
+  }
+
   window.OpenmiAds = {
+    waitForAdLoad,
     init,
     mount: mountSlot,
     setAdFree,
