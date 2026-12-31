@@ -204,12 +204,8 @@
     iframe.width = String(cfg.width);
     iframe.height = String(cfg.height);
     iframe.scrolling = "no";
-    iframe.loading = "lazy";
     iframe.setAttribute("title", "Sponsored Advertisement");
-    iframe.setAttribute(
-      "sandbox",
-      "allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation",
-    );
+    // No sandbox attribute: Adsterra banner scripts refuse to render inside sandboxed frames.
 
     const safeKey = JSON.stringify(String(cfg.key));
     const safeSrc = JSON.stringify(String(cfg.scriptSrc));
@@ -226,7 +222,7 @@ window.atOptions = {
   params: {}
 };
 </script>
-<script src=${safeSrc}></script>
+<script data-cfasync="false" src=${safeSrc}></script>
 </body>
 </html>`;
 
