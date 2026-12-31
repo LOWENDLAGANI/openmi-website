@@ -114,6 +114,10 @@
             <span class="nav-label">Sponsors &amp; Ads</span>
             <span class="nav-badge mono hidden" id="nav-badge-sponsors">0</span>
           </button>
+          <button type="button" class="nav-item" data-nav-view="refills">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            <span class="nav-label">Free Refill Tracker</span>
+          </button>
           <button type="button" class="nav-item" data-nav-view="proxy">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
             <span class="nav-label">API Keys &amp; Credits</span>
@@ -794,6 +798,33 @@
           </tbody>
         </table>
       </div>
+    </section>
+
+    <section class="panel hidden" data-view="refills" aria-labelledby="refills-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="refills-heading">Free Refill Tracker</h2>
+          <p class="panel-desc">Ad-supported free token refills (+100K per claim): totals, daily history, who claimed, and shared-network flags. Days are UTC.</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="refills-days" class="input" style="width:auto;">
+            <option value="7">Last 7 days</option>
+            <option value="30" selected>Last 30 days</option>
+            <option value="90">Last 90 days</option>
+            <option value="365">Last 365 days</option>
+          </select>
+          <button type="button" id="refresh-refills-btn" class="btn btn-sm btn-ghost">Refresh</button>
+        </div>
+      </div>
+      <div id="refills-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;padding:0 18px 14px;"></div>
+      <h3 style="padding:0 18px;margin:6px 0;">Daily history</h3>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Day (UTC)</th><th>Claims</th><th>Tokens granted</th><th>Unique users</th></tr></thead><tbody id="refills-daily-tbody"><tr><td colspan="4" class="empty-cell">Loading…</td></tr></tbody></table></div>
+      <h3 style="padding:0 18px;margin:14px 0 6px;">Top claimers</h3>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>User</th><th>Claims</th><th>Tokens</th><th>Distinct IPs</th><th>Last claim</th></tr></thead><tbody id="refills-top-tbody"></tbody></table></div>
+      <h3 style="padding:0 18px;margin:14px 0 6px;">Shared networks (multiple accounts, same IP)</h3>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>IP ref</th><th>Accounts</th><th>Claims</th><th>Tokens</th></tr></thead><tbody id="refills-ips-tbody"></tbody></table></div>
+      <h3 style="padding:0 18px;margin:14px 0 6px;">Recent claims (last 100)</h3>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Time</th><th>User</th><th>Tokens</th><th>Platform</th><th>IP ref</th></tr></thead><tbody id="refills-recent-tbody"></tbody></table></div>
     </section>
 
     <section class="panel hidden" data-view="sponsors" aria-labelledby="sponsors-heading">

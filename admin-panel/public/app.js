@@ -54,6 +54,10 @@ const VIEW_META = {
     title: "Sponsors & Ads",
     sub: "Approve advertiser submissions, edit copy, and manage House Promos.",
   },
+  refills: {
+    title: "Free Refill Tracker",
+    sub: "Ad-supported free token refills: daily totals, who claimed, platforms, and shared-network flags.",
+  },
   proxy: {
     title: "API Keys & Credits",
     sub: "Approve SociaBuzz top-ups (USD), manage curated API models, and monitor key usage logs.",
@@ -119,6 +123,7 @@ function switchView(viewId, { pushHash = true } = {}) {
   }
   closeMobileSidebar();
   window.scrollTo({ top: 0, behavior: "instant" });
+  if (target === "refills") loadRefillTracker();
 }
 
 function buildPageRange(current, totalPages) {
@@ -5641,3 +5646,44 @@ $("proxy-topup-form")?.addEventListener("submit", async (event) => {
 
 
 
+
+
+// ── Free Refill Tracker ─────────────────────────────────────────────────────
+async function loadRefillTracker() {
+  const days = $("refills-days")?.value || "30";
+  try {
+    renderRefillTracker(await api(`/api/refill-tracker?days=${encodeURIComponent(days)}`));
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function renderRefillTracker(data) {
+  const t = data.totals || {};
+  const kpi = (label, value, sub = "") =>
+    `<div class="panel" style="padding:12px 14px;"><div style="opacity:.7;font-size:12px;">${escapeHtml(label)}</div><div class="mono" style="font-size:22px;font-weight:700;">${escapeHtml(String(value))}</div><div style="opacity:.6;font-size:11px;">${escapeHtml(sub)}</div></div>`;
+  $("refills-kpis").innerHTML = [
+    kpi("Claims today", fmtNum(t.claims_today), `${fmtNum(t.users_today)} users`),
+    kpi("Tokens granted today", fmtNum(t.tokens_today)),
+    kpi("Claims all-time", fmtNum(t.claims_all), `${fmtNum(t.users_all)} unique users`),
+    kpi("Tokens granted all-time", fmtNum(t.tokens_all)),
+    ...(data.platforms || []).map((p) => kpi(`Platform: ${p.platform}`, fmtNum(p.claims), `${fmtNum(p.tokens)} tokens (${data.days}d)`)),
+  ].join("");
+
+  const rows = (items, cols, empty) =>
+    items.length ? items.map((r) => `<tr>${cols(r)}</tr>`).join("") : `<tr><td colspan="6" class="empty-cell">${empty}</td></tr>`;
+  const when = (iso) => escapeHtml(new Date(iso).toLocaleString());
+  const who = (r) => `<td>${escapeHtml(r.email || r.user_id)}</td>`;
+
+  $("refills-daily-tbody").innerHTML = rows(data.daily || [], (r) =>
+    `<td class="mono">${escapeHtml(r.day)}</td><td>${fmtNum(r.claims)}</td><td>${fmtNum(r.tokens)}</td><td>${fmtNum(r.users)}</td>`, "No claims in this range.");
+  $("refills-top-tbody").innerHTML = rows(data.top_users || [], (r) =>
+    `${who(r)}<td>${fmtNum(r.claims)}</td><td>${fmtNum(r.tokens)}</td><td>${fmtNum(r.distinct_ips)}</td><td>${when(r.last_claim)}</td>`, "No claimers yet.");
+  $("refills-ips-tbody").innerHTML = rows(data.shared_ips || [], (r) =>
+    `<td class="mono">${escapeHtml(r.ip_ref)}</td><td>${fmtNum(r.users)}</td><td>${fmtNum(r.claims)}</td><td>${fmtNum(r.tokens)}</td>`, "No shared networks detected.");
+  $("refills-recent-tbody").innerHTML = rows(data.recent || [], (r) =>
+    `<td>${when(r.claimed_at)}</td>${who(r)}<td>${fmtNum(r.tokens_granted)}</td><td>${escapeHtml(r.platform)}</td><td class="mono">${escapeHtml(r.ip_ref || "—")}</td>`, "No claims yet.");
+}
+
+$("refresh-refills-btn")?.addEventListener("click", loadRefillTracker);
+$("refills-days")?.addEventListener("change", loadRefillTracker);
