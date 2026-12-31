@@ -5652,7 +5652,7 @@ $("proxy-topup-form")?.addEventListener("submit", async (event) => {
 async function loadRefillTracker() {
   const days = $("refills-days")?.value || "30";
   try {
-    renderRefillTracker(await api(`/api/refill-tracker?days=${encodeURIComponent(days)}`));
+    renderRefillTracker(await api(`/api/power-users?view=refills&days=${encodeURIComponent(days)}`));
   } catch (err) {
     showToast(err.message, true);
   }

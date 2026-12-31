@@ -14,6 +14,17 @@ export default async function handler(req, res) {
     if (req.method !== "GET") return sendJson(res, 405, { error: "Method not allowed" });
 
     const url = new URL(req.url, "http://localhost");
+
+    // Free Refill Tracker is served here to stay within the Hobby plan's 12-function limit.
+    if (url.searchParams.get("view") === "refills") {
+      const days = Math.max(1, Math.min(365, Number.parseInt(url.searchParams.get("days") || "30", 10) || 30));
+      const data = await supabaseFetch("/rest/v1/rpc/admin_ad_refill_tracker", {
+        method: "POST",
+        body: JSON.stringify({ p_days: days }),
+      });
+      return sendJson(res, 200, data || {});
+    }
+
     const range = url.searchParams.get("range") || "24h";
     let from = null;
     let to = null;
