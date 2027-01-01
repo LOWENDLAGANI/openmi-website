@@ -13,6 +13,7 @@ const SUPABASE_URL = "https://umjlmqeghfrfpduhkits.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5VfWWlMRio4X-dCfq8IZnw_oYPbh6db";
 const CREDITS_ENDPOINT = `${SUPABASE_URL}/functions/v1/credits`;
 const MODELS_ENDPOINT = `${SUPABASE_URL}/functions/v1/models`;
+const MODEL_POLICIES_ENDPOINT = `${SUPABASE_URL}/rest/v1/rpc/get_model_agent_policies`;
 const REDEEM_ENDPOINT = `${SUPABASE_URL}/functions/v1/redeem`;
 const CLAIM_STARTER_ENDPOINT = `${SUPABASE_URL}/functions/v1/claim-starter`;
 const REFERRALS_ENDPOINT = `${SUPABASE_URL}/functions/v1/referrals`;
@@ -466,10 +467,14 @@ function renderModels() {
         availHtml = `<span class="badge badge-paid">Available</span>`;
       }
 
+      const mainOnlyBadge = m.main_agent_only
+        ? ` <span class="badge" style="margin-left:6px;font-size:11px;opacity:0.85;" title="Swarm, subagents, and auxiliary agents are disabled for this model">Main agent only</span>`
+        : "";
+
       return `
         <tr>
           <td>
-            <div class="model-name">${escapeHtml(name)}</div>
+            <div class="model-name">${escapeHtml(name)}${mainOnlyBadge}</div>
             <div class="model-id mono">${escapeHtml(m.id)}</div>
             ${m.description ? `<div class="model-desc">${escapeHtml(m.description)}</div>` : ""}
           </td>
@@ -481,12 +486,41 @@ function renderModels() {
     .join("");
 }
 
+async function fetchModelAgentPolicies() {
+  try {
+    const resp = await fetch(MODEL_POLICIES_ENDPOINT, {
+      method: "POST",
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+      },
+      body: "{}",
+    });
+    if (!resp.ok) return new Set();
+    const data = await resp.json();
+    const ids = Array.isArray(data?.main_agent_only_models) ? data.main_agent_only_models : [];
+    return new Set(ids.filter((id) => typeof id === "string" && id.trim()));
+  } catch (_) {
+    return new Set();
+  }
+}
+
 async function loadModels() {
   try {
-    const resp = await fetch(MODELS_ENDPOINT);
+    const [resp, mainOnlyIds] = await Promise.all([
+      fetch(MODELS_ENDPOINT),
+      fetchModelAgentPolicies(),
+    ]);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
-    loadedModels = Array.isArray(data) ? data : [];
+    const raw = Array.isArray(data) ? data : [];
+    loadedModels = raw.map((m) =>
+      m && typeof m === "object"
+        ? { ...m, main_agent_only: Boolean(m.main_agent_only) || mainOnlyIds.has(m.id) }
+        : m,
+    );
     renderModels();
   } catch (err) {
     $("models-tbody").innerHTML = `<tr><td colspan="3" class="empty-cell">Could not load models (${escapeHtml(err.message)}).</td></tr>`;

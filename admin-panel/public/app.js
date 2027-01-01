@@ -628,7 +628,7 @@ function renderModelCatalogTable({ list, tbodyId, emptyMessage, onRerender }) {
   if (!tbody) return;
   tbody.innerHTML = "";
   if (list.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="13" class="empty-cell">${emptyMessage}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="14" class="empty-cell">${emptyMessage}</td></tr>`;
     return;
   }
 
@@ -639,6 +639,7 @@ function renderModelCatalogTable({ list, tbodyId, emptyMessage, onRerender }) {
     const visionVal = m.supports_vision === true ? "yes" : m.supports_vision === false ? "no" : "auto";
     const isFreeUnlimited = Boolean(m.free_unlimited);
     const requiresDataConsent = Boolean(m.requires_data_consent);
+    const mainAgentOnly = Boolean(m.main_agent_only);
     const secretTokLimit = Number(m.secret_daily_token_limit) > 0 ? Math.floor(Number(m.secret_daily_token_limit)) : 0;
     const secretReqLimit = Number(m.secret_daily_request_limit) > 0 ? Math.floor(Number(m.secret_daily_request_limit)) : 0;
     const tr = document.createElement("tr");
@@ -697,6 +698,12 @@ function renderModelCatalogTable({ list, tbodyId, emptyMessage, onRerender }) {
           <span>Ask once</span>
         </label>
       </td>
+      <td>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;white-space:nowrap;" title="Disable Swarm, Subagents, custom helper agents, and auxiliary agents (e.g. Computer Use) for this model — leaving only the main agent">
+          <input type="checkbox" data-field="main_agent_only" ${mainAgentOnly ? "checked" : ""} />
+          <span>Main only</span>
+        </label>
+      </td>
       <td class="col-actions"><button type="button" class="btn btn-sm btn-danger-ghost" data-remove="${idx}">Remove</button></td>
     `;
 
@@ -714,6 +721,8 @@ function renderModelCatalogTable({ list, tbodyId, emptyMessage, onRerender }) {
           onRerender();
         } else if (field === "requires_data_consent") {
           list[idx].requires_data_consent = Boolean(inp.checked);
+        } else if (field === "main_agent_only") {
+          list[idx].main_agent_only = Boolean(inp.checked);
         } else if (field === "secret_daily_token_limit" || field === "secret_daily_request_limit") {
           const v = Number(inp.value);
           list[idx][field] = Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
@@ -2616,6 +2625,7 @@ $("add-model-btn").addEventListener("click", () => {
     ultra_only: false,
     free_unlimited: false,
     requires_data_consent: false,
+    main_agent_only: false,
     secret_daily_token_limit: 0,
     secret_daily_request_limit: 0,
     fallbacks: [],
@@ -2674,6 +2684,7 @@ if (addChatModelBtn) {
       ultra_only: false,
       free_unlimited: false,
       requires_data_consent: false,
+    main_agent_only: false,
       secret_daily_token_limit: 0,
       secret_daily_request_limit: 0,
       fallbacks: [],

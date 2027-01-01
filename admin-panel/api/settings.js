@@ -145,6 +145,7 @@ function normalizeModels(list, existing = [], { validateUrls = false, allowEmpty
         ultra_only: Boolean(m.ultra_only),
         free_unlimited: freeUnlimited,
         requires_data_consent: Boolean(m.requires_data_consent),
+        main_agent_only: Boolean(m.main_agent_only),
         secret_daily_token_limit:
           Number.isFinite(rawTokenLimit) && rawTokenLimit > 0 ? Math.floor(rawTokenLimit) : 0,
         secret_daily_request_limit:

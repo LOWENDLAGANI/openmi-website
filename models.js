@@ -3,6 +3,7 @@
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5VfWWlMRio4X-dCfq8IZnw_oYPbh6db";
   const MODELS_ENDPOINT = `${SUPABASE_URL}/functions/v1/models`;
   const MODELS_CONFIG_ENDPOINT = `${SUPABASE_URL}/rest/v1/rpc/get_models_page_config`;
+  const MODEL_POLICIES_ENDPOINT = `${SUPABASE_URL}/rest/v1/rpc/get_model_agent_policies`;
   const PROXY_MODELS_ENDPOINT = `${SUPABASE_URL}/rest/v1/proxy_models?select=model_id,display_name,description,category,context_window,prompt_price_per_1m,completion_price_per_1m,sort_order&is_enabled=eq.true&order=sort_order.asc,display_name.asc`;
   const POLL_INTERVAL_MS = 30000;
 
@@ -12,6 +13,7 @@
     models: [],
     apiModels: [],
     apiModelsLoaded: false,
+    mainAgentOnlyIds: new Set(),
     freePoolMeterVisible: true,
     tier: "all",
     isFetching: false,
@@ -350,6 +352,10 @@
           m.supports_vision === true
             ? `<span class="vision-tag" title="Vision input supported">${VISION_ICON}Vision</span>`
             : "";
+        const mainAgentOnlyTag =
+          !m._isApiProxy && (m.main_agent_only === true || state.mainAgentOnlyIds.has(m.id))
+            ? `<span class="vision-tag" title="Swarm, subagents, and auxiliary agents are disabled for this model — main agent only">Main agent only</span>`
+            : "";
 
         const metaParts = [];
         if (m._isApiProxy) {
@@ -376,6 +382,7 @@
                 <span class="model-name">${escapeHtml(name)}</span>
                 <span class="tier-badge ${tier.cls}">${escapeHtml(tier.label)}</span>
                 ${visionTag}
+                ${mainAgentOnlyTag}
               </div>
               <div class="model-meta-line">
                 ${metaParts.join(" · ")}
@@ -463,6 +470,28 @@
     }
   }
 
+  async function fetchModelAgentPolicies(signal) {
+    try {
+      const resp = await fetch(MODEL_POLICIES_ENDPOINT, {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+        },
+        body: "{}",
+        signal,
+      });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const ids = Array.isArray(data?.main_agent_only_models) ? data.main_agent_only_models : [];
+      state.mainAgentOnlyIds = new Set(ids.filter((id) => typeof id === "string" && id.trim()));
+    } catch (_) {
+      // Non-blocking: fall back to per-model `main_agent_only` field when RPC is unavailable
+    }
+  }
+
   async function fetchModels() {
     if (state.isFetching) return;
     state.isFetching = true;
@@ -480,6 +509,7 @@
         }),
         fetchApiProxyModels(controller ? controller.signal : undefined),
         fetchModelsPageConfig(controller ? controller.signal : undefined),
+        fetchModelAgentPolicies(controller ? controller.signal : undefined),
       ]);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const payload = await resp.json();
