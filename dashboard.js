@@ -1767,6 +1767,7 @@ $("proxy-create-key-form")?.addEventListener("submit", async (e) => {
 
   try {
     const data = await callProxyKeyAction(payload);
+    window.openmiTrackFeature?.("proxy_api_key");
     lastGeneratedProxyKey = data.api_key || "";
     const banner = $("proxy-new-key-banner");
     const titleEl = $("proxy-new-key-title");

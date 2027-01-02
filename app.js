@@ -292,6 +292,7 @@ async function startOAuth(provider) {
     : new URL(nextPath || "/dashboard", window.location.origin);
   if (isCliDeviceCode(code)) redirectUrl.searchParams.set("device_code", code);
 
+  window.openmiTrack?.("signup_start", { method: provider, platform: getCurrentSignupPlatform() });
   const { error } = await supabase.auth.signInWithOAuth({
     provider,
     options: {
@@ -481,6 +482,7 @@ $("email-form").addEventListener("submit", async (e) => {
         resetTurnstile("turnstile-auth");
         throw error;
       }
+      window.openmiTrack?.("login_done", { method: "email" });
       await saveBrowserCredential(email, password);
       renderView(data.session);
     }
@@ -584,6 +586,7 @@ $("quick-code-panel")?.addEventListener("submit", async (e) => {
     });
     if (verifyErr) throw verifyErr;
 
+    window.openmiTrack?.("login_done", { method: "quick_code" });
     showStatus("");
     if (input) input.value = "";
     if (verifyData?.session) {
@@ -647,6 +650,7 @@ async function submitDecision(action) {
     $("done-view").classList.remove("hidden");
     const box = $("done-box");
     if (action === "approve") {
+      window.openmiTrackFeature?.("cli_device_approve");
       box.classList.remove("is-denied");
       $("done-title").textContent = "Device Approved";
       $("done-desc").textContent = "You're signed in! You can close this tab and return to Openmi.";

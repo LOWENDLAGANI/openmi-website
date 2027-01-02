@@ -485,12 +485,28 @@ function initRepoAnalyzer() {
     scrollTranscript();
 
     let answerRaw = "";
+    const turnStartedAt = Date.now();
+    let toolSteps = 0;
+    let turnCompletedTracked = false;
+    const featureName = repoVal ? "repo_analyzer" : "web_chat";
+    const demoModelId = "openmi-web-demo";
 
     if (window.openmiTrack) {
       if (state.prompts_used === 0) {
-        window.openmiTrack("first_message_sent", { has_repo: Boolean(repoVal), feature: repoVal ? "repo_analyzer" : "web_chat" });
+        window.openmiTrack("first_message_sent", {
+          has_repo: Boolean(repoVal),
+          feature: featureName,
+          model_id: demoModelId,
+          model_tier: "free_pool",
+          model_source: "cloud",
+        });
       }
-      window.openmiTrack("feature_used", { feature: repoVal ? "repo_analyzer" : "web_chat" });
+      window.openmiTrackModel?.(demoModelId, "free_pool", {
+        model_source: "cloud",
+        feature: featureName,
+        is_streaming: true,
+      });
+      window.openmiTrack("feature_used", { feature: featureName });
     }
 
     try {
@@ -527,9 +543,27 @@ function initRepoAnalyzer() {
         const baseErr = errData.error || `Request failed (HTTP ${resp.status}).`;
         errBox.textContent = `${baseErr} Try sending your message again, verify the repo URL is public, or sign in for 2M free tokens.`;
         botBubble.appendChild(errBox);
-        if (errData.code === "prompt_limit_reached" || errData.code === "token_limit_reached") {
+        const isLimit = errData.code === "prompt_limit_reached" || errData.code === "token_limit_reached";
+        if (isLimit) {
+          window.openmiTrack?.("quota_hit", {
+            outcome: errData.code,
+            model_id: demoModelId,
+            model_tier: "free_pool",
+            model_source: "cloud",
+            feature: featureName,
+          });
           appendConvertBanner(errData.code);
         }
+        window.openmiTrackTurn?.({
+          model_id: demoModelId,
+          model_tier: "free_pool",
+          model_source: "cloud",
+          outcome: isLimit ? "quota_hit" : resp.status === 429 ? "rate_limited" : "error",
+          duration_ms: Date.now() - turnStartedAt,
+          steps_count: toolSteps,
+          is_streaming: false,
+        });
+        turnCompletedTracked = true;
         return;
       }
 
@@ -567,6 +601,7 @@ function initRepoAnalyzer() {
               }
               statusEl.innerHTML = `<span class="analyzer-spinner"></span> Browsing ${escapeHtml(evt.owner)}/${escapeHtml(evt.repo)}...`;
             } else if (evt.type === "tool_call") {
+              toolSteps += 1;
               const target =
                 evt.args?.path || evt.args?.pattern || evt.args?.query || ".";
               statusEl.innerHTML = `<span class="analyzer-spinner"></span> Checking <code>${escapeHtml(String(target))}</code>...`;
@@ -588,6 +623,18 @@ function initRepoAnalyzer() {
               errBox.className = "chat-error";
               errBox.textContent = evt.message || "Analysis failed.";
               botBubble.appendChild(errBox);
+              if (!turnCompletedTracked) {
+                turnCompletedTracked = true;
+                window.openmiTrackTurn?.({
+                  model_id: demoModelId,
+                  model_tier: "free_pool",
+                  model_source: "cloud",
+                  outcome: "error",
+                  duration_ms: Date.now() - turnStartedAt,
+                  steps_count: toolSteps,
+                  is_streaming: false,
+                });
+              }
             } else if (evt.type === "done") {
               statusEl.remove();
               if (typeof evt.prompts_used === "number") {
@@ -601,13 +648,27 @@ function initRepoAnalyzer() {
               }
               saveLocalState(state);
 
+              const turnTok = Number(evt.turn_tokens) || 0;
+              if (!turnCompletedTracked) {
+                turnCompletedTracked = true;
+                window.openmiTrackTurn?.({
+                  model_id: demoModelId,
+                  model_tier: "free_pool",
+                  model_source: "cloud",
+                  outcome: "success",
+                  duration_ms: Date.now() - turnStartedAt,
+                  tokens_total: turnTok > 0 ? turnTok : undefined,
+                  steps_count: toolSteps,
+                  is_streaming: false,
+                });
+              }
+
               if (answerRaw.trim()) {
                 history.push({ role: "user", content: promptVal });
                 history.push({ role: "assistant", content: answerRaw.trim() });
 
                 const foot = document.createElement("div");
                 foot.className = "chat-turn-meta";
-                const turnTok = Number(evt.turn_tokens) || 0;
                 const remP = Math.max(0, MAX_PROMPTS - state.prompts_used);
                 const starterLabel = window.OPENMI_CONFIG?.STARTER_TOKENS_LABEL || "2M";
                 const shareBtn = document.createElement("button");
@@ -636,9 +697,15 @@ function initRepoAnalyzer() {
               }
 
               if (isExhausted()) {
-                appendConvertBanner(
-                  state.tokens_used >= MAX_TOKENS ? "token_limit_reached" : "prompt_limit_reached"
-                );
+                const limitCode = state.tokens_used >= MAX_TOKENS ? "token_limit_reached" : "prompt_limit_reached";
+                window.openmiTrack?.("quota_hit", {
+                  outcome: limitCode,
+                  model_id: demoModelId,
+                  model_tier: "free_pool",
+                  model_source: "cloud",
+                  feature: featureName,
+                });
+                appendConvertBanner(limitCode);
               }
             }
           }
@@ -651,6 +718,17 @@ function initRepoAnalyzer() {
       errBox.textContent =
         err instanceof Error ? err.message : "Network error while contacting Openmi.";
       botBubble.appendChild(errBox);
+      if (!turnCompletedTracked) {
+        window.openmiTrackTurn?.({
+          model_id: demoModelId,
+          model_tier: "free_pool",
+          model_source: "cloud",
+          outcome: "error",
+          duration_ms: Date.now() - turnStartedAt,
+          steps_count: toolSteps,
+          is_streaming: false,
+        });
+      }
     } finally {
       isRunning = false;
       if (isTurnstileEnabled()) {

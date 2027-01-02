@@ -256,6 +256,7 @@
         if (!value) return;
         try {
           await copyText(value);
+          window.openmiTrackFeature?.("models_copy_id", { model_id: value });
           btn.classList.add("is-copied");
           btn.innerHTML = `<span class="model-id-code">${escapeHtml(value)}</span>${CHECK_ICON}<span class="model-id-feedback">Copied</span>`;
           clearTimeout(timer);
@@ -631,6 +632,7 @@
       btn.addEventListener("click", () => {
         const nextTier = btn.getAttribute("data-tier") || "all";
         setActiveTier(nextTier);
+        window.openmiTrackFeature?.(`models_tab_${nextTier}`);
         try {
           const nextHash = nextTier === "api" ? "#api" : "";
           history.replaceState(null, "", `${window.location.pathname}${window.location.search}${nextHash}`);

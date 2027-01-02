@@ -253,6 +253,7 @@ async function loadRefillStatus(session) {
       : 0;
 
     showView("view-ready");
+    window.openmiTrack?.("refill_started", { source_platform: sourcePlatform });
     setupSmartlink();
     mountTurnstileIfNeeded();
     startCountdown(Math.max(COUNTDOWN_SECONDS, remainingSecs));
@@ -296,6 +297,11 @@ async function handleClaim() {
 
     if (resp.ok && data.ok) {
       stopCountdown();
+      window.openmiTrack?.("refill_done", {
+        outcome: "claimed",
+        source_platform: sourcePlatform,
+        tokens_total: Number(data.reward_tokens || 100000),
+      });
       if ($("success-message")) {
         $("success-message").textContent =
           data.message || "+100,000 permanent tokens added! Return to Openmi Android, Desktop, or CLI to continue.";
@@ -316,6 +322,10 @@ async function handleClaim() {
 
     if (data.status === "cooldown" || data.status === "daily_limit") {
       stopCountdown();
+      window.openmiTrack?.("refill_blocked", {
+        outcome: data.status,
+        source_platform: sourcePlatform,
+      });
       if ($("cooldown-pill")) {
         $("cooldown-pill").textContent = data.status === "daily_limit" ? "Daily Limit Reached (1M/day)" : "Cooldown Active";
       }
@@ -357,7 +367,11 @@ $("btn-claim-another")?.addEventListener("click", () => window.location.reload()
   if (!ads || !cfg?.enabled) {
     adsVerified = ads ? true : false;
     adsRequired = Boolean(ads);
-    if (!ads) adsVerified = false, adsRequired = true;
+    if (!ads) {
+      adsVerified = false;
+      adsRequired = true;
+      window.openmiTrack?.("refill_blocked", { outcome: "adblock", source_platform: sourcePlatform });
+    }
     updateClaimButton();
     return;
   }
@@ -367,5 +381,8 @@ $("btn-claim-another")?.addEventListener("click", () => window.location.reload()
     return;
   }
   adsVerified = await ads.waitForAdLoad(20000);
+  if (adsVerified === false) {
+    window.openmiTrack?.("refill_blocked", { outcome: "adblock", source_platform: sourcePlatform });
+  }
   updateClaimButton();
 })();

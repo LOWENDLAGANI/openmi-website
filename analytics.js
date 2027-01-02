@@ -146,6 +146,10 @@
   }
 
   const clientEnv = detectClientEnv();
+  const pageEnteredAt = Date.now();
+  let lastHeartbeatAt = Date.now();
+  let sessionEndSent = false;
+  let webMessagesSent = 0;
 
   function track(event, props) {
     if (isOptedOut()) return;
@@ -155,6 +159,10 @@
     const cleanProps = props && typeof props === "object" ? props : {};
     const utm = getUtmParams();
     const country = getCountryHint();
+
+    if (name === "model_used" || name === "first_message_sent") {
+      webMessagesSent += 1;
+    }
 
     const payload = {
       event: name,
@@ -173,22 +181,32 @@
       ...(utm.utm_campaign ? { utm_campaign: utm.utm_campaign } : {}),
       ...(cleanProps.model_id ? { model_id: String(cleanProps.model_id) } : {}),
       ...(cleanProps.model_tier ? { model_tier: String(cleanProps.model_tier) } : {}),
+      ...(cleanProps.model_source ? { model_source: String(cleanProps.model_source) } : {}),
+      ...(cleanProps.byok_provider ? { byok_provider: String(cleanProps.byok_provider) } : {}),
       ...(cleanProps.feature ? { feature: String(cleanProps.feature) } : {}),
+      ...(cleanProps.outcome ? { outcome: String(cleanProps.outcome) } : {}),
+      ...(Number.isFinite(Number(cleanProps.duration_ms)) ? { duration_ms: Math.round(Number(cleanProps.duration_ms)) } : {}),
+      ...(Number.isFinite(Number(cleanProps.tokens_total)) ? { tokens_total: Math.round(Number(cleanProps.tokens_total)) } : {}),
+      ...(Number.isFinite(Number(cleanProps.steps_count)) ? { steps_count: Math.round(Number(cleanProps.steps_count)) } : {}),
+      ...(typeof cleanProps.is_streaming === "boolean" ? { is_streaming: cleanProps.is_streaming } : {}),
+      ...(cleanProps.current_view ? { current_view: String(cleanProps.current_view) } : {}),
       props: cleanProps,
     };
 
-    // Forward to Plausible / Umami / PostHog if present
-    try {
-      if (typeof window.plausible === "function") {
-        window.plausible(name, { props: payload.props });
-      }
-      if (window.umami && typeof window.umami.track === "function") {
-        window.umami.track(name, payload.props);
-      }
-      if (window.posthog && typeof window.posthog.capture === "function") {
-        window.posthog.capture(name, payload.props);
-      }
-    } catch {}
+    // Forward to Plausible / Umami / PostHog if present (skip high-frequency heartbeats)
+    if (name !== "heartbeat" && name !== "session_end") {
+      try {
+        if (typeof window.plausible === "function") {
+          window.plausible(name, { props: payload.props });
+        }
+        if (window.umami && typeof window.umami.track === "function") {
+          window.umami.track(name, payload.props);
+        }
+        if (window.posthog && typeof window.posthog.capture === "function") {
+          window.posthog.capture(name, payload.props);
+        }
+      } catch {}
+    }
 
     // Fire-and-forget to first-party Supabase analytics
     try {
@@ -223,20 +241,80 @@
     track("feature_used", Object.assign({ feature: String(feature || "").trim().toLowerCase() }, extra || {}));
   };
   window.openmiTrackModel = function (modelId, modelTier, extra) {
+    const tier = String(modelTier || "unknown").trim().toLowerCase();
+    const inferredSource =
+      tier === "byok" ? "byok" : tier === "free_api" ? "free_api" : tier === "local" ? "local" : "cloud";
     track(
       "model_used",
       Object.assign(
         {
           model_id: String(modelId || "").trim(),
-          model_tier: String(modelTier || "unknown").trim().toLowerCase(),
+          model_tier: tier,
+          model_source: inferredSource,
+        },
+        extra || {},
+      ),
+    );
+  };
+  window.openmiTrackTurn = function (opts) {
+    if (!opts || typeof opts !== "object") return;
+    track("turn_completed", opts);
+  };
+  window.openmiTrackByok = function (outcome, provider, source, extra) {
+    track(
+      "byok_configured",
+      Object.assign(
+        {
+          outcome: String(outcome || "updated").trim().toLowerCase(),
+          byok_provider: String(provider || "custom").trim().toLowerCase(),
+          model_source: String(source || "byok").trim().toLowerCase(),
+        },
+        extra || {},
+      ),
+    );
+  };
+  window.openmiTrackPresence = function (extra) {
+    lastHeartbeatAt = Date.now();
+    track(
+      "heartbeat",
+      Object.assign(
+        {
+          current_view: window.location.pathname || "/",
+          model_source: "idle",
+          is_streaming: false,
         },
         extra || {},
       ),
     );
   };
 
-  // Automatic page_view
-  track("page_view", { title: document.title || "" });
+  // Automatic page_view (also seeds active_presence on the server)
+  track("page_view", { title: document.title || "", current_view: window.location.pathname || "/" });
+
+  // Lightweight 75s visibility-gated presence heartbeat for live "Currently Active" count
+  const HEARTBEAT_INTERVAL_MS = 75_000;
+  setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    window.openmiTrackPresence();
+  }, HEARTBEAT_INTERVAL_MS);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && Date.now() - lastHeartbeatAt >= 45_000) {
+      window.openmiTrackPresence();
+    }
+  });
+
+  window.addEventListener("pagehide", () => {
+    if (sessionEndSent) return;
+    sessionEndSent = true;
+    const durationMs = Date.now() - pageEnteredAt;
+    if (durationMs < 2000) return;
+    track("session_end", {
+      duration_ms: durationMs,
+      steps_count: webMessagesSent,
+      current_view: window.location.pathname || "/",
+    });
+  });
 
   // Automatic download_click tracking on release links and install copy buttons
   document.addEventListener("click", (e) => {

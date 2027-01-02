@@ -20,13 +20,25 @@ const ALLOWED_EVENTS = new Set([
   "page_view",
   "app_open",
   "session_start",
+  "session_end",
+  "heartbeat",
   "download_click",
   "signup_start",
   "signup_done",
   "signup_fingerprint",
+  "login_done",
   "first_message_sent",
   "model_used",
+  "turn_completed",
+  "byok_configured",
   "feature_used",
+  "quota_hit",
+  "quota_action",
+  "refill_started",
+  "refill_done",
+  "refill_blocked",
+  "onboarding_step",
+  "queue_wait",
   "checkout_click",
   "payment_done",
   "error_report",
@@ -36,13 +48,27 @@ const ALLOWED_PLATFORMS = new Set(["web", "android", "desktop", "cli", "termux",
 const ALLOWED_OS = new Set(["android", "ios", "windows", "macos", "linux", "termux", "chromeos", "unknown"]);
 const ALLOWED_DEVICE_TYPES = new Set(["mobile", "tablet", "desktop", "terminal", "unknown"]);
 const ALLOWED_BROWSERS = new Set(["chrome", "safari", "firefox", "edge", "opera", "webview", "app", "cli", "other", "unknown"]);
-const ALLOWED_MODEL_TIERS = new Set(["free_pool", "paid", "byok", "unknown"]);
+const ALLOWED_MODEL_TIERS = new Set(["free_pool", "paid", "ultra", "free_api", "byok", "local", "unknown"]);
+const ALLOWED_MODEL_SOURCES = new Set(["cloud", "byok", "free_api", "local", "idle", "unknown"]);
+const KNOWN_BYOK_PROVIDERS = new Set([
+  "openai",
+  "anthropic",
+  "gemini",
+  "openrouter",
+  "groq",
+  "deepseek",
+  "mistral",
+  "cerebras",
+  "sambanova",
+  "ollama",
+  "custom",
+]);
 
 const MAX_BODY_BYTES = 4096; // 4 KB
 const MAX_PROPS_KEYS = 24;
 const MAX_PROPS_KEY_LENGTH = 64;
 const MAX_PROPS_BYTES = 2048; // 2 KB serialized
-const TRACK_RATE_LIMIT = 60;
+const TRACK_RATE_LIMIT = 120;
 const TRACK_RATE_WINDOW_SEC = 60;
 const ERROR_REPORT_RATE_LIMIT = 10;
 const ERROR_REPORT_RATE_WINDOW_SEC = 60 * 60;
@@ -109,6 +135,50 @@ function pickEnum(value: unknown, allowed: Set<string>, aliases?: Record<string,
   if (!raw) return null;
   const mapped = aliases?.[raw] ?? raw;
   return allowed.has(mapped) ? mapped : null;
+}
+
+function normalizeByokProvider(value: unknown): string | null {
+  const raw = cleanShort(value, 64).toLowerCase();
+  if (!raw) return null;
+  if (KNOWN_BYOK_PROVIDERS.has(raw)) return raw;
+  if (raw.includes("openrouter")) return "openrouter";
+  if (raw.includes("anthropic") || raw.includes("claude")) return "anthropic";
+  if (raw.includes("gemini") || raw.includes("google") || raw.includes("aistudio")) return "gemini";
+  if (raw.includes("openai") || raw === "gpt") return "openai";
+  if (raw.includes("deepseek")) return "deepseek";
+  if (raw.includes("groq")) return "groq";
+  if (raw.includes("mistral")) return "mistral";
+  if (raw.includes("cerebras")) return "cerebras";
+  if (raw.includes("sambanova")) return "sambanova";
+  if (raw.includes("ollama") || raw.includes("local") || raw.includes("lmstudio")) return "ollama";
+  if (raw.includes("openmi")) return null;
+  return "custom";
+}
+
+function inferModelSource(explicitSource: string | null, modelTier: string | null, byokProvider: string | null): string | null {
+  if (explicitSource && explicitSource !== "unknown") return explicitSource;
+  if (modelTier === "free_api") return "free_api";
+  if (modelTier === "local" || byokProvider === "ollama") return "local";
+  if (modelTier === "byok") return "byok";
+  if (modelTier === "free_pool" || modelTier === "paid" || modelTier === "ultra") return "cloud";
+  if (byokProvider) return "byok";
+  return explicitSource;
+}
+
+function parseBoundedInt(value: unknown, min: number, max: number): number | null {
+  if (value === undefined || value === null || value === "") return null;
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return null;
+  const rounded = Math.round(n);
+  if (rounded < min) return null;
+  return Math.min(rounded, max);
+}
+
+function parseOptionalBool(value: unknown): boolean | null {
+  if (typeof value === "boolean") return value;
+  if (value === "true" || value === "1" || value === 1) return true;
+  if (value === "false" || value === "0" || value === 0) return false;
+  return null;
 }
 
 function cleanCountryCode(value: unknown): string | null {
@@ -616,11 +686,39 @@ Deno.serve(async (req: Request) => {
   const utmSource = cleanShort(body.utm_source ?? props.utm_source, 80).toLowerCase() || null;
   const utmMedium = cleanShort(body.utm_medium ?? props.utm_medium, 80).toLowerCase() || null;
   const utmCampaign = cleanShort(body.utm_campaign ?? props.utm_campaign, 80).toLowerCase() || null;
+  const isModelOrPresenceEvent =
+    event === "model_used" ||
+    event === "turn_completed" ||
+    event === "first_message_sent" ||
+    event === "byok_configured" ||
+    event === "heartbeat" ||
+    event === "quota_hit" ||
+    event === "queue_wait";
   const modelId = cleanShort(body.model_id ?? props.model_id ?? props.model, 128) || null;
   const modelTier =
     pickEnum(body.model_tier ?? props.model_tier, ALLOWED_MODEL_TIERS) ??
     (modelId ? "unknown" : null);
+  const byokProvider = isModelOrPresenceEvent
+    ? normalizeByokProvider(
+        body.byok_provider ?? props.byok_provider ?? props.provider_name ?? body.provider,
+      )
+    : null;
+  const explicitModelSource = isModelOrPresenceEvent
+    ? pickEnum(
+        body.model_source ?? props.model_source ?? body.active_source ?? props.active_source,
+        ALLOWED_MODEL_SOURCES,
+      )
+    : null;
+  const modelSource = isModelOrPresenceEvent
+    ? inferModelSource(explicitModelSource, modelTier, byokProvider)
+    : null;
   const feature = cleanShort(body.feature ?? props.feature, 64).toLowerCase() || null;
+  const outcome = cleanShort(body.outcome ?? props.outcome, 64).toLowerCase() || null;
+  const durationMs = parseBoundedInt(body.duration_ms ?? props.duration_ms, 0, 86_400_000);
+  const tokensTotal = parseBoundedInt(body.tokens_total ?? props.tokens_total, 0, 50_000_000);
+  const stepsCount = parseBoundedInt(body.steps_count ?? props.steps_count ?? props.messages_sent, 0, 10_000);
+  const explicitStreaming = parseOptionalBool(body.is_streaming ?? props.is_streaming);
+  const currentView = cleanShort(body.current_view ?? props.current_view ?? path, 128) || null;
 
   const authInfo = await resolveAuthenticatedUser(req, admin);
 
@@ -639,6 +737,84 @@ Deno.serve(async (req: Request) => {
     if (event === "signup_fingerprint") {
       return jsonResponse({ ok: true, fingerprinted }, 202, undefined, req);
     }
+  }
+
+  // Build deterministic actor & presence key (one row per actor per platform).
+  const actorKey = authInfo.user_id
+    ? `u:${authInfo.user_id}`
+    : visitorId
+    ? `v:${visitorId}`
+    : sessionId
+    ? `s:${sessionId}`
+    : null;
+
+  const nowIso = new Date().toISOString();
+  if (actorKey) {
+    const presenceKey = `${actorKey}:${explicitPlatform}`;
+    const isStreaming =
+      explicitStreaming !== null
+        ? explicitStreaming
+        : event === "model_used"
+        ? true
+        : event === "turn_completed" || event === "session_end"
+        ? false
+        : false;
+    const activeSource = modelSource && modelSource !== "unknown" ? modelSource : "idle";
+
+    if (event === "session_end" && explicitPlatform !== "web") {
+      // Single-instance desktop/mobile app closed or backgrounded: clear streaming immediately
+      // and expire presence row if it matches this session.
+      let delQuery = admin
+        .from("active_presence")
+        .delete()
+        .eq("presence_key", presenceKey);
+      if (sessionId) delQuery = delQuery.eq("session_id", sessionId);
+      const { error: delErr } = await delQuery;
+      if (delErr && delErr.code !== "42P01" && delErr.code !== "PGRST205") {
+        console.warn("[track] active_presence delete warning:", delErr.message);
+      }
+    } else if (event === "session_end") {
+      // Web users may have other tabs open: just clear is_streaming without evicting active presence.
+      const { error: updErr } = await admin
+        .from("active_presence")
+        .update({ is_streaming: false })
+        .eq("presence_key", presenceKey);
+      if (updErr && updErr.code !== "42P01" && updErr.code !== "PGRST205") {
+        console.warn("[track] active_presence update warning:", updErr.message);
+      }
+    } else {
+      const presenceRow: Record<string, unknown> = {
+        presence_key: presenceKey,
+        actor_key: actorKey,
+        session_id: sessionId || null,
+        visitor_id: visitorId || null,
+        user_id: authInfo.user_id,
+        platform: explicitPlatform,
+        os,
+        device_type: deviceType,
+        app_version: appVersion,
+        country,
+        plan_tier: authInfo.plan_tier,
+        active_source: activeSource,
+        is_streaming: isStreaming,
+        current_view: currentView,
+        last_seen_at: nowIso,
+      };
+      if (modelId) presenceRow.active_model_id = modelId;
+      if (byokProvider) presenceRow.active_byok_provider = byokProvider;
+
+      const { error: presErr } = await admin
+        .from("active_presence")
+        .upsert(presenceRow, { onConflict: "presence_key" });
+      if (presErr && presErr.code !== "42P01" && presErr.code !== "PGRST205") {
+        console.warn("[track] active_presence upsert warning:", presErr.message);
+      }
+    }
+  }
+
+  // Heartbeats update active_presence only so analytics_events stays compact and fast.
+  if (event === "heartbeat") {
+    return jsonResponse({ ok: true, presence: true }, 202, undefined, req);
   }
 
   // Strip raw device_id / user_id from stored analytics props
@@ -668,7 +844,13 @@ Deno.serve(async (req: Request) => {
     plan_tier: authInfo.plan_tier,
     model_id: modelId,
     model_tier: modelTier,
+    model_source: modelSource,
+    byok_provider: byokProvider,
     feature,
+    outcome,
+    duration_ms: durationMs,
+    tokens_total: tokensTotal,
+    steps_count: stepsCount,
     props: safeProps,
   };
 
@@ -676,24 +858,63 @@ Deno.serve(async (req: Request) => {
 
   // Zero-downtime fallback if Edge Function deploys before the SQL migration runs.
   if (error && (error.code === "42703" || error.code === "PGRST204")) {
-    const fallbackProps = {
-      ...props,
-      platform: explicitPlatform,
-      os,
-      device_type: deviceType,
-      country,
-      ...(appVersion ? { app_version: appVersion } : {}),
-      ...(modelId ? { model_id: modelId, model_tier: modelTier } : {}),
-      ...(feature ? { feature } : {}),
+    const legacyProps = {
+      ...safeProps,
+      ...(modelSource ? { model_source: modelSource } : {}),
+      ...(byokProvider ? { byok_provider: byokProvider } : {}),
+      ...(outcome ? { outcome } : {}),
+      ...(durationMs !== null ? { duration_ms: durationMs } : {}),
+      ...(tokensTotal !== null ? { tokens_total: tokensTotal } : {}),
+      ...(stepsCount !== null ? { steps_count: stepsCount } : {}),
     };
-    const fallback = await admin.from("analytics_events").insert({
+    const legacyRow = {
       event,
       path,
       referrer,
       session_id: sessionId,
-      props: fallbackProps,
-    });
-    error = fallback.error;
+      visitor_id: visitorId || null,
+      platform: explicitPlatform,
+      os,
+      device_type: deviceType,
+      browser,
+      app_version: appVersion,
+      arch,
+      country,
+      region,
+      referrer_host: referrerHost,
+      utm_source: utmSource,
+      utm_medium: utmMedium,
+      utm_campaign: utmCampaign,
+      user_id: authInfo.user_id,
+      plan_tier: authInfo.plan_tier,
+      model_id: modelId,
+      model_tier: modelTier,
+      feature,
+      props: legacyProps,
+    };
+    const secondTry = await admin.from("analytics_events").insert(legacyRow);
+    error = secondTry.error;
+
+    if (error && (error.code === "42703" || error.code === "PGRST204")) {
+      const fallbackProps = {
+        ...legacyProps,
+        platform: explicitPlatform,
+        os,
+        device_type: deviceType,
+        country,
+        ...(appVersion ? { app_version: appVersion } : {}),
+        ...(modelId ? { model_id: modelId, model_tier: modelTier } : {}),
+        ...(feature ? { feature } : {}),
+      };
+      const fallback = await admin.from("analytics_events").insert({
+        event,
+        path,
+        referrer,
+        session_id: sessionId,
+        props: fallbackProps,
+      });
+      error = fallback.error;
+    }
   }
 
   if (error) {

@@ -216,8 +216,8 @@
         <div>
           <h2 id="analytics-heading">Analytics &amp; Trackers</h2>
           <p class="panel-desc">
-            Multi-platform usage intelligence across Web, Android, Rune Desktop, and CLI — top countries, active trends,
-            conversion funnel, AI models, app versions, traffic sources, and error hotspots with Paid vs Free splits.
+            Multi-platform usage intelligence across Web, Android, Desktop, and CLI — live active users, Openmi Cloud vs BYOK,
+            conversion &amp; friction funnels, session retention, countries, models, and error hotspots.
           </p>
         </div>
         <div class="panel-head-actions analytics-controls">
@@ -231,7 +231,7 @@
             <option value="all" selected>All Platforms</option>
             <option value="web">Web</option>
             <option value="android">Android</option>
-            <option value="desktop">Desktop (Rune)</option>
+            <option value="desktop">Desktop</option>
             <option value="cli">CLI</option>
             <option value="termux">Termux</option>
           </select>
@@ -246,6 +246,52 @@
       </div>
 
       <div id="analytics-error" class="alert alert-error hidden" role="alert"></div>
+
+      <div class="analytics-live-bar" aria-live="polite">
+        <div class="analytics-live-head">
+          <div class="analytics-live-title">
+            <span class="analytics-live-dot" aria-hidden="true"></span>
+            <strong>Currently Active</strong>
+            <span class="hint" id="analytics-live-updated">Waiting for live ping…</span>
+          </div>
+          <label class="analytics-live-toggle">
+            <input type="checkbox" id="analytics-live-auto" checked />
+            <span>Auto-refresh (30s)</span>
+          </label>
+        </div>
+        <div class="analytics-live-metrics">
+          <div class="analytics-live-stat">
+            <span class="analytics-kpi-label">Active Now (3m)</span>
+            <strong class="analytics-live-num mono" id="alive-now">—</strong>
+          </div>
+          <div class="analytics-live-stat">
+            <span class="analytics-kpi-label">Active (15m)</span>
+            <strong class="analytics-live-num mono" id="alive-15m">—</strong>
+          </div>
+          <div class="analytics-live-stat">
+            <span class="analytics-kpi-label">Streaming AI</span>
+            <strong class="analytics-live-num mono" id="alive-streaming">—</strong>
+          </div>
+          <div class="analytics-live-stat analytics-live-stat-wide">
+            <span class="analytics-kpi-label">Live Tier Split</span>
+            <span class="analytics-kpi-sub mono" id="alive-tier-split">—</span>
+          </div>
+        </div>
+        <div class="analytics-live-rows">
+          <div class="analytics-live-pills-row">
+            <span class="analytics-live-row-lbl">By Platform:</span>
+            <div id="analytics-live-platforms" class="analytics-live-pills"><span class="hint">—</span></div>
+          </div>
+          <div class="analytics-live-pills-row">
+            <span class="analytics-live-row-lbl">Cloud vs BYOK:</span>
+            <div id="analytics-live-sources" class="analytics-live-pills"><span class="hint">—</span></div>
+          </div>
+          <div class="analytics-live-pills-row">
+            <span class="analytics-live-row-lbl">Active Models:</span>
+            <div id="analytics-live-models" class="analytics-live-pills"><span class="hint">—</span></div>
+          </div>
+        </div>
+      </div>
 
       <div class="analytics-kpi-grid">
         <div class="analytics-kpi">
@@ -271,9 +317,10 @@
       </div>
 
       <div class="analytics-tabs" role="tablist" aria-label="Analytics sections">
-        <button type="button" class="analytics-tab is-active" role="tab" aria-selected="true" data-analytics-tab="overview">Trends &amp; Funnel</button>
+        <button type="button" class="analytics-tab is-active" role="tab" aria-selected="true" data-analytics-tab="overview">Trends &amp; Retention</button>
+        <button type="button" class="analytics-tab" role="tab" aria-selected="false" data-analytics-tab="models">Models vs BYOK</button>
         <button type="button" class="analytics-tab" role="tab" aria-selected="false" data-analytics-tab="geo">Countries &amp; Platforms</button>
-        <button type="button" class="analytics-tab" role="tab" aria-selected="false" data-analytics-tab="models">Models &amp; Versions</button>
+        <button type="button" class="analytics-tab" role="tab" aria-selected="false" data-analytics-tab="friction">Friction &amp; Funnels</button>
         <button type="button" class="analytics-tab" role="tab" aria-selected="false" data-analytics-tab="hotspots">Traffic, Features &amp; Errors</button>
       </div>
 
@@ -305,11 +352,20 @@
           </div>
           <div class="analytics-card">
             <div class="analytics-card-head">
-              <h3>Downloads by Target Platform</h3>
-              <span class="hint">APK, Rune Desktop, CLI, Termux</span>
+              <h3>Session Engagement &amp; Retention</h3>
+              <span class="hint">Duration, depth &amp; D1 / D7 / D30 return</span>
             </div>
-            <div id="analytics-downloads" class="analytics-bars-list"></div>
+            <div id="analytics-engagement-stats" class="analytics-mini-stats"></div>
+            <div id="analytics-retention-bars" class="analytics-bars-list" style="margin-top:12px;"></div>
           </div>
+        </div>
+
+        <div class="analytics-card" style="margin-top:14px;">
+          <div class="analytics-card-head">
+            <h3>Downloads by Target Platform</h3>
+            <span class="hint">APK, Desktop, CLI, Termux</span>
+          </div>
+          <div id="analytics-downloads" class="analytics-bars-list"></div>
         </div>
       </div>
 
@@ -381,12 +437,101 @@
       </div>
 
       <div class="analytics-pane hidden" data-analytics-pane="models">
-        <div class="analytics-card" style="margin-bottom:14px;">
-          <div class="analytics-card-head">
-            <h3>AI Model Tier Split</h3>
-            <span class="hint">Free Pool vs Paid vs BYOK</span>
+        <div class="analytics-grid-2" style="margin-bottom:14px;">
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Openmi Cloud vs BYOK (Users &amp; Requests)</h3>
+              <span class="hint">Cloud-only vs Hybrid vs BYOK-only actors</span>
+            </div>
+            <div id="analytics-cloud-vs-byok" class="analytics-tier-strip"></div>
           </div>
-          <div id="analytics-model-tiers" class="analytics-tier-strip"></div>
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>AI Model Tier Split</h3>
+              <span class="hint">Free Pool · Paid · Ultra · Free-API · BYOK · Local</span>
+            </div>
+            <div id="analytics-model-tiers" class="analytics-tier-strip"></div>
+          </div>
+        </div>
+
+        <div class="analytics-grid-2" style="margin-bottom:14px;">
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Cloud vs BYOK by Platform</h3>
+              <span class="hint">Unique actors &amp; request counts per client</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table analytics-table">
+                <thead>
+                  <tr>
+                    <th>Platform</th>
+                    <th>Cloud / Hybrid / BYOK</th>
+                    <th>Cloud Req</th>
+                    <th>BYOK / Free-API / Local</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-mvb-platform-tbody">
+                  <tr><td colspan="4" class="empty-cell">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Configured vs Active BYOK</h3>
+              <span class="hint">Saved keys in user_providers vs real BYOK runs</span>
+            </div>
+            <div id="analytics-byok-configured"></div>
+          </div>
+        </div>
+
+        <div class="analytics-grid-2" style="margin-bottom:14px;">
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>BYOK &amp; Free-API Providers</h3>
+              <span class="hint">OpenAI, Anthropic, Gemini, OpenRouter, Ollama…</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table analytics-table">
+                <thead>
+                  <tr>
+                    <th>Provider</th>
+                    <th>Mode</th>
+                    <th>Uses</th>
+                    <th>Actors</th>
+                    <th>Paid / Free</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-byok-providers-tbody">
+                  <tr><td colspan="5" class="empty-cell">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Turn Outcomes &amp; Health</h3>
+              <span class="hint">Success, cancelled, quota-hit, rate-limited, errors</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table analytics-table">
+                <thead>
+                  <tr>
+                    <th>Outcome</th>
+                    <th>Source</th>
+                    <th>Turns</th>
+                    <th>Avg Dur / Steps</th>
+                    <th>Tokens</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-turn-outcomes-tbody">
+                  <tr><td colspan="5" class="empty-cell">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
         <div class="analytics-grid-2">
@@ -400,13 +545,14 @@
                 <thead>
                   <tr>
                     <th>Model</th>
-                    <th>Tier</th>
+                    <th>Tier / Provider</th>
                     <th>Uses</th>
+                    <th>Actors</th>
                     <th>Paid / Free</th>
                   </tr>
                 </thead>
                 <tbody id="analytics-models-tbody">
-                  <tr><td colspan="4" class="empty-cell">Loading…</td></tr>
+                  <tr><td colspan="5" class="empty-cell">Loading…</td></tr>
                 </tbody>
               </table>
             </div>
@@ -415,7 +561,7 @@
           <div class="analytics-card">
             <div class="analytics-card-head">
               <h3>App Version Adoption</h3>
-              <span class="hint">Android, Rune Desktop &amp; CLI</span>
+              <span class="hint">Android, Desktop &amp; CLI</span>
             </div>
             <div class="table-wrap">
               <table class="data-table analytics-table">
@@ -430,6 +576,118 @@
                 </thead>
                 <tbody id="analytics-versions-tbody">
                   <tr><td colspan="5" class="empty-cell">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="analytics-pane hidden" data-analytics-pane="friction">
+        <div class="analytics-grid-2" style="margin-bottom:14px;">
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Quota &amp; Limit Friction</h3>
+              <span class="hint">When users hit quota or locked tiers</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table analytics-table">
+                <thead>
+                  <tr>
+                    <th>Reason</th>
+                    <th>Platform</th>
+                    <th>Hits</th>
+                    <th>Actors</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-quota-hits-tbody">
+                  <tr><td colspan="4" class="empty-cell">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Post-Quota Actions</h3>
+              <span class="hint">Upgrade vs Ad Refill vs Switch to BYOK</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table analytics-table">
+                <thead>
+                  <tr>
+                    <th>Action</th>
+                    <th>Platform</th>
+                    <th>Clicks</th>
+                    <th>Actors</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-quota-actions-tbody">
+                  <tr><td colspan="4" class="empty-cell">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="analytics-grid-2" style="margin-bottom:14px;">
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Ad-Token Refill Funnel</h3>
+              <span class="hint">Started → Claimed vs Blocked</span>
+            </div>
+            <div id="analytics-refill-funnel" class="analytics-bars-list"></div>
+          </div>
+
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Priority Queue Waits</h3>
+              <span class="hint">Managed cloud traffic pressure</span>
+            </div>
+            <div id="analytics-queue-waits" class="analytics-mini-stats"></div>
+          </div>
+        </div>
+
+        <div class="analytics-grid-2">
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Onboarding Steps</h3>
+              <span class="hint">Desktop setup &amp; Android Linux bootstrap</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table analytics-table">
+                <thead>
+                  <tr>
+                    <th>Step</th>
+                    <th>Platform</th>
+                    <th>Events</th>
+                    <th>Actors</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-onboarding-tbody">
+                  <tr><td colspan="4" class="empty-cell">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <h3>Auth &amp; Signup Methods</h3>
+              <span class="hint">Email vs Google vs GitHub vs Quick Login</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table analytics-table">
+                <thead>
+                  <tr>
+                    <th>Event</th>
+                    <th>Method</th>
+                    <th>Platform</th>
+                    <th>Actors</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-auth-methods-tbody">
+                  <tr><td colspan="4" class="empty-cell">Loading…</td></tr>
                 </tbody>
               </table>
             </div>

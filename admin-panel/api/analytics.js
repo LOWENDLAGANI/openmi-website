@@ -38,6 +38,44 @@ export default async function handler(req, res) {
       }
     }
 
+    if (resource === "live") {
+      const rawWindow = Number(url.searchParams.get("window") || "180");
+      if (!Number.isFinite(rawWindow) || rawWindow < 30 || rawWindow > 3600) {
+        return sendJson(res, 400, { error: "window must be between 30 and 3600 seconds" });
+      }
+      const platform = String(url.searchParams.get("platform") || "all").trim().toLowerCase();
+      if (!ALLOWED_PLATFORMS.has(platform)) {
+        return sendJson(res, 400, { error: "Invalid platform filter" });
+      }
+      const tier = String(url.searchParams.get("tier") || "all").trim().toLowerCase();
+      if (!ALLOWED_TIERS.has(tier)) {
+        return sendJson(res, 400, { error: "Invalid tier filter" });
+      }
+      try {
+        const live = await supabaseFetch("/rest/v1/rpc/admin_live_presence", {
+          method: "POST",
+          body: JSON.stringify({
+            p_window_secs: Math.round(rawWindow),
+            p_platform: platform === "all" ? null : platform,
+            p_tier: tier === "all" ? null : tier,
+          }),
+        });
+        return sendJson(res, 200, {
+          filters: { window: Math.round(rawWindow), platform, tier },
+          ...(live && typeof live === "object" ? live : {}),
+        });
+      } catch (err) {
+        const message = String(err?.message || "Could not load live presence.");
+        const needsMigration =
+          /admin_live_presence/i.test(message) && /not found|does not exist|PGRST202/i.test(message);
+        return sendJson(res, err.status || 500, {
+          error: needsMigration
+            ? "Live presence RPC not found — apply migration 20270102000001_expanded_tracking_and_presence.sql in Supabase first."
+            : message,
+        });
+      }
+    }
+
     const rawDays = Number(url.searchParams.get("days") || "30");
     if (!Number.isInteger(rawDays) || !ALLOWED_DAYS.has(rawDays)) {
       return sendJson(res, 400, { error: "days must be one of 1, 7, 30, or 90" });

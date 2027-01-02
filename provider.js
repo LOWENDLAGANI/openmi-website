@@ -429,9 +429,11 @@ function renderFreeApiPanel() {
         el.querySelector(".btn-free-toggle")?.addEventListener("click", () => {
           const nextEnabled = prov.free_api_enabled === false;
           patchFreeApiProvider({ id, free_api_enabled: nextEnabled });
+          window.openmiTrackByok?.(nextEnabled ? "enabled" : "disabled", prov.preset || "custom", "free_api");
         });
         el.querySelector(".btn-free-remove")?.addEventListener("click", () => {
           patchFreeApiProvider({ id, is_free_api: false }, `Removed ${prov.name} from Free API chain.`);
+          window.openmiTrackByok?.("disabled", prov.preset || "custom", "free_api");
         });
       });
     }
@@ -509,6 +511,7 @@ function renderFreeApiPanel() {
             },
             `Added ${prov.name} to your Free API failover chain!`,
           );
+          window.openmiTrackByok?.("enabled", prov.preset || "custom", "free_api");
         });
       });
     }
@@ -549,6 +552,7 @@ async function handleFreeQuickSubmit(ev) {
         free_api_context_window: ctx,
       }),
     });
+    window.openmiTrackByok?.("added", preset, "free_api", { model_id: model });
     $("free-api-quick-form").classList.add("hidden");
     $("free-quick-key").value = "";
     showBanner(`Added ${name} to Free API! Select "Free API (Auto)" in /model to use it.`, "success");
@@ -562,8 +566,14 @@ async function handleFreeQuickSubmit(ev) {
 
 async function deleteProvider(id) {
   showBanner("");
+  const existing = savedProviders.find((p) => p.id === id);
   try {
     await apiFetch(`${PROVIDERS_ENDPOINT}?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    window.openmiTrackByok?.(
+      "deleted",
+      existing?.preset || "custom",
+      existing?.is_free_api ? "free_api" : "byok",
+    );
     if ($("edit-provider-id").value === id) resetForm();
     showBanner("Provider removed. Run /model in Openmi to refresh.", "success");
     await loadProviders();
@@ -619,6 +629,7 @@ async function handleFormSubmit(ev) {
           models,
         }),
       });
+      window.openmiTrackByok?.("updated", preset, "byok", { model_count: models.length });
       showBanner("Provider updated! Run /model in Openmi to use your models.", "success");
     } else {
       await apiFetch(PROVIDERS_ENDPOINT, {
@@ -631,6 +642,7 @@ async function handleFormSubmit(ev) {
           models,
         }),
       });
+      window.openmiTrackByok?.("added", preset, "byok", { model_count: models.length });
       showBanner("Provider saved! Run /model in Openmi to select your custom models.", "success");
     }
     resetForm();
@@ -676,8 +688,14 @@ $("preset-select").addEventListener("change", () => {
   }
 });
 
-$("tab-byok-all")?.addEventListener("click", () => setActiveTab("byok"));
-$("tab-free-api")?.addEventListener("click", () => setActiveTab("free-api"));
+$("tab-byok-all")?.addEventListener("click", () => {
+  setActiveTab("byok");
+  window.openmiTrackFeature?.("byok_manage");
+});
+$("tab-free-api")?.addEventListener("click", () => {
+  setActiveTab("free-api");
+  window.openmiTrackFeature?.("free_api_failover");
+});
 $("btn-cancel-free-quick")?.addEventListener("click", () => {
   $("free-api-quick-form").classList.add("hidden");
 });

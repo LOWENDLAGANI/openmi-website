@@ -4665,6 +4665,94 @@ function renderPeakHoursChart(hours) {
   }).join("");
 }
 
+function fmtDurationSec(sec) {
+  const s = Math.max(0, Math.round(Number(sec || 0)));
+  if (!s) return "—";
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  if (m < 60) return rem > 0 ? `${m}m ${rem}s` : `${m}m`;
+  const h = Math.floor(m / 60);
+  const remM = m % 60;
+  return remM > 0 ? `${h}h ${remM}m` : `${h}h`;
+}
+
+function fmtCompactNum(val) {
+  const n = Number(val || 0);
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return fmtNum(n);
+}
+
+function renderLivePresence(live) {
+  const setText = (id, text) => {
+    const node = $(id);
+    if (node) node.textContent = text;
+  };
+  if (!live || typeof live !== "object") {
+    setText("alive-now", "0");
+    setText("alive-15m", "0");
+    setText("alive-streaming", "0");
+    setText("alive-tier-split", "Apply migration 20270102000001 for live presence");
+    return;
+  }
+
+  setText("alive-now", fmtNum(live.active_now));
+  setText("alive-15m", fmtNum(live.active_15m));
+  setText("alive-streaming", fmtNum(live.streaming_now));
+  setText(
+    "alive-tier-split",
+    `Paid ${fmtNum(live.paid_now)} · Ultra ${fmtNum(live.ultra_now)} · Free ${fmtNum(live.free_now)} · Anon ${fmtNum(live.anon_now)}`,
+  );
+
+  const updatedEl = $("analytics-live-updated");
+  if (updatedEl) {
+    const stamp = live.as_of ? new Date(live.as_of) : new Date();
+    updatedEl.textContent = `Updated ${stamp.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+  }
+
+  const platEl = $("analytics-live-platforms");
+  if (platEl) {
+    const items = Array.isArray(live.by_platform) ? live.by_platform : [];
+    platEl.innerHTML = items.length === 0
+      ? `<span class="hint">No active sessions right now</span>`
+      : items.map((p) => {
+          const streamBadge = Number(p.streaming_now || 0) > 0 ? ` <span class="hint">(${fmtNum(p.streaming_now)} running)</span>` : "";
+          return `<span class="analytics-live-pill">${formatPlatformBadge(p.platform)} <strong class="mono">${fmtNum(p.active_now)}</strong>${streamBadge}</span>`;
+        }).join("");
+  }
+
+  const srcEl = $("analytics-live-sources");
+  if (srcEl) {
+    const sourceLabels = {
+      cloud: "Openmi Cloud",
+      byok: "BYOK",
+      free_api: "Free-API",
+      local: "Local (Ollama)",
+      idle: "Browsing / Idle",
+    };
+    const items = Array.isArray(live.by_source) ? live.by_source : [];
+    srcEl.innerHTML = items.length === 0
+      ? `<span class="hint">—</span>`
+      : items.map((s) => {
+          const lbl = sourceLabels[s.source] || s.source || "idle";
+          const running = Number(s.streaming_now || 0) > 0 ? ` · ${fmtNum(s.streaming_now)} AI` : "";
+          return `<span class="analytics-live-pill"><span>${escapeHtml(lbl)}</span> <strong class="mono">${fmtNum(s.active_now)}</strong><span class="hint">${escapeHtml(running)}</span></span>`;
+        }).join("");
+  }
+
+  const modelsEl = $("analytics-live-models");
+  if (modelsEl) {
+    const items = Array.isArray(live.top_active_models) ? live.top_active_models : [];
+    modelsEl.innerHTML = items.length === 0
+      ? `<span class="hint">None selected right now</span>`
+      : items.slice(0, 6).map((m) => {
+          const prov = m.byok_provider ? ` (${m.byok_provider})` : m.source === "cloud" ? " (cloud)" : "";
+          return `<span class="analytics-live-pill"><span class="mono">${escapeHtml(m.model_id)}</span><span class="hint">${escapeHtml(prov)}</span> <strong class="mono">${fmtNum(m.active_now)}</strong></span>`;
+        }).join("");
+  }
+}
+
 function renderAnalytics(data) {
   const errEl = $("analytics-error");
   if (!errEl) return;
@@ -4674,6 +4762,8 @@ function renderAnalytics(data) {
     return;
   }
   errEl.classList.add("hidden");
+
+  renderLivePresence(data.live);
 
   const ov = data.overview || {};
   const dau = Number(ov.dau || 0);
@@ -4694,7 +4784,7 @@ function renderAnalytics(data) {
   setText("akpi-events", fmtNum(ov.total_events));
   setText("akpi-errors", `${fmtNum(ov.error_reports)} error report${Number(ov.error_reports || 0) === 1 ? "" : "s"}`);
 
-  // Tab 1: Trends & Funnel
+  // Tab 1: Trends, Funnel, Session Engagement & Retention
   renderDailyTrendChart(data.daily_trend || []);
   renderPeakHoursChart(data.peak_hours || []);
 
@@ -4721,6 +4811,43 @@ function renderAnalytics(data) {
           <div class="analytics-progress-bar ${stage.cls}" style="width:${width}%"></div>
         </div>
         <span class="analytics-funnel-val">${fmtNum(stage.val)} <span class="hint">(${fmtPct(stage.val, funnelBase)})</span></span>
+      </div>`;
+    }).join("");
+  }
+
+  const eng = data.engagement || {};
+  const engStatsEl = $("analytics-engagement-stats");
+  if (engStatsEl) {
+    engStatsEl.innerHTML = [
+      { label: "Avg Session", val: fmtDurationSec(eng.avg_session_sec), sub: `Median ${fmtDurationSec(eng.median_session_sec)}` },
+      { label: "Msgs / Session", val: Number(eng.avg_messages_per_session || 0).toFixed(1), sub: `${fmtNum(eng.sessions_measured)} ended sessions` },
+      { label: "Model Runs / Actor", val: Number(eng.avg_models_per_active_actor || 0).toFixed(1), sub: "In selected window" },
+      { label: "Sessions (Window)", val: fmtNum(ov.unique_sessions), sub: "Unique sessions" },
+    ].map((s) => `<div class="analytics-mini-stat">
+      <span class="analytics-kpi-label">${escapeHtml(s.label)}</span>
+      <strong class="mono">${escapeHtml(s.val)}</strong>
+      <span class="hint">${escapeHtml(s.sub)}</span>
+    </div>`).join("");
+  }
+
+  const ret = eng.retention || {};
+  const retRows = [
+    { label: "Day-1 Return (D1)", retained: Number(ret.d1_retained || 0), eligible: Number(ret.d1_eligible || 0) },
+    { label: "Day-7 Return (D7)", retained: Number(ret.d7_retained || 0), eligible: Number(ret.d7_eligible || 0) },
+    { label: "Day-30 Return (D30)", retained: Number(ret.d30_retained || 0), eligible: Number(ret.d30_eligible || 0) },
+  ];
+  const retEl = $("analytics-retention-bars");
+  if (retEl) {
+    retEl.innerHTML = retRows.map((r) => {
+      const pctNum = r.eligible > 0 ? Math.round((r.retained / r.eligible) * 100) : 0;
+      return `<div class="analytics-bar-item">
+        <div class="analytics-bar-item-head">
+          <span>${escapeHtml(r.label)}</span>
+          <span class="mono">${r.eligible > 0 ? fmtPct(r.retained, r.eligible) : "—"} <span class="hint">(${fmtNum(r.retained)} / ${fmtNum(r.eligible)})</span></span>
+        </div>
+        <div class="analytics-progress-track">
+          <div class="analytics-progress-bar is-lime" style="width:${r.eligible > 0 ? Math.max(2, pctNum) : 0}%"></div>
+        </div>
       </div>`;
     }).join("");
   }
@@ -4789,7 +4916,36 @@ function renderAnalytics(data) {
     "",
   );
 
-  // Tab 3: Models & Versions
+  // Tab 3: Models vs BYOK
+  const mvb = data.models_vs_byok || {};
+  const seg = mvb.user_segments || {};
+  const mvbEl = $("analytics-cloud-vs-byok");
+  if (mvbEl) {
+    const cloudOnly = Number(seg.cloud_only || 0);
+    const hybrid = Number(seg.hybrid || 0);
+    const byokOnly = Number(seg.byok_only || 0);
+    const totalActors = cloudOnly + hybrid + byokOnly;
+    const cloudReq = Number(seg.cloud_requests || 0);
+    const byokReq = Number(seg.byok_requests || 0) + Number(seg.free_api_requests || 0) + Number(seg.local_requests || 0);
+    const totalReq = cloudReq + byokReq + Number(seg.unknown_requests || 0);
+    if (totalActors === 0 && totalReq === 0) {
+      mvbEl.innerHTML = `<div class="analytics-empty">No Cloud vs BYOK model runs recorded in this window yet.</div>`;
+    } else {
+      const parts = [
+        { key: "cloud", label: "Openmi Cloud Only", val: cloudOnly, color: "var(--lime-border)" },
+        { key: "hybrid", label: "Hybrid (Both)", val: hybrid, color: "#a78bfa" },
+        { key: "byok", label: "BYOK / Local Only", val: byokOnly, color: "#60a5fa" },
+      ].filter((p) => p.val > 0);
+      const segments = parts.map((p) => {
+        const pct = ((p.val / Math.max(1, totalActors)) * 100).toFixed(1);
+        return `<div class="analytics-stacked-seg seg-${p.key}" style="width:${pct}%" title="${escapeHtml(p.label)}: ${fmtNum(p.val)} (${pct}%)"></div>`;
+      }).join("");
+      const legend = parts.map((p) => `<span><span class="analytics-tier-dot" style="background:${p.color}"></span><strong>${escapeHtml(p.label)}</strong> <span class="mono">${fmtNum(p.val)}</span> <span class="hint">(${fmtPct(p.val, totalActors)})</span></span>`).join("");
+      const reqSummary = `<div class="hint" style="margin-top:4px;">Requests: <strong class="mono">${fmtNum(cloudReq)}</strong> Cloud (${fmtPct(cloudReq, totalReq)}) · <strong class="mono">${fmtNum(seg.byok_requests || 0)}</strong> BYOK · <strong class="mono">${fmtNum(seg.free_api_requests || 0)}</strong> Free-API · <strong class="mono">${fmtNum(seg.local_requests || 0)}</strong> Local</div>`;
+      mvbEl.innerHTML = `<div class="analytics-stacked-bar">${segments}</div><div class="analytics-tier-legend">${legend}</div>${reqSummary}`;
+    }
+  }
+
   const tiers = data.model_tiers || [];
   const tiersEl = $("analytics-model-tiers");
   if (tiersEl) {
@@ -4799,8 +4955,11 @@ function renderAnalytics(data) {
     } else {
       const tierLabels = {
         paid: { label: "Paid", color: "var(--lime-border)" },
+        ultra: { label: "Ultra", color: "#16a34a" },
         free_pool: { label: "Free Pool", color: "var(--pink-border)" },
+        free_api: { label: "Free-API", color: "#f59e0b" },
         byok: { label: "BYOK", color: "#60a5fa" },
+        local: { label: "Local", color: "#a78bfa" },
         unknown: { label: "Other", color: "var(--chrome)" },
       };
       const segments = tiers.map((t) => {
@@ -4810,23 +4969,99 @@ function renderAnalytics(data) {
       }).join("");
       const legend = tiers.map((t) => {
         const meta = tierLabels[t.model_tier] || tierLabels.unknown;
-        return `<span><span class="analytics-tier-dot" style="background:${meta.color}"></span><strong>${escapeHtml(meta.label)}</strong> <span class="mono">${fmtNum(t.uses)}</span> <span class="hint">(${fmtPct(t.uses, totalUses)})</span></span>`;
+        return `<span><span class="analytics-tier-dot" style="background:${meta.color}"></span><strong>${escapeHtml(meta.label)}</strong> <span class="mono">${fmtNum(t.uses)}</span> <span class="hint">(${fmtPct(t.uses, totalUses)} · ${fmtNum(t.actors)} actors)</span></span>`;
       }).join("");
       tiersEl.innerHTML = `<div class="analytics-stacked-bar">${segments}</div><div class="analytics-tier-legend">${legend}</div>`;
     }
+  }
+
+  const mvbPlatTbody = $("analytics-mvb-platform-tbody");
+  if (mvbPlatTbody) {
+    const rows = mvb.by_platform || [];
+    mvbPlatTbody.innerHTML = rows.length === 0
+      ? `<tr><td colspan="4" class="empty-cell">No per-platform model usage recorded yet.</td></tr>`
+      : rows.map((r) => `<tr>
+          <td>${formatPlatformBadge(r.platform)}</td>
+          <td class="mono">${fmtNum(r.cloud_only_actors)} / ${fmtNum(r.hybrid_actors)} / ${fmtNum(r.byok_only_actors)}</td>
+          <td class="mono">${fmtNum(r.cloud_uses)}</td>
+          <td class="mono">${fmtNum(r.byok_uses)} / ${fmtNum(r.free_api_uses)} / ${fmtNum(r.local_uses)}</td>
+        </tr>`).join("");
+  }
+
+  const cfgEl = $("analytics-byok-configured");
+  if (cfgEl) {
+    const cva = mvb.configured_vs_active || {};
+    const cfgUsers = Number(cva.configured_users || 0);
+    const activeByokUsers = Number(cva.active_byok_users_in_window || 0);
+    const presets = Array.isArray(cva.configured_by_preset) ? cva.configured_by_preset : [];
+    const statsHtml = `<div class="analytics-mini-stats">
+      <div class="analytics-mini-stat">
+        <span class="analytics-kpi-label">Saved BYOK Users</span>
+        <strong class="mono">${fmtNum(cfgUsers)}</strong>
+        <span class="hint">BYOK ${fmtNum(cva.configured_byok_users)} · Free-API ${fmtNum(cva.configured_free_api_users)}</span>
+      </div>
+      <div class="analytics-mini-stat">
+        <span class="analytics-kpi-label">Active BYOK (Window)</span>
+        <strong class="mono">${fmtNum(cva.active_byok_actors_in_window)}</strong>
+        <span class="hint">${fmtNum(activeByokUsers)} signed-in · ${fmtPct(activeByokUsers, cfgUsers)} of saved</span>
+      </div>
+    </div>`;
+    const presetHtml = presets.length === 0
+      ? `<div class="analytics-empty" style="padding:10px 0 2px;">No saved providers in user_providers yet.</div>`
+      : `<div class="analytics-live-pills" style="margin-top:10px;">${presets.map((p) => {
+          const modeTag = p.is_free_api ? "free-api" : "byok";
+          return `<span class="analytics-live-pill"><span class="mono">${escapeHtml(p.preset)}</span> <span class="hint">${modeTag}</span> <strong class="mono">${fmtNum(p.users)}</strong></span>`;
+        }).join("")}</div>`;
+    cfgEl.innerHTML = statsHtml + presetHtml;
+  }
+
+  const byokProvTbody = $("analytics-byok-providers-tbody");
+  if (byokProvTbody) {
+    const provs = mvb.byok_providers || [];
+    byokProvTbody.innerHTML = provs.length === 0
+      ? `<tr><td colspan="5" class="empty-cell">No BYOK or Free-API model requests recorded yet.</td></tr>`
+      : provs.map((p) => `<tr>
+          <td class="mono">${escapeHtml(p.provider || "custom")}</td>
+          <td><span class="badge">${escapeHtml(p.source || "byok")}</span></td>
+          <td class="mono">${fmtNum(p.uses)}</td>
+          <td class="mono">${fmtNum(p.actors)}</td>
+          <td>${formatTierSplitCell(p.paid_users, p.free_users)}</td>
+        </tr>`).join("");
+  }
+
+  const outcomesTbody = $("analytics-turn-outcomes-tbody");
+  if (outcomesTbody) {
+    const outcomes = mvb.turn_outcomes || [];
+    outcomesTbody.innerHTML = outcomes.length === 0
+      ? `<tr><td colspan="5" class="empty-cell">No turn outcome telemetry recorded yet.</td></tr>`
+      : outcomes.map((o) => {
+          const dur = o.avg_duration_ms ? `${(Number(o.avg_duration_ms) / 1000).toFixed(1)}s` : "—";
+          const steps = o.avg_steps != null ? `${Number(o.avg_steps).toFixed(1)} st` : "—";
+          return `<tr>
+            <td><span class="badge">${escapeHtml(o.outcome || "unknown")}</span></td>
+            <td class="mono">${escapeHtml(o.model_source || "unknown")}</td>
+            <td class="mono">${fmtNum(o.turns)}</td>
+            <td class="mono">${escapeHtml(dur)} / ${escapeHtml(steps)}</td>
+            <td class="mono">${fmtCompactNum(o.total_tokens)}</td>
+          </tr>`;
+        }).join("");
   }
 
   const modelsTbody = $("analytics-models-tbody");
   if (modelsTbody) {
     const models = data.models || [];
     modelsTbody.innerHTML = models.length === 0
-      ? `<tr><td colspan="4" class="empty-cell">No model usage tracked yet.</td></tr>`
-      : models.map((m) => `<tr>
-          <td class="mono">${escapeHtml(m.model_id)}</td>
-          <td><span class="badge">${escapeHtml(m.model_tier || "unknown")}</span></td>
-          <td class="mono">${fmtNum(m.uses)}</td>
-          <td>${formatTierSplitCell(m.paid_users, m.free_users)}</td>
-        </tr>`).join("");
+      ? `<tr><td colspan="5" class="empty-cell">No model usage tracked yet.</td></tr>`
+      : models.map((m) => {
+          const prov = m.byok_provider ? ` · ${m.byok_provider}` : "";
+          return `<tr>
+            <td class="mono">${escapeHtml(m.model_id)}</td>
+            <td><span class="badge">${escapeHtml(m.model_tier || "unknown")}</span><span class="hint">${escapeHtml(prov)}</span></td>
+            <td class="mono">${fmtNum(m.uses)}</td>
+            <td class="mono">${fmtNum(m.actors)}</td>
+            <td>${formatTierSplitCell(m.paid_users, m.free_users)}</td>
+          </tr>`;
+        }).join("");
   }
 
   const versionsTbody = $("analytics-versions-tbody");
@@ -4846,7 +5081,88 @@ function renderAnalytics(data) {
         }).join("");
   }
 
-  // Tab 4: Traffic, Features & Errors
+  // Tab 4: Friction & Funnels
+  const fr = data.friction || {};
+  const qHitsTbody = $("analytics-quota-hits-tbody");
+  if (qHitsTbody) {
+    const hits = fr.quota_hits || [];
+    qHitsTbody.innerHTML = hits.length === 0
+      ? `<tr><td colspan="4" class="empty-cell">No quota hits tracked in this window.</td></tr>`
+      : hits.map((h) => `<tr>
+          <td class="mono">${escapeHtml(h.reason || "quota_exhausted")}</td>
+          <td>${formatPlatformBadge(h.platform)}</td>
+          <td class="mono">${fmtNum(h.hits)}</td>
+          <td class="mono">${fmtNum(h.actors)}</td>
+        </tr>`).join("");
+  }
+
+  const qActTbody = $("analytics-quota-actions-tbody");
+  if (qActTbody) {
+    const actions = fr.quota_actions || [];
+    qActTbody.innerHTML = actions.length === 0
+      ? `<tr><td colspan="4" class="empty-cell">No post-quota actions tracked yet.</td></tr>`
+      : actions.map((a) => `<tr>
+          <td class="mono">${escapeHtml(a.action || "unknown")}</td>
+          <td>${formatPlatformBadge(a.platform)}</td>
+          <td class="mono">${fmtNum(a.clicks)}</td>
+          <td class="mono">${fmtNum(a.actors)}</td>
+        </tr>`).join("");
+  }
+
+  const rf = fr.refill_funnel || {};
+  renderBarsList(
+    $("analytics-refill-funnel"),
+    [
+      { label: "Started (/refill)", val: Number(rf.started || 0), sub: "" },
+      { label: "Claimed Refill", val: Number(rf.done || 0), sub: `(${fmtNum(rf.done_events || 0)} claims)` },
+      { label: "Blocked / Adblock", val: Number(rf.blocked || 0), sub: `(${fmtNum(rf.blocked_events || 0)} events)` },
+    ],
+    (x) => escapeHtml(x.label),
+    (x) => x.val,
+    (x) => x.sub,
+    "is-lime",
+  );
+
+  const qw = fr.queue_waits || {};
+  const qwEl = $("analytics-queue-waits");
+  if (qwEl) {
+    qwEl.innerHTML = [
+      { label: "Queue Events", val: fmtNum(qw.events), sub: `${fmtNum(qw.actors)} actors` },
+      { label: "Avg Wait", val: qw.avg_wait_ms ? `${(Number(qw.avg_wait_ms) / 1000).toFixed(1)}s` : "—", sub: `${fmtNum(qw.timeouts)} timed out / cancelled` },
+    ].map((s) => `<div class="analytics-mini-stat">
+      <span class="analytics-kpi-label">${escapeHtml(s.label)}</span>
+      <strong class="mono">${escapeHtml(s.val)}</strong>
+      <span class="hint">${escapeHtml(s.sub)}</span>
+    </div>`).join("");
+  }
+
+  const obTbody = $("analytics-onboarding-tbody");
+  if (obTbody) {
+    const steps = fr.onboarding || [];
+    obTbody.innerHTML = steps.length === 0
+      ? `<tr><td colspan="4" class="empty-cell">No onboarding steps tracked yet.</td></tr>`
+      : steps.map((s) => `<tr>
+          <td class="mono">${escapeHtml(s.step)}</td>
+          <td>${formatPlatformBadge(s.platform)}</td>
+          <td class="mono">${fmtNum(s.events)}</td>
+          <td class="mono">${fmtNum(s.actors)}</td>
+        </tr>`).join("");
+  }
+
+  const authTbody = $("analytics-auth-methods-tbody");
+  if (authTbody) {
+    const rows = fr.auth_methods || [];
+    authTbody.innerHTML = rows.length === 0
+      ? `<tr><td colspan="4" class="empty-cell">No auth method events recorded yet.</td></tr>`
+      : rows.map((r) => `<tr>
+          <td class="mono">${escapeHtml(r.event)}</td>
+          <td><span class="badge">${escapeHtml(r.method || "unknown")}</span></td>
+          <td>${formatPlatformBadge(r.platform)}</td>
+          <td class="mono">${fmtNum(r.actors)}</td>
+        </tr>`).join("");
+  }
+
+  // Tab 5: Traffic, Features & Errors
   const sourcesTbody = $("analytics-sources-tbody");
   if (sourcesTbody) {
     const sources = data.traffic_sources || [];
@@ -4905,6 +5221,34 @@ function renderAnalytics(data) {
   }
 }
 
+let analyticsLivePollTimer = null;
+
+async function loadLivePresence() {
+  const platform = $("analytics-platform")?.value || "all";
+  const tier = $("analytics-tier")?.value || "all";
+  const params = new URLSearchParams({ resource: "live", platform, tier, window: "180" });
+  const result = await api(`/api/analytics?${params}`);
+  if (result && !result.error) {
+    renderLivePresence(result);
+  }
+  return result;
+}
+
+function syncAnalyticsLivePolling() {
+  if (analyticsLivePollTimer) {
+    clearInterval(analyticsLivePollTimer);
+    analyticsLivePollTimer = null;
+  }
+  const autoEl = $("analytics-live-auto");
+  if (!autoEl || !autoEl.checked) return;
+  analyticsLivePollTimer = setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    const panel = $("analytics-heading")?.closest("section");
+    if (!panel || panel.classList.contains("hidden")) return;
+    loadLivePresence().catch(() => {});
+  }, 30_000);
+}
+
 async function loadAnalytics() {
   const days = $("analytics-days")?.value || "30";
   const platform = $("analytics-platform")?.value || "all";
@@ -4912,8 +5256,16 @@ async function loadAnalytics() {
   const params = new URLSearchParams({ days, platform, tier });
   const result = await api(`/api/analytics?${params}`);
   renderAnalytics(result);
+  syncAnalyticsLivePolling();
   return result;
 }
+
+$("analytics-live-auto")?.addEventListener("change", () => {
+  syncAnalyticsLivePolling();
+  if ($("analytics-live-auto")?.checked) {
+    loadLivePresence().catch(() => {});
+  }
+});
 
 ["analytics-days", "analytics-platform", "analytics-tier"].forEach((id) => {
   $(id)?.addEventListener("change", () => {
